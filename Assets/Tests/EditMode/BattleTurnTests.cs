@@ -450,8 +450,9 @@ namespace HeroHQ.Tests
         {
             var fight = AtP0();
             View.ShowActing(fight.Acting);
-            Assert.AreEqual("P0's turn", View.TurnLine.text);
+            Assert.AreEqual("", View.TurnLine.text, "R42 b: the buttons are away, so the corner says it and the left line does not");
             screen.BeginYourTurn(fight);
+            Assert.AreEqual("P0's turn", View.TurnLine.text, "on your own turn the left line stays");
             Assert.AreEqual("P0 Strike", View.Buttons[0].Name.text);
             Assert.AreEqual(Look.Ready, LookOf(Button.Basic));
             Assert.AreEqual(Look.Ready, LookOf(Button.Special));
@@ -603,6 +604,36 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void TheLeftTurnLine_AndTheCorner_NeverBothShow_TheLineOnYourOwnChoiceTheCornerEverywhereElse()
+        {
+            var fight = AtP0();
+            bool Both() => View.TurnLine.text != "" && View.Corner.gameObject.activeSelf;
+
+            Assert.AreEqual("", View.TurnLine.text, "nobody acting");
+            View.ShowActing(fight.Acting);
+            Assert.AreEqual("", View.TurnLine.text, "before the choice: corner only");
+            Assert.IsFalse(Both());
+
+            screen.BeginYourTurn(fight);
+            Assert.AreEqual("P0's turn", View.TurnLine.text, "your choice: the line, with the skill sentence beside it");
+            Assert.IsFalse(Both());
+
+            screen.TapButton(Button.Basic);
+            Assert.AreEqual("P0's turn", View.TurnLine.text, "still choosing (armed): the line stays");
+            screen.TapHero(fight.Enemies[0]);
+            Assert.AreEqual("", View.TurnLine.text, "committed, the buttons slide out: the corner takes over");
+            Assert.IsFalse(Both());
+
+            View.ShowActing(fight.Enemies[0]);
+            Assert.AreEqual("", View.TurnLine.text, "a rival's turn: corner only");
+            Assert.AreEqual(BattleView.Red, View.TurnLine.color, "its colour still follows the acting side");
+            Assert.IsFalse(Both());
+
+            View.ShowActing(null);
+            Assert.AreEqual("", View.TurnLine.text);
+        }
+
+        [Test]
         public void ANewFight_StartsWithTheButtonsAway_EvenIfTheLastOneWasQuitMidSlide()
         {
             var fight = AtP0();
@@ -685,7 +716,9 @@ namespace HeroHQ.Tests
                 if (id == "p0") { h["name"] = "Pelagia Stormborn"; h["short_name"] = "Pelagia"; }
             });
             View.ShowActing(fight.Acting);
-            Assert.AreEqual("Pelagia's turn", View.TurnLine.text);
+            Assert.AreEqual("Pelagia's turn", View.CornerText.text, "the corner, while the buttons are away");
+            screen.BeginYourTurn(fight);
+            Assert.AreEqual("Pelagia's turn", View.TurnLine.text, "the left line, on your own choice");
         }
 
         [Test]

@@ -234,5 +234,33 @@ namespace HeroHQ.Tests
 
             Assert.IsFalse(View.End.activeSelf);
         }
+
+        // ---- the gear on the result screen (R43 g) ------------------------------------------------------------------------
+
+        [Test]
+        public void TheGearsPanel_SaysTheFightIsPaused_MidFight_AndLeavesTheLineOut_OnTheResultScreen()
+        {
+            var fight = AtP0();
+            try
+            {
+                screen.OpenSettings();
+                Assert.IsTrue(View.Settings.PausedNote.gameObject.activeSelf, "mid-fight: paused");
+                Assert.AreEqual("The fight is paused.", View.Settings.PausedNote.text);
+                screen.Resume();
+
+                Decide(fight, Outcome.Won);
+                screen.ShowResult();
+                screen.OpenSettings();
+                Assert.IsTrue(View.Settings.IsOpen);
+                Assert.IsFalse(View.Settings.PausedNote.gameObject.activeSelf, "the fight is over: no \"paused\" line");
+                Assert.IsTrue(View.Settings.ResumeButton.gameObject.activeSelf, "Resume and Quit are still there (R43 f)");
+                screen.Resume();
+
+                View.Result.Hide();      // a new fight starts: the line is back
+                screen.OpenSettings();
+                Assert.IsTrue(View.Settings.PausedNote.gameObject.activeSelf, "a new fight: paused again");
+            }
+            finally { screen.Resume(); }
+        }
     }
 }

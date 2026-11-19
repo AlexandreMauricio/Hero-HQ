@@ -182,9 +182,11 @@ namespace HeroHQ.Screens
                 optionFrames[i].color = i == (int)setting ? BattleView.Blue : BattleView.Grey;
         }
 
-        public void Show(CutInSetting current)
+        /// <summary>Opens the panel. <paramref name="fightOver"/> (the result is showing) leaves out "The fight is paused." (R43 h).</summary>
+        public void Show(CutInSetting current, bool fightOver = false)
         {
             ShowChoice(current);
+            PausedNote.gameObject.SetActive(!fightOver);
             Panel.SetActive(true);
         }
 

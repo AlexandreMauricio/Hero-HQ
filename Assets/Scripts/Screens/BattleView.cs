@@ -211,7 +211,6 @@ namespace HeroHQ.Screens
         public void ShowActing(Fighter acting)
         {
             foreach (var pair in figures) pair.Value.ShowActing(pair.Key == acting);
-            TurnLine.text = acting == null ? "" : $"{acting.Hero.ShortName}'s turn";
             TurnLine.color = acting != null && acting.Side == Side.Enemy ? Red : Blue;
             actingNow = acting;
             ShowCorner();
@@ -530,6 +529,8 @@ namespace HeroHQ.Screens
         void ShowCorner()
         {
             if (Corner == null) return;
+            // Never both (R42 b, OWNER 2026-11-19 "Corner only"): the left line while the buttons are in, the corner while they are away.
+            TurnLine.text = actingNow != null && ButtonsShown ? $"{actingNow.Hero.ShortName}'s turn" : "";
             Corner.gameObject.SetActive(actingNow != null && !ButtonsShown);
             if (actingNow == null) return;
             var mine = actingNow.Side == Side.Player;

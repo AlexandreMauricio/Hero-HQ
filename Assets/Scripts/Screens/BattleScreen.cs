@@ -276,7 +276,7 @@ namespace HeroHQ.Screens
             CardOf = null;
             View.HideHold();
             Time.timeScale = 0;
-            View.Settings.Show(CutInSetting);
+            View.Settings.Show(CutInSetting, fightOver: View.Result.gameObject.activeSelf);
         }
 
         /// <summary>Resume: the panel closes and the game runs again. Nothing else moves (the buttons are not slid again).</summary>

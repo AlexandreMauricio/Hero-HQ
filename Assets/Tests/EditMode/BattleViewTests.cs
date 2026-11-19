@@ -340,7 +340,7 @@ namespace HeroHQ.Tests
             Assert.AreEqual("Kal & Talos", kal.Hero.Name, "the full name stays in the data (hero card, cut-in)");
             Assert.AreEqual("Kal", view.Figures[kal].Name.text, "the tag");
             view.ShowActing(kal);
-            Assert.AreEqual("Kal's turn", view.TurnLine.text, "the turn line");
+            Assert.AreEqual("Kal's turn", view.CornerText.text, "the turn, in the corner (the left line is for your own turn, R42 b)");
             foreach (var hero in fight.Players.Concat(fight.Enemies).Where(f => f.Hero.Id != "kal"))
                 Assert.AreEqual(hero.Hero.Name, view.Figures[hero].Name.text, hero.Hero.Id);
         }
