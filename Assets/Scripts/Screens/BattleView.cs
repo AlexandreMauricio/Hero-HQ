@@ -227,7 +227,7 @@ namespace HeroHQ.Screens
                 foreach (var hero in team)
                 {
                     var (feet, scale) = Place(board[hero.Square], hero.Side);
-                    var figure = new HeroFigure(hero, Layers, feet, scale);
+                    var figure = new HeroFigure(hero, Layers, feet, scale, ArtFor?.Invoke(hero.Hero.Id));
                     figure.ShowShield(Targeting.Covered(fight, hero));
                     figures[hero] = figure;
                 }
@@ -285,6 +285,9 @@ namespace HeroHQ.Screens
 
         /// <summary>Who you may pick for the armed skill now (BattleScreen sets it). Unset: no hero may be picked.</summary>
         public Func<Fighter, bool> MayPick;
+
+        /// <summary>P2b-09b (03 Architecture 8.11): a hero's id to the picture that hero stands as, or null for the placeholder. Set before <see cref="ShowFight"/>; null = every hero a placeholder.</summary>
+        public Func<string, HeroFigure.ArtLook> ArtFor;
 
         Vector2 pressedAt;
 

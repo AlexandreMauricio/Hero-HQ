@@ -1,0 +1,303 @@
+using System.IO;
+using System.Linq;
+using HeroHQ.Rules;
+using HeroHQ.Rules.Data;
+using HeroHQ.Screens;
+using HeroHQ.Screens.Editor;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace HeroHQ.Tests
+{
+    // P2b-09b (03 Architecture 8.10 row P2b-09b, 8.11 F1-F7): Kal's battle figure. The pictures' import, where the figure
+    // stands, the rival's flip and brightness, the rims and the dimmed look. How the shader LOOKS is not testable here:
+    // it is checked in the editor (see the handoff).
+    public class FigureArtTests
+    {
+        GameObject root;
+        BattleScreen screen;
+        GameData data;
+
+        [SetUp]
+        public void BuildScreen()
+        {
+            string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
+            data = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"),
+                                 Read("tuning.json"), Read("teams.json"), Read("board.json"));
+            root = new GameObject("FigureArtTests");
+            screen = root.AddComponent<BattleScreen>();
+            screen.figureArt = BattleSceneBuilder.FigureArt();
+            screen.figureShader = BattleSceneBuilder.FigureShader();
+            screen.BuildView();
+        }
+
+        [TearDown]
+        public void Destroy() => Object.DestroyImmediate(root);
+
+        // The Greek strike (yours: Kal on B5) against the crew (Kal on F2, the rival's picture).
+        Fight Show()
+        {
+            var fight = Fight.Create(data, data.Teams["greek_strike"], data.Teams["enemy_crew"], 1);
+            screen.View.ShowFight(fight, fight.Data.Board);
+            return fight;
+        }
+
+        static Fighter Kal(System.Collections.Generic.IEnumerable<Fighter> team) => team.Single(f => f.Hero.Id == "kal");
+
+        // A box's corners in the field's own space (x from the middle, y up from the field's top).
+        Rect InField(RectTransform box)
+        {
+            var corners = new Vector3[4];
+            box.GetWorldCorners(corners);
+            var low = (Vector2)screen.View.Field.InverseTransformPoint(corners[0]);
+            var high = (Vector2)screen.View.Field.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+        }
+
+        // ---- the files -----------------------------------------------------------------------------------------
+
+        [Test]
+        public void EveryPictureInFigures_ImportsAsOneSprite_640By800_PivotAtTheFeet_MipmapsOn_AndIsNamedAfterAHeroId()
+        {
+            var files = Directory.GetFiles(BattleSceneBuilder.FigureArtFolder, "*.png");
+            Assert.IsNotEmpty(files, "Kal's picture is in Assets/Art/Figures");
+            foreach (var file in files)
+            {
+                var path = file.Replace('\\', '/');
+                var id = Path.GetFileNameWithoutExtension(path);
+                Assert.IsTrue(data.Heroes.ContainsKey(id), $"{path}: a figure is named after a hero id, or the hero would quietly stay a placeholder");
+
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                Assert.AreEqual(TextureImporterType.Sprite, importer.textureType, path);
+                Assert.AreEqual(SpriteImportMode.Single, importer.spriteImportMode, path + ": one whole picture (2D mode would cut it up)");
+                Assert.IsTrue(importer.mipmapEnabled, path + ": mipmaps on, so the small figure doesn't shimmer (8.11 F4)");
+                Assert.IsFalse(importer.isReadable, path + ": Read/Write off");
+                Assert.AreEqual(FilterMode.Bilinear, importer.filterMode, path);
+                Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapMode, path);
+
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                Assert.IsNotNull(sprite, path);
+                Assert.AreEqual(new Vector2(640, 800), sprite.rect.size, path + ": 640 x 800 (01 Vision, Rules for all eight)");
+                var pivot = sprite.pivot / sprite.rect.size;
+                Assert.AreEqual(0.4f, pivot.x, 0.001f, path + ": the feet point, x 256 of 640");
+                Assert.AreEqual(0.05f, pivot.y, 0.001f, path + ": the feet point, y 760 of 800 from the top");
+            }
+        }
+
+        [Test]
+        public void TheBuildersList_HasKal_AndTheShaderCompiles()
+        {
+            Assert.IsTrue(BattleSceneBuilder.FigureArt().Any(s => s.name == "kal"));
+            var shader = BattleSceneBuilder.FigureShader();
+            Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "FigureLook.shader has a compile error");
+            Assert.IsTrue(shader.isSupported);
+        }
+
+        // ---- who stands as a picture ----------------------------------------------------------------------------
+
+        [Test]
+        public void Kal_StandsAsHisPicture_TheOtherSevenAsPlaceholders()
+        {
+            var fight = Show();
+            foreach (var hero in fight.Players.Concat(fight.Enemies))
+            {
+                var figure = screen.View.Figures[hero];
+                if (hero.Hero.Id == "kal")
+                {
+                    Assert.IsNotNull(figure.Drawing, $"{hero.Side} Kal is a picture");
+                    Assert.AreSame(screen.figureArt.Single(s => s.name == "kal"), figure.Drawing.sprite);
+                    Assert.IsNull(figure.Initial, "no initial on a picture");
+                }
+                else
+                {
+                    Assert.IsNull(figure.Drawing, $"{hero.Hero.Id}: placeholder");
+                    Assert.IsNotNull(figure.Box.transform.Find("Torso"), $"{hero.Hero.Id}: legs, torso, head and arm");
+                }
+            }
+        }
+
+        [Test]
+        public void WithoutTheShaderOrThePictures_EveryHeroIsAPlaceholder()
+        {
+            screen.figureShader = null;
+            Assert.IsNull(screen.FigureLook("kal"));
+            screen.figureShader = BattleSceneBuilder.FigureShader();
+            screen.figureArt = null;
+            Assert.IsNull(screen.FigureLook("kal"));
+            Assert.IsNull(screen.FigureLook(null));
+        }
+
+        // ---- where it stands ------------------------------------------------------------------------------------
+
+        [TestCase(Side.Player)]
+        [TestCase(Side.Enemy)]
+        public void Kals_Box_IsHTimes800Over700Tall_ItsPivotThePicturesFeetPoint_PutOnTheSquaresFeet(Side side)
+        {
+            var fight = Show();
+            var hero = Kal(side == Side.Player ? fight.Players : fight.Enemies);
+            var figure = screen.View.Figures[hero];
+            var square = fight.Data.Board[hero.Square];
+            var (feet, scale) = BattleView.Place(square, side);
+            var h = 330 * scale;
+
+            var box = figure.Drawing.rectTransform;
+            Assert.AreEqual(h * 800 / 700, box.sizeDelta.y, 0.01f, "H x 800/700 tall");
+            Assert.AreEqual(h * 640 / 700, box.sizeDelta.x, 0.01f, "H x 640/700 wide");
+            Assert.AreEqual(0.4f, box.pivot.x, 0.001f);
+            Assert.AreEqual(0.05f, box.pivot.y, 0.001f);
+            Assert.AreEqual(Vector2.zero, box.anchoredPosition, "the pivot IS the feet point, which is the figure's own origin");
+
+            // The pivot's place, in the field: on the square's feet. The rival's flip must not move it.
+            var pivot = (Vector2)screen.View.Field.InverseTransformPoint(box.position);
+            Assert.Less((pivot - feet).magnitude, 0.01f, $"{side} Kal's feet: expected {feet}, was {pivot}");
+        }
+
+        [Test]
+        public void Kals_BoxAtF5_IsTheFullSize_AndAtF1_064OfIt()
+        {
+            // 8.10's own two examples: scale 1.0 (F5) and 0.64 (F1).
+            foreach (var (square, scale) in new[] { ("F5", 1.0f), ("F1", 0.64f) })
+            {
+                var placed = new[] { ("kal", square) };
+                var fight = Fight.Create(data, Team(placed), data.Teams["enemy_crew"], 1);
+                screen.View.ShowFight(fight, fight.Data.Board);
+                var box = screen.View.Figures[Kal(fight.Players)].Drawing.rectTransform;
+                Assert.AreEqual(330 * scale * 800 / 700, box.sizeDelta.y, 0.01f, square);
+                Assert.AreEqual(330 * scale * 640 / 700, box.sizeDelta.x, 0.01f, square);
+            }
+        }
+
+        // The greek strike with Kal moved to another square (the one who stood there goes to Kal's old place).
+        TeamDef Team((string id, string square)[] kal)
+        {
+            var greek = data.Teams["greek_strike"];
+            var placed = greek.Placed.ToDictionary(p => p.Key, p => p.Value);
+            var oldSquare = placed.Single(p => p.Value == "kal").Key;
+            var newSquare = kal[0].square;
+            var other = placed.TryGetValue(newSquare, out var who) ? who : null;
+            placed.Remove(oldSquare);
+            if (other != null) placed[oldSquare] = other;
+            placed[newSquare] = "kal";
+            return new TeamDef(greek.Id, greek.Kind, greek.Leader, placed);
+        }
+
+        [Test]
+        public void TheRival_IsThePictureFlipped_AtEightyFivePercent_YoursIsNot()
+        {
+            var fight = Show();
+            var mine = screen.View.Figures[Kal(fight.Players)].Drawing;
+            var rival = screen.View.Figures[Kal(fight.Enemies)].Drawing;
+
+            Assert.AreEqual(1f, mine.rectTransform.localScale.x, "yours faces right as drawn");
+            Assert.AreEqual(Color.white, mine.color);
+            Assert.AreEqual(-1f, rival.rectTransform.localScale.x, "the rival is mirrored");
+            Assert.AreEqual(1f, rival.rectTransform.localScale.y);
+            Assert.AreEqual(new Color(0.85f, 0.85f, 0.85f, 1), rival.color, "each colour at 85 % of its brightness (OWNER)");
+        }
+
+        [Test]
+        public void ThePlate_SitsSixPixelsOverTheHead_AtFeetPlusH_ForKalAndAPlaceholderAlike()
+        {
+            var fight = Show();
+            foreach (var hero in fight.Players.Concat(fight.Enemies))
+            {
+                var figure = screen.View.Figures[hero];
+                var (feet, scale) = BattleView.Place(fight.Data.Board[hero.Square], hero.Side);
+                var h = 330 * scale;
+                var plate = InField((RectTransform)figure.Plate.transform);
+                Assert.AreEqual(feet.y + h + 6, plate.yMin, 0.01f, $"{hero.Hero.Id} ({hero.Side}): the plate's bottom at feet + H + 6, whatever the figure is");
+                Assert.AreEqual(feet.x, plate.center.x, 0.01f);
+            }
+        }
+
+        // ---- the looks ------------------------------------------------------------------------------------------
+
+        [Test]
+        public void TheRims_AreTheFiguresShapeInTheLightsColour_OnlyWhileTheirLightIsOn()
+        {
+            var fight = Show();
+            var figure = screen.View.Figures[Kal(fight.Players)];
+
+            foreach (var (name, light, colour, distance) in new[]
+            {
+                ("Glow", figure.Glow, new Color(1, 1, 1, 0.55f), HeroFigure.OutlineWidth),
+                ("Aim outline", figure.AimOutline, Color.white, HeroFigure.OutlineWidth),
+                ("Acting ring", figure.Ring, BattleView.Gold, HeroFigure.OutlineWidth),
+                ("Spot ring", figure.SpotRing, BattleView.LightBlue, HeroFigure.SpotRim),
+                ("Target ring", figure.TargetRing, BattleView.Red, HeroFigure.TargetRim),
+            })
+            {
+                Assert.IsFalse(light.activeSelf, name + ": off at rest");
+                var image = light.GetComponent<Image>();
+                Assert.AreSame(figure.Drawing.sprite, image.sprite, name + ": the figure's own shape");
+                Assert.AreEqual("HeroHQ/FigureLook", image.material.shader.name, name);
+                Assert.AreEqual(1f, image.material.GetFloat("_Fill"), name + ": painted flat");
+                Assert.AreEqual(colour, image.color, name);
+                var outline = light.GetComponent<Outline>();
+                Assert.AreEqual(new Vector2(distance, -distance), outline.effectDistance, name + ": the rim's width");
+                Assert.AreEqual(colour, outline.effectColor, name);
+                Assert.AreEqual(figure.Drawing.rectTransform.sizeDelta, image.rectTransform.sizeDelta, name + ": the same box as the picture");
+                Assert.AreEqual(figure.Drawing.rectTransform.pivot, image.rectTransform.pivot, name);
+                Assert.Less(light.transform.GetSiblingIndex(), figure.Box.transform.GetSiblingIndex(), name + ": behind the figure");
+            }
+
+            figure.ShowChoosing(glow: true, dim: false, aimed: true, hitChance: null);
+            Assert.IsTrue(figure.Glow.activeSelf && figure.AimOutline.activeSelf);
+            figure.ShowActing(true);
+            Assert.IsTrue(figure.Ring.activeSelf);
+            figure.ShowChoosing(false, false, false, null);
+            figure.ShowActing(false);
+            Assert.IsFalse(figure.Glow.activeSelf || figure.AimOutline.activeSelf || figure.Ring.activeSelf);
+        }
+
+        [Test]
+        public void TheRival_AlsoHasItsRimsFlippedWithIt()
+        {
+            var fight = Show();
+            var figure = screen.View.Figures[Kal(fight.Enemies)];
+            Assert.AreEqual(-1f, figure.Glow.GetComponent<Image>().rectTransform.localScale.x, "the rim covers the flipped picture, not the unflipped one");
+            Assert.AreEqual(-1f, figure.Ring.GetComponent<Image>().rectTransform.localScale.x);
+        }
+
+        [Test]
+        public void Dimmed_SwapsToTheDimmedMaterial_AndBackToTheDefaultOne()
+        {
+            var fight = Show();
+            var figure = screen.View.Figures[Kal(fight.Players)];
+            var normal = figure.Drawing.material;
+            Assert.AreNotEqual("HeroHQ/FigureLook", normal.shader.name, "a figure that isn't dimmed keeps Unity's default UI material");
+
+            figure.ShowChoosing(glow: false, dim: true, aimed: false, hitChance: null);
+            Assert.IsTrue(figure.Dimmed);
+            Assert.AreEqual("HeroHQ/FigureLook", figure.Drawing.material.shader.name);
+            Assert.AreEqual(0.5f, figure.Drawing.material.GetFloat("_Grey"), "halfway to grey (17.3.1)");
+            Assert.AreEqual(0f, figure.Drawing.material.GetFloat("_Fill"));
+
+            // One shared material: dimming Kal on your side doesn't change a number on a material another figure uses.
+            var rival = screen.View.Figures[Kal(fight.Enemies)];
+            Assert.AreEqual(Image.defaultGraphicMaterial, rival.Drawing.material, "the rival, not dimmed, is untouched");
+
+            figure.ShowChoosing(false, false, false, null);
+            Assert.IsFalse(figure.Dimmed);
+            Assert.AreEqual(normal, figure.Drawing.material, "back to the default material");
+        }
+
+        [Test]
+        public void AFallenKal_LeavesTheSameWayAsAPlaceholder_ThePictureSlidingOffAsAGreyCopy()
+        {
+            var fight = Show();
+            var kal = Kal(fight.Players);
+            var figure = screen.View.Figures[kal];
+            figure.ShowKnockedOut();
+            Assert.IsFalse(figure.Box.activeSelf, "the picture goes at once");
+            Assert.IsFalse(figure.Plate.activeSelf || figure.Shadow.activeSelf);
+            Assert.IsTrue(figure.EmptySlot.activeSelf, "the square shows its dashed ring");
+            var copy = figure.Root.Find("Falling box");
+            Assert.IsNotNull(copy, "a grey copy slides off");
+            Assert.IsNotNull(copy.GetComponent<Image>().sprite);
+            Assert.IsNotNull(copy.GetComponent<Mover>());
+        }
+    }
+}

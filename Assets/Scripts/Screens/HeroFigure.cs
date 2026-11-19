@@ -15,8 +15,9 @@ namespace HeroHQ.Screens
     /// is a box whose anchor point is the feet; the step, the shake and the knockout move all of them together.
     ///
     /// The figure is a <b>placeholder drawn by code</b> (OWNER, grill Q6): legs, torso, round head, one arm toward the enemy,
-    /// the side's colour with a shade per hero, the initial on the chest. P2b-09b swaps in real art where a hero has it; the
-    /// box (feet point and height H) stays the same, so the plate, chip and shield don't move.
+    /// the side's colour with a shade per hero, the initial on the chest. A hero with a picture (<see cref="ArtLook"/>, P2b-09b,
+    /// 03 Architecture 8.11) stands as that picture instead; the feet point and the height H are the same either way, so the
+    /// plate, chip and shield don't move.
     /// </summary>
     public sealed class HeroFigure
     {
@@ -37,6 +38,26 @@ namespace HeroHQ.Screens
         /// <summary>The glow, aim and acting outlines: 6 px round the figure (17.5, 17.3.1).</summary>
         public const float OutlineWidth = 6;
         const int MarkSize = 20, DigitSize = 28, MoreSize = 28;
+
+        /// <summary>
+        /// A picture's size (8.11 F5): 640 x 800 px, the body 700 of the 800 (head top y 60, soles y 760), so on screen the
+        /// picture is H x 800/700 tall and H x 640/700 wide, its feet point on the square's feet.
+        /// </summary>
+        public const float PictureWidthShare = 640f / 700f, PictureHeightShare = 800f / 700f;
+        /// <summary>The rival's picture is the same one flipped, each colour at 85 % of its brightness (OWNER, 01 Vision *Battle figures*).</summary>
+        public const float RivalBrightness = 0.85f;
+        /// <summary>How far the rim round a picture reaches: glow, aim and acting 6 px (17.5); the hold's spot and the enemy's aim a little more, as the placeholder's frames do.</summary>
+        public const float SpotRim = 12, TargetRim = 9;
+
+        /// <summary>
+        /// What a hero with a picture is drawn with (8.11): the sprite (Single, pivot at the feet point) and the two looks of
+        /// the FigureLook shader, <b>Silhouette</b> (the shape in one colour, for the rims) and <b>Dimmed</b> (halfway to grey).
+        /// </summary>
+        public sealed class ArtLook
+        {
+            public Sprite Sprite;
+            public Material Silhouette, Dimmed;
+        }
 
         /// <summary>The four drawing layers of the field, back to front (17.3.1's order).</summary>
         public sealed class Layers
@@ -63,6 +84,7 @@ namespace HeroHQ.Screens
         readonly List<Icon> icons = new List<Icon>();
         readonly List<(Image image, Color colour)> painted = new List<(Image, Color)>();   // the figure's pieces, for dimming
         readonly Image plateFrame;
+        readonly ArtLook art;
         readonly Color side;
         readonly float facing;   // +1: faces right (yours); -1: faces left (the rival's)
 
@@ -70,9 +92,10 @@ namespace HeroHQ.Screens
         /// Draws the hero standing with their feet at <paramref name="feet"/> (a place in the layers, which all share the
         /// field's top middle as their origin) and <paramref name="scale"/> (the square's, 17.3.1).
         /// </summary>
-        public HeroFigure(Fighter who, Layers layers, Vector2 feet, float scale)
+        public HeroFigure(Fighter who, Layers layers, Vector2 feet, float scale, ArtLook art = null)
         {
             Who = who;
+            this.art = art;
             Scale = scale;
             Height = BaseHeight * scale;
             var mine = who.Side == Side.Player;
@@ -91,17 +114,41 @@ namespace HeroHQ.Screens
             Root.pivot = new Vector2(0.5f, 0);
             Root.sizeDelta = new Vector2(BodyShare * Height, Height);
 
-            // The lights round the figure, behind it, so they show as outlines (17.5, 17.7, 17.4).
-            SpotRing = Frame("Spot ring", Root, BattleView.LightBlue, 16, OutlineWidth);
-            TargetRing = Frame("Target ring", Root, BattleView.Red, 11, OutlineWidth);
-            AimOutline = Frame("Aim outline", Root, Color.white, OutlineWidth, OutlineWidth);
-            Glow = Frame("Glow", Root, new Color(1, 1, 1, 0.55f), OutlineWidth, OutlineWidth);
-            Ring = Frame("Acting ring", Root, BattleView.Gold, OutlineWidth, OutlineWidth);
+            // The lights round the figure, behind it, so they show as outlines (17.5, 17.7, 17.4). On a placeholder they are
+            // rectangles round the body box; on a picture each is the picture's own shape in one colour, a rim (8.11 F7).
+            if (art == null)
+            {
+                SpotRing = Frame("Spot ring", Root, BattleView.LightBlue, 16, OutlineWidth);
+                TargetRing = Frame("Target ring", Root, BattleView.Red, 11, OutlineWidth);
+                AimOutline = Frame("Aim outline", Root, Color.white, OutlineWidth, OutlineWidth);
+                Glow = Frame("Glow", Root, new Color(1, 1, 1, 0.55f), OutlineWidth, OutlineWidth);
+                Ring = Frame("Acting ring", Root, BattleView.Gold, OutlineWidth, OutlineWidth);
+            }
+            else
+            {
+                SpotRing = Rim("Spot ring", BattleView.LightBlue, SpotRim);
+                TargetRing = Rim("Target ring", BattleView.Red, TargetRim);
+                AimOutline = Rim("Aim outline", Color.white, OutlineWidth);
+                Glow = Rim("Glow", new Color(1, 1, 1, 0.55f), OutlineWidth);
+                Ring = Rim("Acting ring", BattleView.Gold, OutlineWidth);
+            }
             foreach (var light in new[] { SpotRing, TargetRing, AimOutline, Glow, Ring }) light.SetActive(false);
 
-            Box = BattleView.NewRect("Figure", Root).gameObject;
-            ((RectTransform)Box.transform).Inset(0);
-            DrawPlaceholder((RectTransform)Box.transform, who);
+            if (art == null)
+            {
+                Box = BattleView.NewRect("Figure", Root).gameObject;
+                ((RectTransform)Box.transform).Inset(0);
+                DrawPlaceholder((RectTransform)Box.transform, who);
+            }
+            else
+            {
+                // The rival is the same picture, flipped (PlacePicture) and each colour at 85 % of its brightness.
+                var tint = mine ? Color.white : new Color(RivalBrightness, RivalBrightness, RivalBrightness, 1);
+                var picture = BattleView.Panel("Figure", Root, tint, art.Sprite);
+                PlacePicture(picture.rectTransform);
+                Drawing = picture;
+                Box = picture.gameObject;
+            }
 
             // ---- the shield on the waist and the hit chip on the legs ----
             Marks = Part(who.Hero.Name, layers.Marks, feet);
@@ -206,6 +253,31 @@ namespace HeroHQ.Screens
             rect.pivot = pivot;
             rect.sizeDelta = size;
             rect.anchoredPosition = place;
+        }
+
+        // A picture's box (8.11 F5): H x 640/700 wide and H x 800/700 tall, its pivot read from the sprite (the feet point,
+        // 0.4 / 0.05), put on the figure's feet. The rival's is flipped about that pivot, so its feet stay on the square.
+        void PlacePicture(RectTransform rect)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0);   // the feet: the figure's box has its pivot there
+            rect.pivot = art.Sprite.pivot / art.Sprite.rect.size;
+            rect.sizeDelta = new Vector2(PictureWidthShare * Height, PictureHeightShare * Height);
+            rect.anchoredPosition = Vector2.zero;
+            rect.localScale = new Vector3(facing, 1, 1);
+        }
+
+        // A rim: the picture drawn again behind the figure as a flat colour, with uGUI's Outline effect moving four copies
+        // `distance` px each way, so the colour shows round the figure's own shape (8.11 F7).
+        GameObject Rim(string name, Color colour, float distance)
+        {
+            var image = BattleView.Panel(name, Root, colour, art.Sprite);
+            image.material = art.Silhouette;
+            PlacePicture(image.rectTransform);
+            var outline = image.gameObject.AddComponent<Outline>();
+            outline.effectColor = colour;
+            outline.effectDistance = new Vector2(distance, -distance);
+            outline.useGraphicAlpha = false;   // every copy at the colour's own alpha
+            return image.gameObject;
         }
 
         // A hollow outline of the parent's box, grown by `grow` px on every side, `thickness` px wide: four bars.
@@ -349,8 +421,10 @@ namespace HeroHQ.Screens
         public GameObject EmptySlot { get; }
         /// <summary>The gold outline of the acting hero (17.3.1).</summary>
         public GameObject Ring { get; }
-        /// <summary>The figure itself (the placeholder drawing). Hidden when the hero falls.</summary>
+        /// <summary>The figure itself (the placeholder's pieces, or the picture). Hidden when the hero falls.</summary>
         public GameObject Box { get; }
+        /// <summary>The picture's image; null for a placeholder.</summary>
+        public Image Drawing { get; }
         public Text Initial { get; private set; }
         public Image ClassBadge { get; }
         public GameObject Crown { get; }
@@ -540,6 +614,7 @@ namespace HeroHQ.Screens
                 grey.a = colour.a;
                 image.color = grey;
             }
+            if (Drawing != null) Drawing.material = Dimmed ? art.Dimmed : null;   // null: Unity's default UI material
             HitChip.SetActive(hitChance.HasValue && standing);
             HitText.text = hitChance.HasValue ? HitWords(hitChance.Value) : "";
         }

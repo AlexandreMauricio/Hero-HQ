@@ -32,6 +32,12 @@ namespace HeroHQ.Screens
         [Tooltip("The cut-in pictures in Assets/Art/CutIns (set by BattleSceneBuilder); heroes.json names them.")]
         public Sprite[] cutInArt;
 
+        [Tooltip("The battle figures in Assets/Art/Figures, named by hero id (set by BattleSceneBuilder; 03 Architecture 8.11). A hero without one stands as the placeholder.")]
+        public Sprite[] figureArt;
+
+        [Tooltip("The FigureLook shader the figures' rims and dimming use (set by BattleSceneBuilder; the scene refers to it so a build carries it).")]
+        public Shader figureShader;
+
         [Tooltip("The font of the cut-in shout, the name line, RIVAL, VICTORY and DEFEAT: Bangers (set by BattleSceneBuilder; 03 Architecture 8.5). Empty = Unity's built-in font.")]
         public Font letteringFont;
 
@@ -84,6 +90,7 @@ namespace HeroHQ.Screens
         {
             CutIn.LetteringFont = letteringFont;   // before the view: the result panel's VICTORY / DEFEAT is made in Build
             View = new BattleView();
+            View.ArtFor = FigureLook;
             View.Build(transform);
             View.HeroTapped = TapHero;
             View.EmptyTapped = TapEmpty;
@@ -233,6 +240,28 @@ namespace HeroHQ.Screens
                 }
             }
             return View.ShowEvent(e, playback, beatSeconds);
+        }
+
+        Material silhouette, dimmed;
+
+        /// <summary>
+        /// The picture hero <paramref name="id"/> stands as on the board and the two looks drawn on it (03 Architecture 8.11), or
+        /// null: no file in <c>Assets/Art/Figures</c> with that id for the builder to find (or no shader), so the placeholder.
+        /// The looks are two materials of the FigureLook shader, shared by every figure: <i>silhouette</i> (a flat colour in
+        /// the picture's shape, for the glow, aim and acting rims) and <i>dimmed</i> (halfway to grey).
+        /// </summary>
+        public HeroFigure.ArtLook FigureLook(string id)
+        {
+            var sprite = id == null || figureArt == null || figureShader == null ? null : figureArt.FirstOrDefault(s => s != null && s.name == id);
+            if (sprite == null) return null;
+            if (silhouette == null)
+            {
+                silhouette = new Material(figureShader) { name = "Figure silhouette" };
+                silhouette.SetFloat("_Fill", 1);
+                dimmed = new Material(figureShader) { name = "Figure dimmed" };
+                dimmed.SetFloat("_Grey", 0.5f);
+            }
+            return new HeroFigure.ArtLook { Sprite = sprite, Silhouette = silhouette, Dimmed = dimmed };
         }
 
         /// <summary>The picture <paramref name="name"/> names (heroes.json's <c>drawing</c> or <c>behind</c>), or null.</summary>

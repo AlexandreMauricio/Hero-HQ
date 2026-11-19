@@ -16,6 +16,9 @@ namespace HeroHQ.Screens.Editor
         public static readonly string[] DataFiles = { "heroes", "classes", "traits", "tuning", "teams", "board" };
         /// <summary>The cut-in pictures (03 Architecture 8.5); the data names them by file name.</summary>
         public const string CutInArtFolder = "Assets/Art/CutIns";
+        /// <summary>The battle figures (03 Architecture 8.11), named by hero id, and the shader that draws their rims and dimming.</summary>
+        public const string FigureArtFolder = "Assets/Art/Figures";
+        public const string FigureShaderPath = "Assets/Art/Shaders/FigureLook.shader";
         /// <summary>The cut-in lettering's font, Bangers (OFL; its licence sits beside it).</summary>
         public const string LetteringFontPath = "Assets/Art/Fonts/Bangers-Regular.ttf";
 
@@ -55,6 +58,8 @@ namespace HeroHQ.Screens.Editor
             screen.board = Data("board");
             screen.cutInArt = CutInArt();
             screen.letteringFont = LetteringFont();
+            screen.figureArt = FigureArt();
+            screen.figureShader = FigureShader();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new IOException($"Could not save {ScenePath}");
@@ -72,6 +77,27 @@ namespace HeroHQ.Screens.Editor
                 if (sprite == null) throw new InvalidDataException($"{path} did not import as a sprite");
                 return sprite;
             }).ToArray();
+        }
+
+        // Every picture in the figures folder, as sprites: the scene refers to them so a build carries them (8.11 F5). A
+        // picture that did not import as a sprite stops the build.
+        public static Sprite[] FigureArt()
+        {
+            if (!Directory.Exists(FigureArtFolder)) return new Sprite[0];
+            var paths = Directory.GetFiles(FigureArtFolder, "*.png").Select(p => p.Replace('\\', '/')).OrderBy(p => p).ToArray();
+            return paths.Select(path =>
+            {
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (sprite == null) throw new InvalidDataException($"{path} did not import as a sprite");
+                return sprite;
+            }).ToArray();
+        }
+
+        public static Shader FigureShader()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(FigureShaderPath);
+            if (shader == null) throw new FileNotFoundException($"{FigureShaderPath} is missing or did not compile", FigureShaderPath);
+            return shader;
         }
 
         /// <summary>Bangers, the cut-in lettering's font (03 Architecture 8.5). Like the pictures, the scene refers to it so

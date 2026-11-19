@@ -89,6 +89,23 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void TheBattleScene_HoldsKalsFigure_AndTheFigureShader_SetByTheBuilder()
+        {
+            // P2b-09b (03 Architecture 8.11): like the cut-in pictures and the font, the scene refers to the figures and the
+            // shader so a build carries them; left empty, Kal would quietly stay a placeholder.
+            WithBattleScene(scene =>
+            {
+                var s = All<BattleScreen>(scene)[0];
+                Assert.IsNotNull(s.figureShader, "the made scene has no figure shader: run tools/make-scene.sh");
+                Assert.AreEqual(BattleSceneBuilder.FigureShaderPath, AssetDatabase.GetAssetPath(s.figureShader));
+                var kal = s.figureArt.SingleOrDefault(sprite => sprite != null && sprite.name == "kal");
+                Assert.IsNotNull(kal, "Kal's figure is in the made scene");
+                Assert.AreEqual(BattleSceneBuilder.FigureArtFolder + "/kal.png", AssetDatabase.GetAssetPath(kal));
+                Assert.IsNotNull(s.FigureLook("kal"), "and the screen finds it by hero id");
+            });
+        }
+
+        [Test]
         public void TheBattleScene_HasOneCamera_AndAnEventSystemOnTheInputSystem()
         {
             WithBattleScene(scene =>
