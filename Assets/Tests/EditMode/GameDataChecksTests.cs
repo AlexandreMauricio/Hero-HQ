@@ -15,10 +15,10 @@ namespace HeroHQ.Tests
         // ---- helpers ----------------------------------------------------------------------------------
 
         static IReadOnlyList<string> Problems(string heroes = null, string classes = null, string traits = null,
-                                              string tuning = null, string teams = null, string formations = null)
+                                              string tuning = null, string teams = null, string board = null)
         {
             var error = Assert.Throws<GameDataException>(
-                () => TestData.Load(heroes, classes, traits, tuning, teams, formations));
+                () => TestData.Load(heroes, classes, traits, tuning, teams, board));
             return error.Problems;
         }
 
@@ -424,32 +424,58 @@ namespace HeroHQ.Tests
                 ExpectOne(Problems(tuning: TestData.TuningWithout(name)), "tuning", name, "missing");
         }
 
-        // ---- teams ------------------------------------------------------------------------------------
+        // ---- teams (P2b-07: placed on the board, 03 Architecture 8.2 B1) -------------------------------------
 
         static string CrewWith(System.Action<JObject> change) => TestData.Edit(TestData.Teams, "test_crew", change);
+
+        /// <summary>The test crew placed on <paramref name="squares"/>, its five heroes in their usual order.</summary>
+        static string CrewOn(params string[] squares) => CrewWith(t =>
+            t["placed"] = JObject.Parse(TestFights.Placed(squares, new[] { "rowan", "mira", "vex", "orla", "dax" })));
 
         [Test]
         public void TeamThatIsNotFiveHeroes_IsRejected()
         {
-            var four = CrewWith(t => ((JArray)t["slots"]).RemoveAt(4));
-            ExpectOne(Problems(teams: four), "test_crew", "slots", "five", "found 4");
+            var four = CrewWith(t => ((JObject)t["placed"]).Remove("B5"));
+            ExpectOne(Problems(teams: four), "test_crew", "placed", "five", "found 4");
 
-            var six = CrewWith(t => ((JArray)t["slots"]).Add("rowan"));
-            Assert.IsTrue(Problems(teams: six).Any(p => p.Contains("found 6")));
+            var six = CrewWith(t => t["placed"]["F1"] = "zed");
+            Assert.IsTrue(Problems(teams: six).Any(p => p.Contains("test_crew") && p.Contains("found 6")), "a sixth hero");
+        }
+
+        [Test]
+        public void TeamWithTwoHeroesOnOneSquare_IsRejected()
+        {
+            // 02 GDD 11 test 15: "two heroes on one square ... rejected". In "placed" that can only be written as the same
+            // square twice, which the reader refuses instead of quietly keeping the last hero.
+            var teams = TestData.Teams.Replace(@"""B5"": ""dax""", @"""B3"": ""dax""");
+            Assert.AreNotEqual(TestData.Teams, teams, "set-up");
+            ExpectOne(Problems(teams: teams), "teams", "B3");
         }
 
         [Test]
         public void TeamWithTheSameHeroTwice_IsRejected()
         {
-            var twice = CrewWith(t => t["slots"][4] = "rowan");
-            ExpectOne(Problems(teams: twice), "test_crew", "slots", "rowan", "more than one");
+            var twice = CrewWith(t => t["placed"]["B5"] = "rowan");
+            ExpectOne(Problems(teams: twice), "test_crew", "placed", "rowan", "more than one square");
         }
 
         [Test]
         public void TeamWithAnUnknownHero_IsRejected()
         {
-            var unknown = CrewWith(t => t["slots"][4] = "nobody");
-            ExpectOne(Problems(teams: unknown), "test_crew", "slots[4]", "nobody");
+            var unknown = CrewWith(t => t["placed"]["B5"] = "nobody");
+            ExpectOne(Problems(teams: unknown), "test_crew", "placed.B5", "nobody");
+        }
+
+        [Test]
+        public void TeamOnAnUnknownSquare_IsRejected([Values("B6", "F0", "C3", "f1", "front")] string square)
+        {
+            var teams = CrewWith(t =>
+            {
+                var placed = (JObject)t["placed"];
+                placed.Remove("B5");
+                placed[square] = "dax";
+            });
+            ExpectOne(Problems(teams: teams), "test_crew", "placed." + square, "unknown square");
         }
 
         [Test]
@@ -463,159 +489,93 @@ namespace HeroHQ.Tests
             ExpectOne(error.Problems, "test_crew", "leader", "zed");
         }
 
-        [Test]
-        public void EveryFormationOfTheGdd_Loads([Values("3-2", "2-3", "4-1", "1-4")] string formation)
+        // 02 GDD 2 Q5: any five squares, even all five in front or all five behind. Changed on purpose from 2a's
+        // "5-0 refused" (FiveZeroWrittenAsAFormation_IsStillRefused): a placement that protects nobody simply protects nobody.
+        [TestCase("F1 F2 F3 F4 F5")]
+        [TestCase("B1 B2 B3 B4 B5")]
+        [TestCase("F1 F3 F5 B2 B4")]
+        [TestCase("F2 F4 B1 B3 B5")]
+        [TestCase("F5 B1 B2 B3 B4")]
+        public void AnyFiveSquares_Load_AllFrontAndAllBackIncluded(string squares)
         {
-            var teams = CrewWith(t => t["formation"] = formation);
-            Assert.AreEqual(formation, TestData.Load(teams: teams).Teams["test_crew"].Formation);
+            var team = TestData.Load(teams: CrewOn(squares.Split(' '))).Teams["test_crew"];
+            Assert.AreEqual(squares.Split(' '), team.Squares.ToArray());
+            Assert.AreEqual(new[] { "rowan", "mira", "vex", "orla", "dax" }, team.Slots.ToArray());
         }
 
         [Test]
-        public void TeamWithAFormationThatIsNotInTheFile_IsRejected([Values("5-0", "0-5", "3-3", "2", "")] string formation)
+        public void ATeamWrittenInAnyOrder_IsReadInSquareOrder()
         {
-            // 03 Architecture 7.1: the formations are the ones in formations.json, not four names written in code
-            var teams = CrewWith(t => t["formation"] = formation);
-            ExpectOne(Problems(teams: teams), "test_crew", "formation");
+            // Q9: slots follow F1 → F5, then B1 → B5, whatever order the file lists the squares in
+            var teams = CrewWith(t => t["placed"] = JObject.Parse(@"{ ""B5"": ""dax"", ""B1"": ""vex"", ""F4"": ""mira"", ""B3"": ""orla"", ""F2"": ""rowan"" }"));
+            var team = TestData.Load(teams: teams).Teams["test_crew"];
+            Assert.AreEqual(new[] { "F2", "F4", "B1", "B3", "B5" }, team.Squares.ToArray());
+            Assert.AreEqual(new[] { "rowan", "mira", "vex", "orla", "dax" }, team.Slots.ToArray());
         }
 
         [Test]
-        public void TeamWithAFormationAddedToTheFile_Loads()
+        public void ATeamMadeByCode_ReadsLikeTheSameTeamFromTheFile()
         {
-            // the point of the data file: a new formation needs no code change
-            var wide = FormationsWith(list => list.Add(JObject.Parse(@"{ ""id"": ""wide"", ""slots"": [
-                { ""slot"": 1, ""row"": ""front"", ""at"": [1, 1] }, { ""slot"": 2, ""row"": ""back"", ""covered_by"": [1], ""at"": [2, 2] },
-                { ""slot"": 3, ""row"": ""back"", ""covered_by"": [1], ""at"": [2, 3] }, { ""slot"": 4, ""row"": ""back"", ""covered_by"": [1], ""at"": [2, 4] },
-                { ""slot"": 5, ""row"": ""back"", ""covered_by"": [1], ""at"": [2, 5] } ] }")));
-            var teams = CrewWith(t => t["formation"] = "wide");
-            Assert.AreEqual("wide", TestData.Load(teams: teams, formations: wide).Teams["test_crew"].Formation);
+            // the public constructor team select will use (8.3 C1)
+            var file = TestData.Load().Teams["test_crew"];
+            var made = new TeamDef("test_crew", "enemy", "vex", new Dictionary<string, string>
+                { { "B5", "dax" }, { "F2", "rowan" }, { "B3", "orla" }, { "F4", "mira" }, { "B1", "vex" } });
+            Assert.AreEqual(file.Squares.ToArray(), made.Squares.ToArray());
+            Assert.AreEqual(file.Slots.ToArray(), made.Slots.ToArray());
+            Assert.AreEqual(file.Leader, made.Leader);
         }
 
-        // ---- formations (03 Architecture 7.1) --------------------------------------------------------
+        // ---- board.json (03 Architecture 8.2 B1) ------------------------------------------------------------
 
-        /// <summary>formations.json with the list changed by <paramref name="change"/>.</summary>
-        static string FormationsWith(System.Action<JArray> change)
+        /// <summary>board.json with the list changed by <paramref name="change"/>.</summary>
+        static string BoardWith(System.Action<JArray> change)
         {
-            var list = JArray.Parse(TestData.Formations);
+            var list = JArray.Parse(TestData.Board);
             change(list);
             return list.ToString(Newtonsoft.Json.Formatting.None);
         }
 
-        /// <summary>formations.json with the "3-2" record changed.</summary>
-        static string Formation32(System.Action<JObject> change) => TestData.Edit(TestData.Formations, "3-2", change);
-
-        static JObject Slot32(JObject formation, int index) => (JObject)formation["slots"][index];
+        static JObject Square(JArray board, string square) => (JObject)board.First(r => (string)r["square"] == square);
 
         [Test]
-        public void FormationIdUsedTwice_IsRejected()
+        public void BoardWithoutASquare_IsRejected_NamingIt()
         {
-            var twice = FormationsWith(list => list.Add(list[0].DeepClone()));
-            ExpectOne(Problems(formations: twice), "formations", "3-2", "more than once");
+            var nine = BoardWith(list => Square(list, "B5").Remove());
+            ExpectOne(Problems(board: nine), "board", "B5", "missing");
         }
 
         [Test]
-        public void FormationThatIsNotFiveSlots_IsRejected()
+        public void BoardWithASquareTwice_IsRejected()
         {
-            var four = Formation32(f => ((JArray)f["slots"]).RemoveAt(4));
-            ExpectOne(Problems(formations: four), "formation '3-2'", "slots", "five", "found 4");
-
-            var six = Formation32(f => ((JArray)f["slots"]).Add(Slot32(f, 4).DeepClone()));
-            ExpectOne(Problems(formations: six), "formation '3-2'", "slots", "found 6");
+            var twice = BoardWith(list => list.Add(Square(list, "F3").DeepClone()));
+            ExpectOne(Problems(board: twice), "board", "F3", "more than once");
         }
 
         [Test]
-        public void FormationSlotsNotNumberedOneToFiveInOrder_AreRejected()
+        public void BoardWithAnUnknownSquare_IsRejected()
         {
-            var wrong = Formation32(f => Slot32(f, 2)["slot"] = 7);
-            ExpectOne(Problems(formations: wrong), "formation '3-2'", "slots[2].slot", "must be 3");
-
-            var missing = Formation32(f => Slot32(f, 0).Remove("slot"));
-            ExpectOne(Problems(formations: missing), "formation '3-2'", "slots[0].slot", "must be 1");
+            var eleven = BoardWith(list => list.Add(JObject.Parse(@"{ ""square"": ""B6"", ""at"": [600, 600] }")));
+            ExpectOne(Problems(board: eleven), "board square 'B6'", "square", "unknown square");
         }
 
         [Test]
-        public void FormationSlotWithAnUnknownRow_IsRejected()
+        public void BoardSquareWithoutTwoNumbersForItsPlace_IsRejected()
         {
-            var unknown = Formation32(f => Slot32(f, 1)["row"] = "middle");
-            ExpectOne(Problems(formations: unknown), "formation '3-2'", "slots[1].row", "middle");
+            var missing = BoardWith(list => Square(list, "F1").Remove("at"));
+            ExpectOne(Problems(board: missing), "board square 'F1'", "at", "two numbers");
+
+            var one = BoardWith(list => Square(list, "F1")["at"] = new JArray(300));
+            ExpectOne(Problems(board: one), "board square 'F1'", "at", "two numbers");
+
+            var three = BoardWith(list => Square(list, "F1")["at"] = new JArray(300, 100, 5));
+            ExpectOne(Problems(board: three), "board square 'F1'", "at", "two numbers");
         }
 
         [Test]
-        public void FormationWithABackSlotBeforeAFrontSlot_IsRejected()
+        public void BoardFileThatCannotBeRead_IsRejected_AsAProblemNotACrash()
         {
-            // slot 3 becomes a back slot (still covered by slot 1) and slot 4 a front slot: the front ones must come first
-            var swapped = Formation32(f =>
-            {
-                Slot32(f, 2)["row"] = "back";
-                Slot32(f, 2)["covered_by"] = new JArray(1);
-                Slot32(f, 3)["row"] = "front";
-                Slot32(f, 3).Remove("covered_by");
-                Slot32(f, 4)["covered_by"] = new JArray(2);
-            });
-            ExpectOne(Problems(formations: swapped), "formation '3-2'", "slots", "front slots must come first");
-        }
-
-        [Test]
-        public void FiveZeroWrittenAsAFormation_IsStillRefused()
-        {
-            // 02 GDD 11 test 15: nobody protected is not a formation; the file can't add one by mistake
-            var fiveZero = FormationsWith(list => list.Add(JObject.Parse(@"{ ""id"": ""5-0"", ""slots"": [
-                { ""slot"": 1, ""row"": ""front"", ""at"": [1, 1] }, { ""slot"": 2, ""row"": ""front"", ""at"": [1, 2] },
-                { ""slot"": 3, ""row"": ""front"", ""at"": [1, 3] }, { ""slot"": 4, ""row"": ""front"", ""at"": [1, 4] },
-                { ""slot"": 5, ""row"": ""front"", ""at"": [1, 5] } ] }")));
-            ExpectOne(Problems(formations: fiveZero), "formation '5-0'", "slots", "one front slot and one back slot");
-
-            var zeroFive = FormationsWith(list => list.Add(JObject.Parse(@"{ ""id"": ""0-5"", ""slots"": [
-                { ""slot"": 1, ""row"": ""back"", ""covered_by"": [1], ""at"": [1, 1] }, { ""slot"": 2, ""row"": ""back"", ""covered_by"": [1], ""at"": [1, 2] },
-                { ""slot"": 3, ""row"": ""back"", ""covered_by"": [1], ""at"": [1, 3] }, { ""slot"": 4, ""row"": ""back"", ""covered_by"": [1], ""at"": [1, 4] },
-                { ""slot"": 5, ""row"": ""back"", ""covered_by"": [1], ""at"": [1, 5] } ] }")));
-            Assert.IsTrue(Problems(formations: zeroFive).Any(p => p.Contains("formation '0-5'") && p.Contains("one front slot and one back slot")));
-        }
-
-        [Test]
-        public void BackSlotWithNoCover_IsRejected()
-        {
-            var none = Formation32(f => Slot32(f, 3).Remove("covered_by"));
-            ExpectOne(Problems(formations: none), "formation '3-2'", "slots[3].covered_by", "at least one");
-
-            var empty = Formation32(f => Slot32(f, 3)["covered_by"] = new JArray());
-            ExpectOne(Problems(formations: empty), "formation '3-2'", "slots[3].covered_by", "at least one");
-        }
-
-        [Test]
-        public void BackSlotCoveredByASlotThatIsNotAFrontSlotOfTheFormation_IsRejected()
-        {
-            var aBackSlot = Formation32(f => Slot32(f, 3)["covered_by"] = new JArray(1, 5));
-            ExpectOne(Problems(formations: aBackSlot), "formation '3-2'", "slots[3].covered_by", "5", "not a front slot");
-
-            var outside = Formation32(f => Slot32(f, 3)["covered_by"] = new JArray(0, 2));
-            ExpectOne(Problems(formations: outside), "formation '3-2'", "slots[3].covered_by", "0", "not a front slot");
-        }
-
-        [Test]
-        public void FrontSlotWithCover_IsRejected()
-        {
-            var covered = Formation32(f => Slot32(f, 1)["covered_by"] = new JArray(1));
-            ExpectOne(Problems(formations: covered), "formation '3-2'", "slots[1].covered_by", "front slot");
-        }
-
-        [Test]
-        public void FormationSlotWithoutTwoNumbersForItsPlace_IsRejected()
-        {
-            var missing = Formation32(f => Slot32(f, 0).Remove("at"));
-            ExpectOne(Problems(formations: missing), "formation '3-2'", "slots[0].at", "two numbers");
-
-            var one = Formation32(f => Slot32(f, 0)["at"] = new JArray(300));
-            ExpectOne(Problems(formations: one), "formation '3-2'", "slots[0].at", "two numbers");
-
-            var three = Formation32(f => Slot32(f, 0)["at"] = new JArray(300, 100, 5));
-            ExpectOne(Problems(formations: three), "formation '3-2'", "slots[0].at", "two numbers");
-        }
-
-        [Test]
-        public void FormationsFileThatCannotBeRead_IsRejected_AsAProblemNotACrash()
-        {
-            ExpectOne(Problems(formations: "this is not json"), "formations");
-            ExpectOne(Problems(formations: "null"), "formations", "empty");
+            ExpectOne(Problems(board: "this is not json"), "board");
+            ExpectOne(Problems(board: "null"), "board", "empty");
         }
 
         // ---- files that cannot be read, repeated ids, several problems at once -----------------------
@@ -651,7 +611,7 @@ namespace HeroHQ.Tests
         {
             var heroes = TestData.HeroesWith("rowan", h => h["stats"]["speed"] = 0);
             var traits = TestData.Edit(TestData.Traits, "greek", t => ((JObject)t["cutin_colors"]).Remove("glow"));
-            var teams = CrewWith(t => t["formation"] = "5-0");
+            var teams = CrewWith(t => t["placed"]["B5"] = "nobody");
 
             var problems = Problems(heroes: heroes, traits: traits,
                                     tuning: TestData.TuningWithout("armor_k"), teams: teams);
@@ -660,7 +620,7 @@ namespace HeroHQ.Tests
             Assert.IsTrue(problems.Any(p => p.Contains("rowan") && p.Contains("speed")));
             Assert.IsTrue(problems.Any(p => p.Contains("greek") && p.Contains("glow")));
             Assert.IsTrue(problems.Any(p => p.Contains("armor_k")));
-            Assert.IsTrue(problems.Any(p => p.Contains("test_crew") && p.Contains("formation")));
+            Assert.IsTrue(problems.Any(p => p.Contains("test_crew") && p.Contains("nobody")));
         }
     }
 }

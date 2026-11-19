@@ -186,7 +186,7 @@ namespace HeroHQ.Tests
         static GameData LoadReal()
         {
             string Read(string file) => File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "Data", file));
-            return GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("formations.json"));
+            return GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("board.json"));
         }
 
         [Test]

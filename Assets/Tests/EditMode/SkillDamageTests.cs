@@ -18,9 +18,15 @@ namespace HeroHQ.Tests
     // offense_change and defense_change 25. So a 100 % hit does 200 × (1 − 100/1100) = 181.8 → 182.
     public class SkillDamageTests
     {
-        static Fight Duel(Action<string, JObject> edit = null, int seed = 1) => NewFight(
+        /// <summary>
+        /// P2b-07: enemies on F1, F2, F3 · B4, B5, so e1 (F2) has exactly e0 and e2 as neighbours and B4, B5 touch
+        /// neither (02 GDD 2 Q7): the miss and knockout tests below keep the shape they had on 2a's same-row neighbours.
+        /// </summary>
+        static readonly string[] OneColumn = { "F1", "F2", "F3", "B4", "B5" };
+
+        static Fight Duel(Action<string, JObject> edit = null, int seed = 1, string[] enemySquares = null) => NewFight(
             new[] { ("p0", 200), ("p1", 50), ("p2", 50), ("p3", 50), ("p4", 50) },
-            new[] { ("e0", 50), ("e1", 50), ("e2", 50), ("e3", 50), ("e4", 50) }, seed, edit: edit);
+            new[] { ("e0", 50), ("e1", 50), ("e2", 50), ("e3", 50), ("e4", 50) }, seed, enemySquares: enemySquares, edit: edit);
 
         /// <summary>Replaces a skill's pieces. Pieces are written with single quotes: "{ do: 'damage', target: 'enemy', power: 100 }".</summary>
         static void Pieces(JObject hero, string button, params string[] pieces) =>
@@ -224,7 +230,7 @@ namespace HeroHQ.Tests
                     if (id == "p0") Pieces(h, "basic", "{ do: 'damage', target: 'enemy_and_neighbours', power: 100 }",
                                                        "{ do: 'damage', target: 'enemy', power: 100 }");
                     if (id == "e1") Stat(h, "dodge_chance", 30);
-                }, seed);
+                }, seed, OneColumn);
                 UntilP0(fight);
                 var e = fight.Enemies;
 
@@ -232,7 +238,7 @@ namespace HeroHQ.Tests
 
                 Assert.AreEqual(1, Of(events, FightEventKind.Damaged, e[0]).Count);
                 Assert.AreEqual(1, Of(events, FightEventKind.Damaged, e[2]).Count);
-                Assert.IsEmpty(Of(events, FightEventKind.Damaged, e[3]).Concat(Of(events, FightEventKind.Damaged, e[4])), "the back row isn't a neighbour");
+                Assert.IsEmpty(Of(events, FightEventKind.Damaged, e[3]).Concat(Of(events, FightEventKind.Damaged, e[4])), "B4 and B5 don't touch F2");
                 if (Of(events, FightEventKind.Missed, e[1]).Count == 1)
                 {
                     CollectionAssert.IsEmpty(Of(events, FightEventKind.Damaged, e[1]), "neither piece touches the missed target");
@@ -322,7 +328,7 @@ namespace HeroHQ.Tests
                                        "{ do: 'damage', target: 'all_enemies', power: 100, hits: 2 }");
                 }
                 if (id == "e0") Stat(h, "health", 100);
-            });
+            }, enemySquares: OneColumn);
             UntilP0(fight);
             var e = fight.Enemies;
             Effects.Apply(e[0], "defense_up", 3);       // 182 × 0.75 = 136: still more than 100

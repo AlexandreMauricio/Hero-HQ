@@ -160,7 +160,7 @@ namespace HeroHQ.Tests
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
             return real ?? (real = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"),
-                                                 Read("tuning.json"), Read("teams.json"), Read("formations.json")));
+                                                 Read("tuning.json"), Read("teams.json"), Read("board.json")));
         }
 
         // The editor's PlayerPrefs are the real ones on this PC (03 8.10): every "seen" flag a test may touch is kept
@@ -202,7 +202,7 @@ namespace HeroHQ.Tests
         {
             var data = Real();
             var fight = Fight.Create(data, data.Teams["greek_strike"], data.Teams["enemy_crew"], seed);
-            screen.View.ShowFight(fight, data.Formations[data.Teams["greek_strike"].Formation], data.Formations[data.Teams["enemy_crew"].Formation]);
+            screen.View.ShowFight(fight, fight.Data.Board);
             return fight;
         }
 
@@ -500,7 +500,7 @@ namespace HeroHQ.Tests
                     if (playback == null)
                     {
                         playback = new Playback(fight);
-                        screen.View.ShowFight(fight, data.Formations[players.Formation], data.Formations[enemies.Formation]);
+                        screen.View.ShowFight(fight, fight.Data.Board);
                     }
                     var ultimateAction = batch.Count > 0 && batch[0].Kind == FightEventKind.SkillUsed && batch[0].Button == HeroHQ.Rules.Button.Ultimate;
                     var cutInPlayed = false;   // a bool: a destroyed cut-in reads as null in Unity

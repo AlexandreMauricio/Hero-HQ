@@ -41,7 +41,7 @@ namespace HeroHQ.Tests
                 var screens = All<BattleScreen>(scene);
                 Assert.AreEqual(1, screens.Length, "one BattleScreen, the scene's only script (7.2)");
                 var s = screens[0];
-                var files = new[] { s.heroes, s.classes, s.traits, s.tuning, s.teams, s.formations };
+                var files = new[] { s.heroes, s.classes, s.traits, s.tuning, s.teams, s.board };
                 for (int i = 0; i < files.Length; i++)
                 {
                     var expected = $"Assets/Data/{BattleSceneBuilder.DataFiles[i]}.json";
@@ -49,7 +49,7 @@ namespace HeroHQ.Tests
                     Assert.AreEqual(expected, AssetDatabase.GetAssetPath(files[i]));
                 }
                 Assert.DoesNotThrow(() => GameData.Load(s.heroes.text, s.classes.text, s.traits.text,
-                                                        s.tuning.text, s.teams.text, s.formations.text));
+                                                        s.tuning.text, s.teams.text, s.board.text));
                 Assert.AreEqual(0.4f, s.beatSeconds, 1e-6, "a beat is 0.4 s (02 GDD 17.6)");
             });
         }
@@ -62,7 +62,7 @@ namespace HeroHQ.Tests
             WithBattleScene(scene =>
             {
                 var s = All<BattleScreen>(scene)[0];
-                var data = GameData.Load(s.heroes.text, s.classes.text, s.traits.text, s.tuning.text, s.teams.text, s.formations.text);
+                var data = GameData.Load(s.heroes.text, s.classes.text, s.traits.text, s.tuning.text, s.teams.text, s.board.text);
                 var named = data.Heroes.Values.SelectMany(h => new[] { h.Cutin.Drawing, h.Cutin.Behind }).Where(n => n != null).ToList();
                 Assert.IsNotEmpty(named);
                 foreach (var name in named)
@@ -71,6 +71,20 @@ namespace HeroHQ.Tests
                     Assert.IsNotNull(sprite, name + " is in the scene");
                     Assert.AreEqual(BattleSceneBuilder.CutInArtFolder + "/" + name + ".png", AssetDatabase.GetAssetPath(sprite));
                 }
+            });
+        }
+
+        [Test]
+        public void TheBattleScene_HasItsLetteringFontSet_ByTheBuilder()
+        {
+            // 03 Architecture 8.5, Step 5 verdict (QA, 2026-11-19): the builder fills BattleScreen.letteringFont with Bangers.
+            // Left empty, the game would quietly fall back to the built-in font and no other test would notice, because
+            // CutInTests set the field by hand. This reads it back from the made scene.
+            WithBattleScene(scene =>
+            {
+                var s = All<BattleScreen>(scene)[0];
+                Assert.IsNotNull(s.letteringFont, "the made scene's BattleScreen has no lettering font: run tools/make-scene.sh");
+                Assert.AreEqual(BattleSceneBuilder.LetteringFontPath, AssetDatabase.GetAssetPath(s.letteringFont));
             });
         }
 

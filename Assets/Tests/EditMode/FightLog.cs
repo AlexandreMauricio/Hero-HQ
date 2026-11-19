@@ -169,8 +169,8 @@ namespace HeroHQ.Tests
             text.AppendLine("One fight told as a story, the enemy AI choosing for both sides (02 GDD 9). Every line is one thing that " +
                             "happened, in order. Health counts are worked out from the events. \"Enemy\" in front of a name means the other side.");
             text.AppendLine();
-            text.AppendLine($"- **Your team:** {Names(data, team)} (leader {data.Heroes[team.Leader].Name}, {team.Formation}).");
-            text.AppendLine($"- **Enemy crew:** {Names(data, enemy)} (leader {data.Heroes[enemy.Leader].Name}, {enemy.Formation}).");
+            text.AppendLine($"- **Your team:** {Names(data, team)} (leader {data.Heroes[team.Leader].Name}, on {string.Join(" ", team.Squares)}).");
+            text.AppendLine($"- **Enemy crew:** {Names(data, enemy)} (leader {data.Heroes[enemy.Leader].Name}, on {string.Join(" ", enemy.Squares)}).");
 
             var turn = 0;
             var open = false;

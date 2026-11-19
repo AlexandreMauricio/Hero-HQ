@@ -165,8 +165,8 @@ namespace HeroHQ.Tests
                 text.AppendLine();
                 text.AppendLine($"## {r.Team.Id} vs {r.Enemy.Id} ({fights} fights)");
                 text.AppendLine();
-                text.AppendLine($"Your team: {Names(r.Data, r.Team)} (leader {r.Data.Heroes[r.Team.Leader].Name}, {r.Team.Formation}). " +
-                                $"Enemy crew: {Names(r.Data, r.Enemy)} (leader {r.Data.Heroes[r.Enemy.Leader].Name}, {r.Enemy.Formation}).");
+                text.AppendLine($"Your team: {Names(r.Data, r.Team)} (leader {r.Data.Heroes[r.Team.Leader].Name}, on {string.Join(" ", r.Team.Squares)}). " +
+                                $"Enemy crew: {Names(r.Data, r.Enemy)} (leader {r.Data.Heroes[r.Enemy.Leader].Name}, on {string.Join(" ", r.Enemy.Squares)}).");
                 text.AppendLine();
                 text.AppendLine("| Wins | Losses | No winner | Turns per fight (min–max) | Double turns per fight (both sides) |");
                 text.AppendLine("|---|---|---|---|---|");

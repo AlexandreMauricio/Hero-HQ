@@ -11,7 +11,7 @@ namespace HeroHQ.Rules
         Enemy,
     }
 
-    /// <summary>Which row a hero stands in (02 GDD 2, Formation). Fixed for the whole fight.</summary>
+    /// <summary>Which column of the board a hero stands in (02 GDD 2 *The board*): F1–F5 front, B1–B5 back. Fixed for the whole fight.</summary>
     public enum Row
     {
         Front,
@@ -37,7 +37,7 @@ namespace HeroHQ.Rules
 
         public Side Side { get; }
 
-        /// <summary>Place in the team's slot order: front row top to bottom, then back row (02 GDD 2). 0 is first.</summary>
+        /// <summary>Place in the team's square order: F1 → F5, then B1 → B5, skipping empty squares (02 GDD 2, Q9). 0 is first. Every tie in the rules uses it.</summary>
         public int Slot { get; }
 
         /// <summary>Final Speed, a whole number, fixed for the whole fight (02 GDD 3).</summary>
@@ -46,15 +46,11 @@ namespace HeroHQ.Rules
         /// <summary>The turn meter. A whole number; a bar from 0 to <c>meter_full</c>, and above it the overflow is kept.</summary>
         public int Meter { get; set; }
 
-        /// <summary>The row from the team's formation: the first slots stand in front (P1-08). Never changes during a fight.</summary>
-        public Row Row { get; set; }
+        /// <summary>The square the hero stands on, "F1"–"F5" or "B1"–"B5" (02 GDD 2 *The board*; P2b-07). A hero never moves. Null only in bare turn-meter tests.</summary>
+        public string Square { get; set; }
 
-        /// <summary>
-        /// The front-row slots standing in front of this hero (the lane map of 02 GDD 2), in the code's numbers
-        /// (slot 1 of the data is 0 here, reading R18). Empty for a front-row hero. Read-only and shared with every
-        /// copy of the fight. From the formation's data; nothing reads it until the lane rule (P2a-02).
-        /// </summary>
-        public IReadOnlyList<int> CoveredBy { get; set; } = new int[0];
+        /// <summary>Front or back, read from <see cref="Square"/> (F is the front column). Kept so the code that asks for the row still reads it.</summary>
+        public Row Row => Board.IsFront(Square) ? Row.Front : Row.Back;
 
         /// <summary>Health now, a whole number. Starts at the hero's final Health.</summary>
         public int Health { get; set; }

@@ -88,7 +88,7 @@ namespace HeroHQ.Rules
         /// <summary>The game's content, read-only and shared with every copy.</summary>
         public GameData Data { get; }
 
-        /// <summary>Your five heroes in slot order (front row top to bottom, then the back row).</summary>
+        /// <summary>Your five heroes in slot order (their squares in square order: F1 → F5, then B1 → B5).</summary>
         public IReadOnlyList<Fighter> Players => players;
 
         /// <summary>The five enemies in slot order.</summary>
@@ -106,7 +106,7 @@ namespace HeroHQ.Rules
         public IReadOnlyList<FightEvent> StartEvents { get; private set; } = new FightEvent[0];
 
         /// <summary>
-        /// Sets up a fight between two teams of the data (02 GDD 2): each hero in their slot, every meter at 0
+        /// Sets up a fight between two teams of the data (02 GDD 2): each hero on their square, every meter at 0
         /// (02 GDD 3), Health full, then the fight-start triggers (<see cref="StartEvents"/>).
         /// <paramref name="seed"/> fixes the hit and crit rolls, so the same seed replays the same fight (4.9).
         /// </summary>
@@ -140,16 +140,14 @@ namespace HeroHQ.Rules
 
         static List<Fighter> Team(GameData data, TeamDef team, Side side)
         {
-            // The team's formation comes from formations.json (03 Architecture 7.1): each slot's row and the front
-            // slots covering it. The loader has already checked the formation exists and is well formed. The file
-            // counts slots from 1 like the GDD; the code counts from 0 (reading R18).
-            var slots = data.Formations[team.Formation].Slots;
+            // The heroes come in square order (F1 → F5, then B1 → B5; 02 GDD 2, Q9), so a fighter's Slot is its place in
+            // that order and Squares[Slot] is where it stands (03 Architecture 8.2 B1). The loader has checked the squares.
+            var squares = team.Squares;
             // Final stats from the named leader's skill and the passives, worked out once, here: the same
             // calculation team select shows (02 GDD 8; 03 Architecture 4.6, P1-12).
             return Bonuses.Preview(data, team.Slots, team.Leader).Select(b => new Fighter(side, b.Slot, b.Stat("speed"), b.Hero)
             {
-                Row = slots[b.Slot].Row == "front" ? Row.Front : Row.Back,
-                CoveredBy = (slots[b.Slot].CoveredBy ?? new int[0]).Select(n => n - 1).ToList(),
+                Square = squares[b.Slot],
                 Health = b.Stat("health"),
                 MaxHealth = b.Stat("health"),
                 Damage = b.Stat("damage"),

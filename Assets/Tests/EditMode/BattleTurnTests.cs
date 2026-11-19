@@ -44,7 +44,7 @@ namespace HeroHQ.Tests
             var fight = NewFight(
                 new[] { ("p0", 130), ("p1", 100), ("p2", 90), ("p3", 80), ("p4", 70) },
                 new[] { ("e0", 110), ("e1", 60), ("e2", 50), ("e3", 40), ("e4", 30) }, edit: edit);
-            View.ShowFight(fight, fight.Data.Formations["3-2"], fight.Data.Formations["3-2"]);
+            View.ShowFight(fight, fight.Data.Board);
             fight.AdvanceToChoice();
             Assert.AreSame(fight.Players[0], fight.Acting, "set-up: p0 acts first");
             return fight;
@@ -123,13 +123,13 @@ namespace HeroHQ.Tests
             screen.TapHero(e[1]);
             Assert.IsNull(screen.Committed, "the first tap only aims");
             Assert.AreSame(e[1], screen.Aimed);
-            AssertOutlined(fight, e[0], e[1], e[2]);   // e1 and its neighbours in the front row
+            AssertOutlined(fight, e[1], e[3], e[4]);   // e1 on F3 and its neighbours B2, B4 (P2b-07, Q7; was e0, e1, e2)
             AssertGlow(fight, e[0], e[1], e[2]);       // still glowing: another tap re-aims
 
             screen.TapHero(e[0]);
             Assert.IsNull(screen.Committed, "tapping another hero re-aims");
             Assert.AreSame(e[0], screen.Aimed);
-            AssertOutlined(fight, e[0], e[1]);
+            AssertOutlined(fight, e[0], e[3]);   // F1 and B2 (P2b-07, Q7; was e0, e1)
 
             screen.TapHero(e[0]);
             Assert.AreEqual(Button.Special, screen.Committed.Value.Button);
@@ -394,7 +394,7 @@ namespace HeroHQ.Tests
             screen.TapButton(Button.Special);
             AssertChips(fight, Button.Special);                                   // nothing aimed yet: glow only
             screen.TapHero(fight.Enemies[2]);
-            AssertChips(fight, Button.Special, fight.Enemies[1], fight.Enemies[2]);   // e1, e2 outlined; e2 doesn't dodge: "Hit 100 %"
+            AssertChips(fight, Button.Special, fight.Enemies[2], fight.Enemies[4]);   // F5 and B4 outlined (P2b-07, Q7; was e1, e2); e2 doesn't dodge: "Hit 100 %"
             Assert.AreEqual("Hit 100 %", F(fight.Enemies[2]).HitText.text);
             screen.TapHero(fight.Enemies[2]);                                    // the same hero again commits
             Assert.IsTrue(screen.Committed.HasValue, "set-up");
@@ -638,7 +638,7 @@ namespace HeroHQ.Tests
         {
             var fight = AtP0();
             screen.BeginYourTurn(fight);                          // sliding in, never finished
-            View.ShowFight(fight, fight.Data.Formations["3-2"], fight.Data.Formations["3-2"]);
+            View.ShowFight(fight, fight.Data.Board);
             Assert.IsFalse(View.ButtonsShown);
             Assert.IsFalse(View.ButtonsBox.GetComponent<Mover>().Moving);
             Assert.AreEqual(new Vector2(0, -BattleView.ButtonHideDrop), View.ButtonsBox.anchoredPosition);
@@ -751,7 +751,7 @@ namespace HeroHQ.Tests
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
             return real ?? (real = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"),
-                                                 Read("tuning.json"), Read("teams.json"), Read("formations.json")));
+                                                 Read("tuning.json"), Read("teams.json"), Read("board.json")));
         }
 
         [Test]
@@ -769,7 +769,7 @@ namespace HeroHQ.Tests
             {
                 var fight = Fight.Create(data, players, enemies, seed);
                 var playback = new Playback(fight);
-                View.ShowFight(fight, data.Formations[players.Formation], data.Formations[enemies.Formation]);
+                View.ShowFight(fight, fight.Data.Board);
                 playback.Apply(fight.StartEvents);
                 for (var turn = 0; turn < MaxTurns && fight.Outcome == Outcome.Going; turn++)
                 {

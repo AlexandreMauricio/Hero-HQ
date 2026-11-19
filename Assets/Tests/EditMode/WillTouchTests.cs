@@ -14,15 +14,16 @@ namespace HeroHQ.Tests
     // P2a-06 (03 Architecture 7.7, reading R19; 02 GDD 17.5 and 17.10 item 1): SkillResolver.WillTouch says which
     // heroes a skill will touch for a chosen hero, so the aiming outlines come from the rules and can't disagree with
     // them. It asks Targeting.Targets for each piece, so these tests cover joining, order and repeats, plus one case per
-    // target kind. Players are p0..p4 and enemies e0..e4, both standing 3-2 (slots 0-2 front, 3-4 back).
+    // target kind. Players are p0..p4 and enemies e0..e4, both standing on Q12's 3-2 (F1, F3, F5 · B2, B4; P2b-07).
     public class WillTouchTests
     {
         // ---- set-up helpers -----------------------------------------------------------------------------------
 
         /// <summary>A fight where p0's Special is made of the given pieces (JSON), so a test names the skill it needs.</summary>
-        static Fight WithSpecial(string pieces, (string, int)[] enemies = null) => NewFight(
+        static Fight WithSpecial(string pieces, (string, int)[] enemies = null, string[] enemySquares = null) => NewFight(
             new[] { ("p0", 100), ("p1", 100), ("p2", 100), ("p3", 100), ("p4", 100) },
             enemies ?? new[] { ("e0", 100), ("e1", 100), ("e2", 100), ("e3", 100), ("e4", 100) },
+            enemySquares: enemySquares,
             edit: (id, hero) => { if (id == "p0") hero["special"]["pieces"] = JArray.Parse(pieces); });
 
         static IReadOnlyList<Fighter> Touch(Fight fight, Fighter chosen = null) =>
@@ -50,24 +51,28 @@ namespace HeroHQ.Tests
             Assert.AreEqual("e1", Ids(Touch(fight, fight.Enemies[1])));
         }
 
-        [TestCase(1, "e0,e1,e2")]    // the middle of the front row: the hero above and the one below
-        [TestCase(0, "e0,e1")]       // the top of the front row: only the one below
-        [TestCase(2, "e1,e2")]       // the bottom of the front row: only the one above
-        [TestCase(3, "e3,e4")]       // a back-row hero: their row only, never across rows
-        public void EnemyAndNeighbours_IsTheChosenHeroAndTheOnesNextToThemInTheirRow(int chosen, string expected)
+        // P2b-07 (02 GDD 2 Q7), changed on purpose: neighbours are every standing hero on a touching square, diagonals
+        // included, so on the 3-2 the front heroes reach the back heroes behind them and no longer each other.
+        [TestCase(1, "e1,e3,e4")]    // F3: B2 and B4 (F2, F4, B3 empty)
+        [TestCase(0, "e0,e3")]       // F1: B2 (F2, B1 empty)
+        [TestCase(2, "e2,e4")]       // F5: B4 (F4, B5 empty)
+        [TestCase(3, "e0,e1,e3")]    // B2: F1 and F3, across the columns (B1, B3, F2 empty)
+        public void EnemyAndNeighbours_IsTheChosenHeroAndTheOnesOnTouchingSquares(int chosen, string expected)
         {
             var fight = WithSpecial(Pieces(Damage("enemy_and_neighbours")));
             Assert.AreEqual(expected, Ids(Touch(fight, fight.Enemies[chosen])));
         }
 
-        [TestCase(0)]
-        [TestCase(2)]
-        public void EnemyAndNeighbours_ReachAcrossAGap(int chosen)
+        [TestCase(0, "e0")]
+        [TestCase(2, "e2,e3")]
+        public void EnemyAndNeighbours_NeverReachAcrossAGap(int chosen, string expected)
         {
-            // e1 has fallen and left a gap (02 GDD 2): e0 and e2 are neighbours now, as Targeting.Neighbours says.
-            var fight = WithSpecial(Pieces(Damage("enemy_and_neighbours")));
+            // P2b-07 (02 GDD 2 Q7: "an empty square passes nothing on"), changed on purpose from
+            // EnemyAndNeighbours_ReachAcrossAGap: enemies on F1, F2, F3 · B4, B5; e1 on F2 has fallen, so F1 and F3 are no
+            // longer neighbours (2a jumped the gap). F3 still reaches B4 diagonally.
+            var fight = WithSpecial(Pieces(Damage("enemy_and_neighbours")), enemySquares: new[] { "F1", "F2", "F3", "B4", "B5" });
             Knock(fight.Enemies[1]);
-            Assert.AreEqual("e0,e2", Ids(Touch(fight, fight.Enemies[chosen])));
+            Assert.AreEqual(expected, Ids(Touch(fight, fight.Enemies[chosen])));
         }
 
         [Test]
@@ -125,8 +130,9 @@ namespace HeroHQ.Tests
         public void SeveralPieces_AreJoined_ThePlayersSideFirstThenTheEnemyInSlotOrder()
         {
             // Overheat's shape: the chosen enemy and neighbours, then a buff on self. Written enemy-first, listed player-first.
+            // P2b-07 (Q7), changed on purpose: e1 on F3 now reaches B2 and B4 (e3, e4), no longer F1 and F5 (was "p0,e0,e1,e2").
             var fight = WithSpecial(Pieces(Damage("enemy_and_neighbours"), Effect("self")));
-            Assert.AreEqual("p0,e0,e1,e2", Ids(Touch(fight, fight.Enemies[1])));
+            Assert.AreEqual("p0,e1,e3,e4", Ids(Touch(fight, fight.Enemies[1])));
         }
 
         [Test]
@@ -143,7 +149,8 @@ namespace HeroHQ.Tests
             var fight = WithSpecial(Pieces(Damage("enemy")));
             var enemy = fight.Enemies[0];
 
-            Assert.AreEqual("p0,p1,p2", Ids(SkillResolver.WillTouch(fight, enemy, Button.Special, fight.Players[1])));
+            // P2b-07 (Q7), changed on purpose: p1 on F3 reaches B2 and B4 (p3, p4); was "p0,p1,p2"
+            Assert.AreEqual("p1,p3,p4", Ids(SkillResolver.WillTouch(fight, enemy, Button.Special, fight.Players[1])));
             Assert.AreEqual("p0,p1,p2,p3,p4", Ids(SkillResolver.WillTouch(fight, enemy, Button.Ultimate, null)));
         }
 
@@ -195,7 +202,7 @@ namespace HeroHQ.Tests
         public void EveryRealSkillOfEveryRealHero_HasAnOutlineAtTheStartOfTheFight()
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
-            var data = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("formations.json"));
+            var data = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("board.json"));
             var fight = Fight.Create(data, data.Teams["greek_strike"], data.Teams["enemy_crew"], seed: 1);
 
             foreach (var actor in fight.Players.Concat(fight.Enemies))
@@ -218,7 +225,7 @@ namespace HeroHQ.Tests
         public void RealKalsUltimate_OutlinesAllFiveOfTheCrew()
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
-            var data = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("formations.json"));
+            var data = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("board.json"));
             var fight = Fight.Create(data, data.Teams["greek_strike"], data.Teams["enemy_crew"], seed: 1);
             var kal = fight.Players.Single(f => f.Hero.Id == "kal");
 

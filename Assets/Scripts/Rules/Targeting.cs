@@ -5,11 +5,11 @@ using System.Linq;
 namespace HeroHQ.Rules
 {
     /// <summary>
-    /// Who a skill may or must hit (02 GDD 2 Formation, 7.2; 10.6 questions 9 and 10). Plain functions that
+    /// Who a skill may or must hit (02 GDD 2 *The board*, 7.2; 10.6 questions 9 and 10). Plain functions that
     /// only look at the fight: they change nothing, roll nothing and make no events.
     ///
     /// Every list comes back in slot order and holds standing heroes only (a knocked-out hero can't be
-    /// targeted, and their slot stays an empty gap that nobody slides into, 02 GDD 2). "Opponents" and "allies" are relative to the acting hero,
+    /// targeted, and their square stays empty: nobody slides into it, 02 GDD 2). "Opponents" and "allies" are relative to the acting hero,
     /// so the same code works for your side and the enemy's.
     /// </summary>
     public static class Targeting
@@ -32,7 +32,7 @@ namespace HeroHQ.Rules
         /// 1. while any opponent has Taunt, only the taunting heroes, in either row (a skill that
         ///    <paramref name="reachesBackRow"/> is no exception);
         /// 2. else, unless the skill reaches the back row, every standing opponent who is not <see cref="Covered"/>
-        ///    (the lane rule, OWNER 2026-11-17: a back-row hero opens once every front slot covering them has fallen);
+        ///    (cover on the board, OWNER 2026-11-18 Q6: a back hero opens once every front square touching them is empty);
         /// 3. else every standing opponent (the skill reaches the back row).
         /// </summary>
         public static IReadOnlyList<Fighter> Choosable(Fight fight, Fighter actor, bool reachesBackRow)
@@ -46,30 +46,26 @@ namespace HeroHQ.Rules
         }
 
         /// <summary>
-        /// True for a back-row hero with at least one of the front slots in front of them (the formation's lane map,
-        /// 02 GDD 2; <see cref="Fighter.CoveredBy"/>) still standing. Never true for a front-row hero or a knocked-out
-        /// one. The map belongs to the formation, so a fallen hero's slot keeps its place in it.
+        /// True for a back hero with at least one standing ally on a front square touching theirs (02 GDD 2, Q6:
+        /// <see cref="Board.Covered"/> on the standing allies' squares). Never true for a front hero or a knocked-out one;
+        /// a fallen hero's square is empty and covers nothing.
         /// </summary>
         public static bool Covered(Fight fight, Fighter hero)
         {
             if (hero.KnockedOut) return false;
             var side = hero.Side == Side.Player ? fight.Players : fight.Enemies;
-            return hero.CoveredBy.Any(slot => !side[slot].KnockedOut);
+            return Board.Covered(hero.Square, Standing(side).Select(f => f.Square));
         }
 
         /// <summary>
-        /// The heroes next to <paramref name="fighter"/> in the same row, skipping knocked-out heroes (a fallen
-        /// hero leaves a gap, 02 GDD 2). Never across rows. At most two: the standing hero above and the one below.
+        /// Every standing ally of <paramref name="fighter"/> on a square touching theirs, diagonals included, in slot order
+        /// (02 GDD 2, Q7; <see cref="Board.Touch"/>): up to five. An empty square passes nothing on, so nobody is reached
+        /// across a gap.
         /// </summary>
         public static IReadOnlyList<Fighter> Neighbours(Fight fight, Fighter fighter)
         {
             var side = fighter.Side == Side.Player ? fight.Players : fight.Enemies;
-            var row = Standing(side).Where(f => f.Row == fighter.Row).ToList();
-            var at = row.IndexOf(fighter);
-            var neighbours = new List<Fighter>();
-            if (at > 0) neighbours.Add(row[at - 1]);
-            if (at >= 0 && at < row.Count - 1) neighbours.Add(row[at + 1]);
-            return neighbours;
+            return Standing(side).Where(f => Board.Touch(f.Square, fighter.Square)).ToList();
         }
 
         /// <summary>

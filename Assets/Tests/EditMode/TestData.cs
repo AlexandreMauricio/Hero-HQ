@@ -56,41 +56,21 @@ namespace HeroHQ.Tests
 
         /// <summary>Two teams in the shape of 03 Architecture 3.2: an enemy crew and a target team.</summary>
         public const string Teams = @"[
-  { ""id"": ""test_crew"",   ""kind"": ""enemy"",  ""formation"": ""2-3"", ""leader"": ""vex"",
-    ""slots"": [""rowan"", ""mira"", ""vex"", ""orla"", ""dax""] },
-  { ""id"": ""test_target"", ""kind"": ""target"", ""formation"": ""3-2"", ""leader"": ""rowan"",
-    ""slots"": [""dax"", ""orla"", ""vex"", ""mira"", ""rowan""] }
+  { ""id"": ""test_crew"",   ""kind"": ""enemy"",  ""leader"": ""vex"",
+    ""placed"": { ""F2"": ""rowan"", ""F4"": ""mira"", ""B1"": ""vex"", ""B3"": ""orla"", ""B5"": ""dax"" } },
+  { ""id"": ""test_target"", ""kind"": ""target"", ""leader"": ""rowan"",
+    ""placed"": { ""F1"": ""dax"", ""F3"": ""orla"", ""F5"": ""vex"", ""B2"": ""mira"", ""B4"": ""rowan"" } }
 ]";
 
         /// <summary>
-        /// The four formations of 02 GDD 2 as formations.json writes them (03 Architecture 7.1): slots 1–5, the row,
-        /// the front slots covering each back slot, and where the box stands. The tests own this copy.
+        /// board.json as P2b-07 writes it (03 Architecture 8.2 B1): the ten squares in square order, each with where it is
+        /// drawn. The tests own this copy; round numbers, 100 px apart, so a square's place is easy to read in a test.
         /// </summary>
-        public const string Formations = @"[
-  { ""id"": ""3-2"", ""slots"": [
-      { ""slot"": 1, ""row"": ""front"", ""at"": [300, 100] },
-      { ""slot"": 2, ""row"": ""front"", ""at"": [300, 300] },
-      { ""slot"": 3, ""row"": ""front"", ""at"": [300, 500] },
-      { ""slot"": 4, ""row"": ""back"",  ""covered_by"": [1, 2], ""at"": [600, 200] },
-      { ""slot"": 5, ""row"": ""back"",  ""covered_by"": [2, 3], ""at"": [600, 400] } ] },
-  { ""id"": ""2-3"", ""slots"": [
-      { ""slot"": 1, ""row"": ""front"", ""at"": [300, 200] },
-      { ""slot"": 2, ""row"": ""front"", ""at"": [300, 400] },
-      { ""slot"": 3, ""row"": ""back"",  ""covered_by"": [1],    ""at"": [600, 100] },
-      { ""slot"": 4, ""row"": ""back"",  ""covered_by"": [1, 2], ""at"": [600, 300] },
-      { ""slot"": 5, ""row"": ""back"",  ""covered_by"": [2],    ""at"": [600, 500] } ] },
-  { ""id"": ""4-1"", ""slots"": [
-      { ""slot"": 1, ""row"": ""front"", ""at"": [300, 50] },
-      { ""slot"": 2, ""row"": ""front"", ""at"": [300, 200] },
-      { ""slot"": 3, ""row"": ""front"", ""at"": [300, 350] },
-      { ""slot"": 4, ""row"": ""front"", ""at"": [300, 500] },
-      { ""slot"": 5, ""row"": ""back"",  ""covered_by"": [2, 3], ""at"": [600, 275] } ] },
-  { ""id"": ""1-4"", ""slots"": [
-      { ""slot"": 1, ""row"": ""front"", ""at"": [300, 275] },
-      { ""slot"": 2, ""row"": ""back"",  ""covered_by"": [1], ""at"": [600, 50] },
-      { ""slot"": 3, ""row"": ""back"",  ""covered_by"": [1], ""at"": [600, 200] },
-      { ""slot"": 4, ""row"": ""back"",  ""covered_by"": [1], ""at"": [600, 350] },
-      { ""slot"": 5, ""row"": ""back"",  ""covered_by"": [1], ""at"": [600, 500] } ] }
+        public const string Board = @"[
+  { ""square"": ""F1"", ""at"": [300, 100] }, { ""square"": ""F2"", ""at"": [300, 200] }, { ""square"": ""F3"", ""at"": [300, 300] },
+  { ""square"": ""F4"", ""at"": [300, 400] }, { ""square"": ""F5"", ""at"": [300, 500] },
+  { ""square"": ""B1"", ""at"": [600, 100] }, { ""square"": ""B2"", ""at"": [600, 200] }, { ""square"": ""B3"", ""at"": [600, 300] },
+  { ""square"": ""B4"", ""at"": [600, 400] }, { ""square"": ""B5"", ""at"": [600, 500] }
 ]";
 
         /// <summary>One valid test hero as JSON. The name is the id with a capital, so a mixed-up field shows.</summary>
@@ -151,8 +131,8 @@ namespace HeroHQ.Tests
         /// Loads a data set. Anything not passed is the valid default, so a test names only what it breaks.
         /// </summary>
         public static GameData Load(string heroes = null, string classes = null, string traits = null,
-                                    string tuning = null, string teams = null, string formations = null)
+                                    string tuning = null, string teams = null, string board = null)
             => GameData.Load(heroes ?? ValidHeroes(), classes ?? Classes, traits ?? Traits,
-                             tuning ?? Tuning, teams ?? Teams, formations ?? Formations);
+                             tuning ?? Tuning, teams ?? Teams, board ?? Board);
     }
 }

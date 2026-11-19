@@ -47,19 +47,16 @@ namespace HeroHQ.Tests
             Assert.AreEqual(2, data.Teams.Count);
             var crew = data.Teams["test_crew"];
             Assert.AreEqual("enemy", crew.Kind);
-            Assert.AreEqual("2-3", crew.Formation);
+            CollectionAssert.AreEqual(new[] { "F2", "F4", "B1", "B3", "B5" }, crew.Squares);
             Assert.AreEqual("vex", crew.Leader);
             CollectionAssert.AreEqual(new[] { "rowan", "mira", "vex", "orla", "dax" }, crew.Slots);
             Assert.AreEqual("target", data.Teams["test_target"].Kind);
-            Assert.AreEqual("3-2", data.Teams["test_target"].Formation);
+            CollectionAssert.AreEqual(new[] { "F1", "F3", "F5", "B2", "B4" }, data.Teams["test_target"].Squares);
+            CollectionAssert.AreEqual(new[] { "dax", "orla", "vex", "mira", "rowan" }, data.Teams["test_target"].Slots);
 
-            Assert.AreEqual(4, data.Formations.Count);
-            var slotsOf32 = data.Formations["3-2"].Slots;
-            Assert.AreEqual(5, slotsOf32.Count);
-            Assert.AreEqual(4, slotsOf32[3].Slot);
-            Assert.AreEqual("back", slotsOf32[3].Row);
-            CollectionAssert.AreEqual(new[] { 1, 2 }, slotsOf32[3].CoveredBy);
-            CollectionAssert.AreEqual(new[] { 600.0, 200.0 }, slotsOf32[3].At);
+            Assert.AreEqual(10, data.Board.Count);
+            Assert.AreEqual("B2", data.Board["B2"].Square);
+            CollectionAssert.AreEqual(new[] { 600.0, 200.0 }, data.Board["B2"].At);
 
             Assert.AreEqual(TestData.TuningNames.Length, data.Tuning.Count);
             Assert.AreEqual(1000, data.Tuning["meter_full"]);

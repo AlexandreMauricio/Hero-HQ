@@ -35,9 +35,12 @@ namespace HeroHQ.Tests
             const string hero = "hero", villain = "villain", greek = "greek", norse = "norse";
             var heroes = TestData.HeroesFile(
                 Hero("ares", 130, hero, greek),
-                // Stun off the Special: the stunned enemy loses a turn (02 GDD 7.4)
+                // Stun off the Special: the stunned enemy loses a turn (02 GDD 7.4). P2b-07: the Stun goes on the enemy who acts
+                // next (was the chosen enemy). On the board the squads' splash always knocked out the stunned front hero (fenn,
+                // F2) before his next turn, in every seed, so the fights no longer showed a skipped turn; on the hero about to
+                // act, the Stun is used up on that turn.
                 Hero("bea", 100, hero, greek, h => h["special"]["pieces"] =
-                    Pieces("[{ do: 'damage', target: 'enemy', power: 120 }, { do: 'effect', target: 'enemy', effect: 'stun' }]")),
+                    Pieces("[{ do: 'damage', target: 'enemy', power: 120 }, { do: 'effect', target: 'next_enemy', effect: 'stun' }]")),
                 // a Counter at the start of every one of her turns (Hori's shape)
                 Hero("cyr", 90, hero, greek, h =>
                 {
@@ -80,11 +83,11 @@ namespace HeroHQ.Tests
                 Hero("jax", 100, villain, greek, h =>
                     h["special"]["pieces"] = Pieces("[{ do: 'damage', target: 'enemy', power: 80, cant_miss: true, reaches_back_row: true }]")));
 
-            string Team(string id, string kind, string formation, params string[] slots) =>
-                "{ \"id\": \"" + id + "\", \"kind\": \"" + kind + "\", \"formation\": \"" + formation + "\", \"leader\": \"" + slots[0] +
-                "\", \"slots\": [" + string.Join(",", slots.Select(s => "\"" + s + "\"")) + "] }";
-            var teams = "[" + Team("squad_a", "target", "3-2", "ares", "bea", "cyr", "dara", "eli") + "," +
-                              Team("squad_b", "enemy", "2-3", "fenn", "gia", "hal", "ira", "jax") + "]";
+            string Team(string id, string kind, string[] squares, params string[] slots) =>
+                "{ \"id\": \"" + id + "\", \"kind\": \"" + kind + "\", \"leader\": \"" + slots[0] +
+                "\", \"placed\": " + TestFights.Placed(squares, slots) + " }";
+            var teams = "[" + Team("squad_a", "target", TestFights.ThreeTwo, "ares", "bea", "cyr", "dara", "eli") + "," +
+                              Team("squad_b", "enemy", TestFights.TwoThree, "fenn", "gia", "hal", "ira", "jax") + "]";
             return TestData.Load(heroes: heroes, teams: teams);
         }
 

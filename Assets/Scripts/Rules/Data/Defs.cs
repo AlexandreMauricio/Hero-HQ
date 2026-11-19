@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace HeroHQ.Rules.Data
@@ -153,38 +154,52 @@ namespace HeroHQ.Rules.Data
         [JsonProperty("glow")] public string Glow { get; private set; }
     }
 
-    /// <summary>One formation: its five slots in slot order (formations.json, 03 Architecture 7.1).</summary>
-    public class FormationDef
+    /// <summary>
+    /// Where one square of the board is drawn (board.json, 03 Architecture 8.2 B1). The board's shape is a rule and lives in
+    /// <see cref="HeroHQ.Rules.Board"/>; this file holds only the drawing, which the UX/UI Designer sets. The rules never read it.
+    /// </summary>
+    public class BoardSquareDef
     {
-        /// <summary>The name teams use: "3-2", "2-3", "4-1" or "1-4".</summary>
-        [JsonProperty("id")] public string Id { get; private set; }
-        [JsonProperty("slots")] public IReadOnlyList<FormationSlotDef> Slots { get; private set; }
-    }
-
-    /// <summary>One slot of a formation. Slots are numbered 1–5 here, as in 02 GDD 2; the code counts from 0 (reading R18).</summary>
-    public class FormationSlotDef
-    {
-        /// <summary>1 to 5: front row top to bottom, then the back row.</summary>
-        [JsonProperty("slot")] public int? Slot { get; private set; }
-        /// <summary>front or back.</summary>
-        [JsonProperty("row")] public string Row { get; private set; }
-        /// <summary>Back slots only: the front slot numbers standing in front of this one (the lane map of 02 GDD 2).</summary>
-        [JsonProperty("covered_by")] public IReadOnlyList<int> CoveredBy { get; private set; }
-        /// <summary>Where the hero's box stands on screen: x, y in reference pixels on the player's side. The rules never read it.</summary>
+        /// <summary>F1–F5 or B1–B5.</summary>
+        [JsonProperty("square")] public string Square { get; private set; }
+        /// <summary>
+        /// x, y in reference pixels on the player's side, the rival's mirrored: x from the screen's middle outward, y down from
+        /// the field's top, the box's centre (2a's meaning, reading R36; P2b-09 changes it to the feet of 02 GDD 17.3.1).
+        /// </summary>
         [JsonProperty("at")] public IReadOnlyList<double> At { get; private set; }
     }
 
-    /// <summary>The enemy crew or a target team (teams.json).</summary>
+    /// <summary>The enemy crew or a target team (teams.json), or a team made in team select (03 Architecture 8.3 C1).</summary>
     public class TeamDef
     {
+        /// <summary>For the JSON reader.</summary>
+        public TeamDef() { }
+
+        /// <summary>A team built by code (team select, 8.3 C1): <paramref name="placed"/> is square → hero id.</summary>
+        public TeamDef(string id, string kind, string leader, IReadOnlyDictionary<string, string> placed)
+        {
+            Id = id;
+            Kind = kind;
+            Leader = leader;
+            Placed = placed;
+        }
+
         [JsonProperty("id")] public string Id { get; private set; }
         /// <summary>enemy or target.</summary>
         [JsonProperty("kind")] public string Kind { get; private set; }
-        /// <summary>The id of a formation in formations.json (3-2, 2-3, 4-1 or 1-4).</summary>
-        [JsonProperty("formation")] public string Formation { get; private set; }
         /// <summary>Hero id of the named leader.</summary>
         [JsonProperty("leader")] public string Leader { get; private set; }
-        /// <summary>Five hero ids in slot order: front row top to bottom, then the back row.</summary>
-        [JsonProperty("slots")] public IReadOnlyList<string> Slots { get; private set; }
+        /// <summary>Square (F1–F5, B1–B5) → hero id: the five heroes and where each stands (02 GDD 2 *The board*, Q3).</summary>
+        [JsonProperty("placed")] public IReadOnlyDictionary<string, string> Placed { get; private set; }
+
+        /// <summary>
+        /// The placed squares in square order (F1 → F5, then B1 → B5; Q9). Unknown square names are left out (the loader
+        /// refuses them). <see cref="HeroHQ.Rules.Fighter.Slot"/> is the place in this list.
+        /// </summary>
+        [JsonIgnore] public IReadOnlyList<string> Squares =>
+            Placed == null ? new string[0] : HeroHQ.Rules.Board.Squares.Where(Placed.ContainsKey).ToList();
+
+        /// <summary>The five hero ids in square order: <c>Slots[i]</c> stands on <c>Squares[i]</c>.</summary>
+        [JsonIgnore] public IReadOnlyList<string> Slots => Squares.Select(s => Placed[s]).ToList();
     }
 }

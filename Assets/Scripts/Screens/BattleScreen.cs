@@ -24,7 +24,7 @@ namespace HeroHQ.Screens
         public TextAsset traits;
         public TextAsset tuning;
         public TextAsset teams;
-        public TextAsset formations;
+        public TextAsset board;
 
         [Tooltip("How long one beat lasts, in seconds (02 GDD 17.6). Change it while playing to feel the pace.")]
         public float beatSeconds = 0.4f;
@@ -73,7 +73,7 @@ namespace HeroHQ.Screens
         {
             // GameData.Load collects every problem in the files and throws once with the whole list,
             // which Unity shows in the Console.
-            Data = GameData.Load(heroes.text, classes.text, traits.text, tuning.text, teams.text, formations.text);
+            Data = GameData.Load(heroes.text, classes.text, traits.text, tuning.text, teams.text, board.text);
             BuildView();
             StartCoroutine(Run());
         }
@@ -127,7 +127,7 @@ namespace HeroHQ.Screens
                 EnemyLeaderId = enemies.Leader;
                 playback = new Playback(fight);
                 turns = 0;
-                View.ShowFight(fight, Data.Formations[players.Formation], Data.Formations[enemies.Formation]);
+                View.ShowFight(fight, Data.Board);
                 View.ShowSeed(seed);
                 yield return StartCoroutine(Play(fight.StartEvents));   // the fight-start leader skills and passives
 

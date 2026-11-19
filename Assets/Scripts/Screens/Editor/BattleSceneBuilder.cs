@@ -13,7 +13,7 @@ namespace HeroHQ.Screens.Editor
     public static class BattleSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/Battle.unity";
-        public static readonly string[] DataFiles = { "heroes", "classes", "traits", "tuning", "teams", "formations" };
+        public static readonly string[] DataFiles = { "heroes", "classes", "traits", "tuning", "teams", "board" };
         /// <summary>The cut-in pictures (03 Architecture 8.5); the data names them by file name.</summary>
         public const string CutInArtFolder = "Assets/Art/CutIns";
         /// <summary>The cut-in lettering's font, Bangers (OFL; its licence sits beside it).</summary>
@@ -52,7 +52,7 @@ namespace HeroHQ.Screens.Editor
             screen.traits = Data("traits");
             screen.tuning = Data("tuning");
             screen.teams = Data("teams");
-            screen.formations = Data("formations");
+            screen.board = Data("board");
             screen.cutInArt = CutInArt();
             screen.letteringFont = LetteringFont();
 

@@ -19,9 +19,15 @@ namespace HeroHQ.Tests
     // charge_special 10, charge_per_hurt 1, armor_k 1000. A 100 % hit with no crit does 182.
     public class SkillPiecesTests
     {
-        static Fight Duel(Action<string, JObject> edit = null, int seed = 1) => NewFight(
+        /// <summary>
+        /// P2b-07: enemies on F1, F2, F3 · B4, B5, so e1 (F2) has exactly e0 and e2 as neighbours and B4, B5 touch
+        /// neither (02 GDD 2 Q7): the miss and knockout tests below keep the shape they had on 2a's same-row neighbours.
+        /// </summary>
+        static readonly string[] OneColumn = { "F1", "F2", "F3", "B4", "B5" };
+
+        static Fight Duel(Action<string, JObject> edit = null, int seed = 1, string[] enemySquares = null) => NewFight(
             new[] { ("p0", 200), ("p1", 50), ("p2", 50), ("p3", 50), ("p4", 50) },
-            new[] { ("e0", 50), ("e1", 50), ("e2", 50), ("e3", 50), ("e4", 50) }, seed, edit: edit);
+            new[] { ("e0", 50), ("e1", 50), ("e2", 50), ("e3", 50), ("e4", 50) }, seed, enemySquares: enemySquares, edit: edit);
 
         /// <summary>Replaces a skill's pieces. Pieces are written with single quotes: "{ do: 'heal', target: 'ally', percent: 20 }".</summary>
         static void Pieces(JObject hero, string button, params string[] pieces) =>
@@ -120,7 +126,7 @@ namespace HeroHQ.Tests
                                                        "{ do: 'effect', target: 'enemy_and_neighbours', effect: 'offense_down', turns: 2 }",
                                                        "{ do: 'meter', target: 'enemy_and_neighbours', percent: -10 }");
                     if (id == "e1") Stat(h, "dodge_chance", 30);
-                }, seed);
+                }, seed, OneColumn);
                 UntilP0(fight);
                 var e = fight.Enemies;
 

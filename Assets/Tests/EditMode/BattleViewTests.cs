@@ -34,34 +34,34 @@ namespace HeroHQ.Tests
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
             return real ?? (real = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"),
-                                                 Read("tuning.json"), Read("teams.json"), Read("formations.json")));
+                                                 Read("tuning.json"), Read("teams.json"), Read("board.json")));
         }
 
-        static Fight TestFight(string playerFormation = "3-2", string enemyFormation = "3-2") => NewFight(
+        /// <summary>Test heroes on the given squares (in square order; both sides 3–2, F1 F3 F5 B2 B4, if none are given).</summary>
+        static Fight TestFight(string[] mine = null, string[] theirs = null) => NewFight(
             new[] { ("p0", 100), ("p1", 120), ("p2", 90), ("p3", 80), ("p4", 70) },
             new[] { ("e0", 110), ("e1", 60), ("e2", 50), ("e3", 40), ("e4", 30) },
-            playerFormation: playerFormation, enemyFormation: enemyFormation);
+            playerSquares: mine, enemySquares: theirs);
 
-        void Show(Fight fight, string playerFormation, string enemyFormation) =>
-            view.ShowFight(fight, fight.Data.Formations[playerFormation], fight.Data.Formations[enemyFormation]);
+        void Show(Fight fight) => view.ShowFight(fight, fight.Data.Board);
 
         // ---- the field (17.3, 17.6) ----------------------------------------------------------------------------
 
-        [TestCase("4-1", "1-4")]   // 17.3's worst case
-        [TestCase("1-4", "4-1")]
-        [TestCase("3-2", "2-3")]
-        [TestCase("2-3", "3-2")]
-        public void TenFigures_StandAtTheirFormationsAt_YoursOnTheLeft_TheRivalsMirrored(string mine, string theirs)
+        // P2b-07: the figures stand at their square's place in board.json (reading R36), no longer a formation's slot.
+        [TestCase("F1 F2 F3 F4 F5", "B1 B2 B3 B4 B5")]   // all five in front against all five behind (Q5: any five squares)
+        [TestCase("F1 F3 F5 B2 B4", "F2 F4 B1 B3 B5")]   // the real 3-2 against the real 2-3 (Q12)
+        [TestCase("F2 F4 B1 B3 B5", "F1 F3 F5 B2 B4")]
+        public void TenFigures_StandAtTheirSquaresAt_YoursOnTheLeft_TheRivalsMirrored(string mine, string theirs)
         {
-            var fight = TestFight(mine, theirs);
-            Show(fight, mine, theirs);
+            var fight = TestFight(mine.Split(' '), theirs.Split(' '));
+            Show(fight);
 
             Assert.AreEqual(10, view.Figures.Count);
-            foreach (var (team, formation, sign) in new[] { (fight.Players, mine, -1), (fight.Enemies, theirs, +1) })
+            foreach (var (team, sign) in new[] { (fight.Players, -1), (fight.Enemies, +1) })
                 foreach (var hero in team)
                 {
                     var figure = view.Figures[hero];
-                    var at = fight.Data.Formations[formation].Slots[hero.Slot].At;
+                    var at = fight.Data.Board[hero.Square].At;
                     Assert.AreSame(view.Field, figure.Root.parent, "figures stand in the field zone");
                     Assert.AreEqual(new Vector2(sign * (float)at[0], -(float)at[1]), figure.Root.anchoredPosition,
                                     $"{hero}: x from the middle outward, y down from the field's top (7.1)");
@@ -70,33 +70,33 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheRealFormations_EveryPair_NoTwoFiguresOverlap_AndAllStayInTheFieldClearOfTheBanner()
+        public void TheRealTeams_EveryPair_NoTwoFiguresOverlap_AndAllStayInTheFieldClearOfTheBanner()
         {
             // S11's automated part at the 1920 x 1080 reference: a figure's footprint is its box, the icon row above it and
             // the hit chip under it (P2b-02, 17.3.1: 40 + 2 + 100 + 38 = 180 px tall).
-            // P2b-02: the footprint is now 180 px tall (17.3.1's icons and hit chip), so this runs on the formations the real
-            // teams use (3-2 and 2-3, rows 180 apart); 4-1 and 1-4 (rows 135 apart) go with the formations in P2b-07, and
-            // R36 said the layout test runs on the real teams only until the board drawing (P2b-09). The bottom limit is the
-            // bottom band's top edge (800): the hit chip may hang into the 20 px gap under the field zone (780), as it did
-            // not before, but never into the band.
+            // P2b-07 (reading R36): board.json keeps 2a's places, squares 90 px apart in a column, so two filled squares next
+            // to each other in one column would overlap; no real team does that, so this runs on the squares the real teams
+            // stand on (Q12's 3-2 and 2-3, 180 px apart) until the board drawing (P2b-09) replaces R36. The bottom limit is
+            // the bottom band's top edge (800): the hit chip may hang into the 20 px gap under the field zone (780), but
+            // never into the band.
             const float Middle = 960, FieldTop = 190, FieldBottom = 800, BannerBottom = 240, Side = 90;
             var real = Real();
-            var inUse = real.Teams.Values.Select(t => t.Formation).Distinct().ToList();
-            CollectionAssert.AreEquivalent(new[] { "3-2", "2-3" }, inUse, "set-up: the real teams use these two");
-            var formations = real.Formations.Values.Where(f => inUse.Contains(f.Id)).ToList();
-            Rect Footprint(FormationSlotDef slot, int sign)
+            var placements = real.Teams.Values.Select(t => string.Join(" ", t.Squares)).Distinct().ToList();
+            CollectionAssert.AreEquivalent(new[] { "F1 F3 F5 B2 B4", "F2 F4 B1 B3 B5" }, placements, "set-up: the real teams stand on these");
+            Rect Footprint(string square, int sign)
             {
-                float x = Middle + sign * (float)slot.At[0], y = FieldTop + (float)slot.At[1];
+                var at = real.Board[square].At;
+                float x = Middle + sign * (float)at[0], y = FieldTop + (float)at[1];
                 float top = y - HeroFigure.BoxHeight / 2 - HeroFigure.IconsRowGap - HeroFigure.IconsHeight;
                 float bottom = y + HeroFigure.BoxHeight / 2 + HeroFigure.HitChipHeight;
                 return new Rect(x - HeroFigure.Width / 2, top, HeroFigure.Width, bottom - top);
             }
 
-            foreach (var mine in formations)
-                foreach (var theirs in formations)
+            foreach (var mine in placements)
+                foreach (var theirs in placements)
                 {
-                    var rects = mine.Slots.Select(s => Footprint(s, -1)).Concat(theirs.Slots.Select(s => Footprint(s, +1))).ToList();
-                    var pair = $"{mine.Id} against {theirs.Id}";
+                    var rects = mine.Split(' ').Select(s => Footprint(s, -1)).Concat(theirs.Split(' ').Select(s => Footprint(s, +1))).ToList();
+                    var pair = $"{mine} against {theirs}";
                     foreach (var r in rects)
                     {
                         Assert.GreaterOrEqual(r.yMin, BannerBottom, $"{pair}: a figure under the banner (R20) {r}");
@@ -127,7 +127,7 @@ namespace HeroHQ.Tests
                 if (playback == null)
                 {
                     playback = new Playback(fight);
-                    view.ShowFight(fight, data.Formations[players.Formation], data.Formations[enemies.Formation]);
+                    view.ShowFight(fight, fight.Data.Board);
                     foreach (var f in view.Figures) at[f.Key] = f.Value.Root.anchoredPosition;
                 }
                 playback.Apply(batch);
@@ -153,7 +153,7 @@ namespace HeroHQ.Tests
         public void TheHealthBar_ShowsTheNumber_AndABarrierAsALightBlueStretchAtItsEnd()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var figure = view.Figures[fight.Players[0]];
 
             figure.ShowHealth(600, 1000, 0);
@@ -172,7 +172,7 @@ namespace HeroHQ.Tests
         public void TheChargeBar_IsGold_AndCarriesUltAt100()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             foreach (var figure in new[] { view.Figures[fight.Players[0]], view.Figures[fight.Enemies[0]] })   // both sides
             {
                 figure.ShowCharge(62.5);
@@ -211,7 +211,7 @@ namespace HeroHQ.Tests
         public void EffectIcons_ShowTheMarkAndTurnsLeft_BuffsRoundGreen_BadOnesSpikedRed()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var figure = WithEffects(fight, ("offense_up", 2), ("defense_down", 1), ("stun", 1));   // stun has no turn count
 
             CollectionAssert.AreEqual(new[] { "offense_up", "defense_down", "stun" }, figure.Icons.Select(i => i.Kind));
@@ -231,7 +231,7 @@ namespace HeroHQ.Tests
         public void EffectIcons_TheTurnsLeftCountDown_AsTheHolderTakesTurns()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var hero = fight.Players[0];
             Effects.Apply(hero, "ward", 3);
             var figure = view.Figures[hero];
@@ -250,7 +250,7 @@ namespace HeroHQ.Tests
         {
             var effects = requested;
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var all = new[] { "offense_up", "defense_up", "taunt", "ward", "counter", "barrier", "momentum", "stun" };
             var figure = WithEffects(fight, all.Take(effects).Select(k => (k, 2)).ToArray());
             effects = fight.Players[0].Effects.Count;                    // what the rules really put on (a Barrier of 0 isn't one)
@@ -271,7 +271,7 @@ namespace HeroHQ.Tests
         public void EffectIcons_AreFortyPixelsTwoApart_AndNeverOverlapEachOther_TheNameOrTheHitChip()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var figure = WithEffects(fight, ("offense_up", 2), ("defense_up", 2), ("taunt", 2), ("ward", 2), ("counter", 2), ("stun", 1));
             Assert.AreEqual(4, figure.Icons.Count, "set-up: the longest row");
 
@@ -302,7 +302,7 @@ namespace HeroHQ.Tests
         public void TheHitChip_IsUnderTheBox_156By38_WithThirtyTwoPixelText()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var figure = view.Figures[fight.Enemies[0]];
             figure.ShowChoosing(true, false, false, 85);
             var chip = figure.HitChip.GetComponent<RectTransform>();
@@ -319,7 +319,7 @@ namespace HeroHQ.Tests
         public void AKnockedOutHero_TakesTheIconRowWithTheBox()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var figure = WithEffects(fight, ("offense_up", 2));
             figure.ShowKnockedOut();
             Assert.IsFalse(figure.Box.activeSelf, "the icon row is part of the box and goes with it");
@@ -334,7 +334,7 @@ namespace HeroHQ.Tests
             var greek = data.Teams["greek_strike"];
             var crew = data.Teams["enemy_crew"];
             var fight = Fight.Create(data, greek, crew, seed: 1);
-            view.ShowFight(fight, data.Formations[greek.Formation], data.Formations[crew.Formation]);
+            view.ShowFight(fight, fight.Data.Board);
 
             var kal = fight.Players.Concat(fight.Enemies).First(f => f.Hero.Id == "kal");
             Assert.AreEqual("Kal & Talos", kal.Hero.Name, "the full name stays in the data (hero card, cut-in)");
@@ -349,7 +349,7 @@ namespace HeroHQ.Tests
         public void TheActingRing_IsOnTheActingHeroOnly()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             fight.AdvanceToChoice();
             view.ShowActing(fight.Acting);
             foreach (var f in view.Figures)
@@ -364,7 +364,7 @@ namespace HeroHQ.Tests
         public void TheBar_ShowsPredictTurnsInOrder_NowFirstAndLarger_AStunnedTurnDimmedAndStruckThrough()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             fight.AdvanceToChoice();
             Effects.Apply(fight.Enemies[0], "stun", 1);          // e0 (Speed 110) acts soon: its turn is skipped
             var length = (int)fight.Data.Tuning["turn_bar_length"];
@@ -409,7 +409,7 @@ namespace HeroHQ.Tests
         public void TheEnd_SaysWhoWon_TheTurnsAndWhoStands_AndPlayAgainStartsANewFightInPlace(Outcome outcome, string title)
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             Assert.IsFalse(view.End.activeSelf, "no end text while the fight goes on");
 
             var tapped = false;
@@ -421,7 +421,7 @@ namespace HeroHQ.Tests
             Assert.IsTrue(tapped);
 
             var again = TestFight();
-            Show(again, "3-2", "3-2");
+            Show(again);
             Assert.IsFalse(view.End.activeSelf, "a new fight hides the end text");
             Assert.AreEqual(10, view.Field.childCount, "the old figures are gone");
             Assert.IsTrue(view.Figures.Keys.All(f => again.Players.Contains(f) || again.Enemies.Contains(f)));
@@ -485,7 +485,7 @@ namespace HeroHQ.Tests
         public void AHit_PutsItsNumberOverTheHero_MovesTheHealthBarFromPlayback_AndHoldsOneBeat()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var playback = new Playback(fight);
             var hero = fight.Players[1];
             var figure = view.Figures[hero];
@@ -503,7 +503,7 @@ namespace HeroHQ.Tests
         public void ABookkeepingEvent_ChangesTheBarAtOnce_HoldsNothing_AndShowsNoNumber()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var playback = new Playback(fight);
             var hero = fight.Enemies[2];
 
@@ -518,7 +518,7 @@ namespace HeroHQ.Tests
         public void ALethalHit_EmptiesTheBarFirst_AndTheBoxGoesOnTheKnockoutBeat()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var playback = new Playback(fight);
             var hero = fight.Enemies[0];
             var figure = view.Figures[hero];
@@ -537,7 +537,7 @@ namespace HeroHQ.Tests
         public void TheBanner_SaysWhatAnEnemyDoes_AndAStunnedTurnIsSkippedForEitherSide()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var playback = new Playback(fight);
 
             view.ShowBanner("Strix uses Mark");
@@ -556,7 +556,7 @@ namespace HeroHQ.Tests
         public void AnUltimate_ShowsTheOffLook_WithTheHeroesShout_ForThreeTenthsOfASecond_AndOtherSkillsDoNot()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var playback = new Playback(fight);
             var hero = fight.Players[0];
 
@@ -588,7 +588,7 @@ namespace HeroHQ.Tests
                     if (playback == null)
                     {
                         playback = new Playback(fight);
-                        view.ShowFight(fight, data.Formations[players.Formation], data.Formations[enemies.Formation]);
+                        view.ShowFight(fight, fight.Data.Board);
                     }
                     var ultimateAction = batch.Count > 0 && batch[0].Kind == FightEventKind.SkillUsed && batch[0].Button == HeroHQ.Rules.Button.Ultimate;
                     foreach (var e in batch)
@@ -619,7 +619,7 @@ namespace HeroHQ.Tests
         public void AnEnemyAction_ShowsTheBannerAndOutlinesItsTarget_AndASkillWithNoTapOutlinesNobody()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var enemy = fight.Enemies[0];
             var target = fight.Players[2];
 
@@ -640,7 +640,7 @@ namespace HeroHQ.Tests
         public void TheEnemysTarget_GetsARedOutline_ThatGoesAgain()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var figure = view.Figures[fight.Players[0]];
             Assert.IsFalse(figure.TargetRing.activeSelf, "off to start with");
             figure.ShowTargeted(true);
@@ -753,7 +753,7 @@ namespace HeroHQ.Tests
         public void TheBar_WhenTheOrderChanges_SlidesEntriesFromWhereTheyWere_TheFirstLeaves_ANewOneArrivesOnTheRight()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var p = fight.Players;
             var e = fight.Enemies;
             view.ShowBar(new[] { Turn(p[0]), Turn(p[1]), Turn(e[0]), Turn(p[2]), Turn(e[1]) });
@@ -785,7 +785,7 @@ namespace HeroHQ.Tests
         public void TheBar_AKnockedOutHerosEntries_VanishWhereTheyStood_AndTheOthersCloseUp()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var p = fight.Players;
             var e = fight.Enemies;
             view.ShowBar(new[] { Turn(p[0]), Turn(e[0]), Turn(p[1]), Turn(e[0]), Turn(p[2]) });
@@ -805,7 +805,7 @@ namespace HeroHQ.Tests
         public void TheBar_RedrawnWithTheSameOrder_MovesNothing()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var order = new[] { Turn(fight.Players[0]), Turn(fight.Enemies[0]), Turn(fight.Players[1]) };
             view.ShowBar(order);
             view.ShowBar(order);
@@ -828,7 +828,7 @@ namespace HeroHQ.Tests
                 if (!started)
                 {
                     started = true;
-                    view.ShowFight(fight, data.Formations[players.Formation], data.Formations[enemies.Formation]);
+                    view.ShowFight(fight, fight.Data.Board);
                 }
                 if (fight.Outcome != Outcome.Going) return;
                 var turns = fight.PredictTurns(length);
@@ -851,7 +851,7 @@ namespace HeroHQ.Tests
         public void TheActingHero_StepsThirtyPixelsTowardTheMiddle_WithTheRing_AndBackAfter_EitherSide()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             foreach (var (hero, toward) in new[] { (fight.Players[0], +1f), (fight.Enemies[0], -1f) })
             {
                 var figure = view.Figures[hero];
@@ -873,7 +873,7 @@ namespace HeroHQ.Tests
         public void TheActingHero_WhoFallsOnItsOwnTurn_GoesBackToItsSquareToo()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var hero = fight.Players[0];
             var figure = view.Figures[hero];
             view.ShowActing(hero);
@@ -890,7 +890,7 @@ namespace HeroHQ.Tests
         public void AKnockout_SlidesAGreyCopyOfTheBoxOffTowardItsOwnEdge_InItsOwnBeat_AndLeavesTheEmptySquare()
         {
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             foreach (var (hero, outward) in new[] { (fight.Players[2], -1f), (fight.Enemies[2], +1f) })
             {
                 var figure = view.Figures[hero];
@@ -922,7 +922,7 @@ namespace HeroHQ.Tests
             Assert.LessOrEqual(HeroFigure.FallSeconds, Beat, "the slide rides the knockout's own beat (R32)");
             Assert.LessOrEqual(BattleView.BarSlideSeconds, 2 * Beat, "the bar's slide ends within the next action's beats");
             var fight = TestFight();
-            Show(fight, "3-2", "3-2");
+            Show(fight);
             var playback = new Playback(fight);
             var hero = fight.Enemies[0];
             view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: hero.MaxHealth), playback, Beat);

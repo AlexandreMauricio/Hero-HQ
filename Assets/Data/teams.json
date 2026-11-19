@@ -1,10 +1,10 @@
 [
-  { "id": "enemy_crew",    "kind": "enemy",  "formation": "2-3", "leader": "thordis",
-    "slots": ["kal", "hori", "strix", "halvard", "thordis"] },
-  { "id": "greek_strike",  "kind": "target", "formation": "2-3", "leader": "skipjack",
-    "slots": ["halvard", "hori", "skipjack", "strix", "kal"] },
-  { "id": "healing_wall",  "kind": "target", "formation": "3-2", "leader": "doc_nefer",
-    "slots": ["halvard", "hori", "thordis", "ibis", "doc_nefer"] },
-  { "id": "outlaw_burn",   "kind": "target", "formation": "2-3", "leader": "thordis",
-    "slots": ["halvard", "thordis", "strix", "kal", "doc_nefer"] }
+  { "id": "enemy_crew",    "kind": "enemy",  "leader": "thordis",
+    "placed": { "F2": "kal", "F4": "hori", "B1": "strix", "B3": "halvard", "B5": "thordis" } },
+  { "id": "greek_strike",  "kind": "target", "leader": "skipjack",
+    "placed": { "F2": "halvard", "F4": "hori", "B1": "skipjack", "B3": "strix", "B5": "kal" } },
+  { "id": "healing_wall",  "kind": "target", "leader": "doc_nefer",
+    "placed": { "F1": "halvard", "F3": "hori", "F5": "thordis", "B2": "ibis", "B4": "doc_nefer" } },
+  { "id": "outlaw_burn",   "kind": "target", "leader": "thordis",
+    "placed": { "F2": "halvard", "F4": "thordis", "B1": "strix", "B3": "kal", "B5": "doc_nefer" } }
 ]

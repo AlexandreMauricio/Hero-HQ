@@ -10,7 +10,7 @@ namespace HeroHQ.Screens
 {
     // Builds every box of the battle screen by code under one Canvas, and knows no rules (03 Architecture 7.2).
     // P2a-04: the canvas scaled from 1920 x 1080, the safe-area panel and the four zones of 02 GDD 17.3.
-    // P2a-07: the ten figures at their formation's places, the turn-order bar (17.4, no sliding yet), the seed in a
+    // P2a-07: the ten figures at their squares' places (board.json since P2b-07), the turn-order bar (17.4, no sliding yet), the seed in a
     // corner and the end text. P2a-08: the beats, numbers and banner. P2a-09: the three buttons, the turn line and the
     // info strip in the bottom band, and the taps (passed on to BattleScreen through HeroTapped, EmptyTapped, ButtonTapped).
     // P2b-04: the bar's entries slide, and the three buttons exist only while your hero is choosing (they slide in and out;
@@ -154,10 +154,11 @@ namespace HeroHQ.Screens
         // ---- the fight on the field ------------------------------------------------------------------------------
 
         /// <summary>
-        /// A new fight: the old figures, bar and end text go; the ten heroes stand at their formation's <c>at</c>
-        /// (x from the middle outward, y down from the field's top), yours on the left, the rival's side mirrored.
+        /// A new fight: the old figures, bar and end text go; the ten heroes stand at their square's <c>at</c> in board.json
+        /// (x from the middle outward, y down from the field's top: reading R36 until P2b-09), yours on the left, the rival's
+        /// side mirrored.
         /// </summary>
-        public void ShowFight(Fight fight, FormationDef players, FormationDef enemies)
+        public void ShowFight(Fight fight, IReadOnlyDictionary<string, BoardSquareDef> board)
         {
             Fight = fight;
             // The lists go first: a box destroyed while held calls HoldEnded, which walks them (P2b-03).
@@ -166,10 +167,10 @@ namespace HeroHQ.Screens
             Clear(Field);
             Clear(BarRow);
             Result.Hide();
-            foreach (var (team, formation) in new[] { (fight.Players, players), (fight.Enemies, enemies) })
+            foreach (var team in new[] { fight.Players, fight.Enemies })
                 foreach (var hero in team)
                 {
-                    var at = formation.Slots[hero.Slot].At;
+                    var at = board[hero.Square].At;
                     var x = (float)at[0] * (hero.Side == Side.Player ? -1 : 1);
                     var figure = new HeroFigure(hero, Field, new Vector2(x, -(float)at[1]));
                     // P2b-03: the click that ends a hold is not a tap (the hold's own rule), so it is asked first.

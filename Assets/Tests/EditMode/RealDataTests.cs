@@ -16,7 +16,7 @@ namespace HeroHQ.Tests
         static string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
 
         static GameData Load() =>
-            GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("formations.json"));
+            GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("board.json"));
 
         static GameData data;
         [OneTimeSetUp] public void LoadOnce() => data = Load();
@@ -44,41 +44,48 @@ namespace HeroHQ.Tests
             Assert.AreEqual("Kal & Talos", data.Heroes["kal"].Name, "the full name stays");
         }
 
-        // ---- formations (03 Architecture 7.1; 02 GDD 2's lane map) -------------------------------------------------
-
-        // Written "front|front|...": "-" for a front slot, "1,2" for the front slots (numbered from 1, as the file does)
-        // covering a back slot. This is the map of 02 GDD 2.
-        [TestCase("3-2", "-|-|-|1,2|2,3")]
-        [TestCase("2-3", "-|-|1|1,2|2")]
-        [TestCase("4-1", "-|-|-|-|2,3")]
-        [TestCase("1-4", "-|1|1|1|1")]
-        public void TheRealFormations_HoldTheLaneMapOfTheGdd(string id, string map)
-        {
-            var slots = data.Formations[id].Slots;
-            Assert.AreEqual(5, slots.Count);
-            var parts = map.Split('|');
-            for (var i = 0; i < 5; i++)
-            {
-                Assert.AreEqual(i + 1, slots[i].Slot);
-                if (parts[i] == "-")
-                {
-                    Assert.AreEqual("front", slots[i].Row, $"{id} slot {i + 1}");
-                    Assert.IsTrue(slots[i].CoveredBy == null || slots[i].CoveredBy.Count == 0, $"{id} slot {i + 1}");
-                }
-                else
-                {
-                    Assert.AreEqual("back", slots[i].Row, $"{id} slot {i + 1}");
-                    Assert.AreEqual(parts[i].Split(',').Select(int.Parse).ToArray(), slots[i].CoveredBy.ToArray(), $"{id} slot {i + 1}");
-                }
-            }
-        }
+        // ---- the board (P2b-07; 02 GDD 2 *The board*, Q12; 03 Architecture 8.2 B1, reading R36) ----------------------
 
         [Test]
-        public void TheRealFormations_AreTheFourOfTheGdd_AndEveryTeamUsesOne()
+        public void TheRealBoard_HoldsTheTenSquares_At2asPlaces()
         {
-            CollectionAssert.AreEquivalent(new[] { "3-2", "2-3", "4-1", "1-4" }, data.Formations.Keys);
-            foreach (var team in data.Teams.Values)
-                Assert.IsTrue(data.Formations.ContainsKey(team.Formation), $"team {team.Id}");
+            // R36: x 300 front, 620 back; y for squares 1-5 = 157, 247, 337, 427, 517 (2a's own numbers, so the real teams
+            // stand on screen where 2a drew them). P2b-09 replaces these with 02 GDD 17.3.1's feet and scales.
+            CollectionAssert.AreEquivalent(Board.Squares, data.Board.Keys);
+            var ys = new[] { 157.0, 247, 337, 427, 517 };
+            foreach (var square in Board.Squares)
+                CollectionAssert.AreEqual(new[] { Board.IsFront(square) ? 300.0 : 620.0, ys[square[1] - '1'] }, data.Board[square].At, square);
+        }
+
+        // 02 GDD 2 Q12: 3-2 → F1, F3, F5 + B2, B4; 2-3 → F2, F4 + B1, B3, B5.
+        [TestCase("enemy_crew", "F2 F4 B1 B3 B5")]
+        [TestCase("greek_strike", "F2 F4 B1 B3 B5")]
+        [TestCase("healing_wall", "F1 F3 F5 B2 B4")]
+        [TestCase("outlaw_burn", "F2 F4 B1 B3 B5")]
+        public void TheRealTeams_StandOnTheSquaresOfQ12(string id, string squares)
+        {
+            Assert.AreEqual(squares.Split(' '), data.Teams[id].Squares.ToArray());
+        }
+
+        // 8.2 B3's INFERENCE, proven: on Q12's squares every back hero of the four real teams has exactly the covering
+        // heroes it had under 2a's lane map (written here as the expected answer, in slot numbers counted from 0:
+        // 3-2: slot 3 ← 0, 1 and slot 4 ← 1, 2; 2-3: slot 2 ← 0, slot 3 ← 0, 1, slot 4 ← 1).
+        [TestCase("enemy_crew", "-|-|0|0,1|1")]
+        [TestCase("greek_strike", "-|-|0|0,1|1")]
+        [TestCase("healing_wall", "-|-|-|0,1|1,2")]
+        [TestCase("outlaw_burn", "-|-|0|0,1|1")]
+        public void OnQ12sSquares_EveryBackHero_HasTheCoveringHeroesOfTheOldLaneMap(string id, string oldMap)
+        {
+            var team = data.Teams[id];
+            var fight = Fight.Create(data, team, team, seed: 1);
+            var expected = oldMap.Split('|');
+            foreach (var hero in fight.Players)
+            {
+                var covering = fight.Players.Where(f => Board.IsFront(f.Square) && Board.Touch(f.Square, hero.Square)).Select(f => f.Slot);
+                var written = hero.Row == Row.Front ? "-" : string.Join(",", covering);
+                Assert.AreEqual(expected[hero.Slot], written, $"{id}: {hero.Hero.Id} on {hero.Square}");
+                Assert.AreEqual(hero.Row == Row.Back, Targeting.Covered(fight, hero), $"{id}: {hero.Hero.Id} wears a shield at the start");
+            }
         }
 
         [Test]
@@ -236,22 +243,23 @@ namespace HeroHQ.Tests
         [Test]
         public void TheCrew_IsKalHori_StrixHalvardThordis_LeaderThordis_TwoThree()
         {
+            // P2b-07: the slots are read in square order from "placed", and every real hero keeps the slot it had (Q12)
             var crew = data.Teams["enemy_crew"];
             Assert.AreEqual("enemy", crew.Kind);
-            Assert.AreEqual("2-3", crew.Formation);
+            Assert.AreEqual(new[] { "F2", "F4", "B1", "B3", "B5" }, crew.Squares.ToArray());
             Assert.AreEqual("thordis", crew.Leader);
             Assert.AreEqual(new[] { "kal", "hori", "strix", "halvard", "thordis" }, crew.Slots.ToArray());
         }
 
-        [TestCase("greek_strike", "skipjack", "2-3", "halvard,hori,skipjack,strix,kal")]
-        [TestCase("healing_wall", "doc_nefer", "3-2", "halvard,hori,thordis,ibis,doc_nefer")]
-        [TestCase("outlaw_burn", "thordis", "2-3", "halvard,thordis,strix,kal,doc_nefer")]
-        public void TheThreeTargetTeams_AreAsDesigned(string id, string leader, string formation, string slots)
+        [TestCase("greek_strike", "skipjack", "F2 F4 B1 B3 B5", "halvard,hori,skipjack,strix,kal")]
+        [TestCase("healing_wall", "doc_nefer", "F1 F3 F5 B2 B4", "halvard,hori,thordis,ibis,doc_nefer")]
+        [TestCase("outlaw_burn", "thordis", "F2 F4 B1 B3 B5", "halvard,thordis,strix,kal,doc_nefer")]
+        public void TheThreeTargetTeams_AreAsDesigned(string id, string leader, string squares, string slots)
         {
             var team = data.Teams[id];
             Assert.AreEqual("target", team.Kind);
             Assert.AreEqual(leader, team.Leader);
-            Assert.AreEqual(formation, team.Formation);
+            Assert.AreEqual(squares.Split(' '), team.Squares.ToArray());
             Assert.AreEqual(slots.Split(','), team.Slots.ToArray());
         }
 

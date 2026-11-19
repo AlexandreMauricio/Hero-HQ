@@ -15,7 +15,7 @@ namespace HeroHQ.Screens
     /// </summary>
     public sealed class HeroFigure
     {
-        /// <summary>The box, in reference pixels. A figure's <c>at</c> (formations.json) is the box's centre.</summary>
+        /// <summary>The box, in reference pixels. A figure's <c>at</c> (board.json, reading R36) is the box's centre.</summary>
         public const float Width = 280, BoxHeight = 100;
         /// <summary>
         /// The icon row above the box and the gap under it (02 GDD 17.3.1: four slots of 40 px, 2 px apart), and the hit

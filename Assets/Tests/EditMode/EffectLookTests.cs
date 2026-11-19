@@ -107,7 +107,7 @@ namespace HeroHQ.Tests
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
             var data = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"),
-                                     Read("tuning.json"), Read("teams.json"), Read("formations.json"));
+                                     Read("tuning.json"), Read("teams.json"), Read("board.json"));
             foreach (var hero in data.Heroes.Values)
                 foreach (var skill in new[] { hero.Basic, hero.Special, hero.Ultimate })
                 {

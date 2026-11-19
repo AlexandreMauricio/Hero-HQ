@@ -7,16 +7,23 @@ using static HeroHQ.Tests.TestFights;
 namespace HeroHQ.Tests
 {
     // P1-08 (03 Architecture 4.12): who a skill may or must hit. 02 GDD 11 test 15 (targeting part) and
-    // 02 GDD 10.6 questions 9 and 10. Slots are 0..4: front row first (top to bottom), then the back row.
+    // 02 GDD 10.6 questions 9 and 10. Slots are 0..4 in square order (F1 → F5, then B1 → B5). P2b-07: on the board
+    // (02 GDD 2 *The board*); the test fights stand on Q12's 3-2 (F1, F3, F5 · B2, B4) unless a test names squares.
     public class TargetingTests
     {
         // ---- set-up helpers -----------------------------------------------------------------------------
 
         /// <summary>Everyone slow and equal, so nobody acts unless a test asks. Players p0..p4, enemies e0..e4.</summary>
-        static Fight NewTestFight(string playerFormation = "3-2", string enemyFormation = "3-2") => NewFight(
+        static Fight NewTestFight(string[] playerSquares = null, string[] enemySquares = null) => NewFight(
             new[] { ("p0", 100), ("p1", 100), ("p2", 100), ("p3", 100), ("p4", 100) },
             new[] { ("e0", 100), ("e1", 100), ("e2", 100), ("e3", 100), ("e4", 100) },
-            playerFormation: playerFormation, enemyFormation: enemyFormation);
+            playerSquares: playerSquares, enemySquares: enemySquares);
+
+        /// <summary>Both sides on the squares written "F1 F3 F5 B2 B4" (in square order).</summary>
+        static Fight On(string squares) => NewTestFight(squares.Split(' '), squares.Split(' '));
+
+        /// <summary>The enemy standing on <paramref name="square"/>.</summary>
+        static Fighter Enemy(Fight fight, string square) => fight.Enemies.Single(f => f.Square == square);
 
         /// <summary>The slot numbers of a list of fighters, as a plain array (so a test reads "slots 0, 1, 2").</summary>
         static int[] Slots(System.Collections.Generic.IEnumerable<Fighter> fighters) => fighters.Select(f => f.Slot).ToArray();
@@ -28,43 +35,32 @@ namespace HeroHQ.Tests
             return f;
         }
 
-        // ---- rows ---------------------------------------------------------------------------------------
+        // ---- squares and rows (P2b-07; 02 GDD 2 *The board*) -----------------------------------------------
 
-        // P2a-01 (03 Architecture 7.1, reading R18): the lane map of 02 GDD 2 comes from formations.json. Fighters
-        // keep the covering front slots in the code's numbers (the data's slot n is slot n - 1 here).
-        // Written "front|front|...": "-" for a front hero, "0,1" for the front slots covering a back hero.
-        [TestCase("3-2", "-|-|-|0,1|1,2")]
-        [TestCase("2-3", "-|-|0|0,1|1")]
-        [TestCase("4-1", "-|-|-|-|1,2")]
-        [TestCase("1-4", "-|0|0|0|0")]
-        public void Create_GivesEachBackHeroTheFrontSlotsCoveringThem_AsTheGddMapSays(string formation, string map)
+        // P2b-07 replaces P2a-01's lane-map tests (Create_GivesEachBackHeroTheFrontSlotsCoveringThem…, ACopyOfTheFight_KeepsTheCover,
+        // Create_PutsTheFirstSlotsInFront…): a fighter now carries its square, and the row is read from it (F front, B back).
+        [TestCase("F1 F3 F5 B2 B4", new[] { Row.Front, Row.Front, Row.Front, Row.Back, Row.Back })]
+        [TestCase("F2 F4 B1 B3 B5", new[] { Row.Front, Row.Front, Row.Back, Row.Back, Row.Back })]
+        [TestCase("F1 F2 F3 F4 F5", new[] { Row.Front, Row.Front, Row.Front, Row.Front, Row.Front })]
+        [TestCase("B1 B2 B3 B4 B5", new[] { Row.Back, Row.Back, Row.Back, Row.Back, Row.Back })]
+        public void Create_PutsEachHeroOnTheirSquare_AndTheRowIsReadFromIt(string squares, Row[] expected)
         {
-            var fight = NewTestFight(playerFormation: formation, enemyFormation: formation);
-            var expected = map.Split('|').Select(c => c == "-" ? new int[0] : c.Split(',').Select(int.Parse).ToArray()).ToArray();
+            var fight = On(squares);
 
             foreach (var team in new[] { fight.Players, fight.Enemies })
-                for (var i = 0; i < 5; i++)
-                    Assert.AreEqual(expected[i], team[i].CoveredBy.ToArray(), $"{formation}, slot {i}");
+            {
+                Assert.AreEqual(squares.Split(' '), team.Select(f => f.Square).ToArray());
+                Assert.AreEqual(new[] { 0, 1, 2, 3, 4 }, Slots(team), "slots follow square order");
+                Assert.AreEqual(expected, team.Select(f => f.Row).ToArray());
+            }
         }
 
         [Test]
-        public void ACopyOfTheFight_KeepsTheCover()
+        public void ACopyOfTheFight_KeepsTheSquares()
         {
             var copy = NewTestFight().Copy();
-            Assert.AreEqual(new[] { 0, 1 }, copy.Enemies[3].CoveredBy.ToArray());
-            Assert.AreEqual(new[] { 1, 2 }, copy.Players[4].CoveredBy.ToArray());
-        }
-
-        [TestCase("3-2", new[] { Row.Front, Row.Front, Row.Front, Row.Back, Row.Back })]
-        [TestCase("2-3", new[] { Row.Front, Row.Front, Row.Back, Row.Back, Row.Back })]
-        [TestCase("4-1", new[] { Row.Front, Row.Front, Row.Front, Row.Front, Row.Back })]
-        [TestCase("1-4", new[] { Row.Front, Row.Back, Row.Back, Row.Back, Row.Back })]
-        public void Create_PutsTheFirstSlotsInFront_AsTheFormationSays(string formation, Row[] expected)
-        {
-            var fight = NewTestFight(playerFormation: formation, enemyFormation: formation);
-
-            Assert.AreEqual(expected, fight.Players.Select(f => f.Row).ToArray());
-            Assert.AreEqual(expected, fight.Enemies.Select(f => f.Row).ToArray());
+            Assert.AreEqual(new[] { "F1", "F3", "F5", "B2", "B4" }, copy.Enemies.Select(f => f.Square).ToArray());
+            Assert.IsTrue(Targeting.Covered(copy, copy.Players[4]));
         }
 
         [Test]
@@ -78,7 +74,7 @@ namespace HeroHQ.Tests
         [Test]
         public void Copy_KeepsRowAndMaxHealth()
         {
-            var fight = NewTestFight("1-4", "1-4");
+            var fight = On("F1 B1 B2 B3 B4");
 
             var copy = fight.Copy();
 
@@ -99,7 +95,7 @@ namespace HeroHQ.Tests
         [Test]
         public void Choosable_WorksTheSameForTheEnemySide_AgainstTheirOpponents()
         {
-            var fight = NewTestFight("3-2", "2-3");
+            var fight = NewTestFight(ThreeTwo, TwoThree);
 
             // an enemy acting aims at the players' 3-2: slots 0, 1, 2
             Assert.AreEqual(new[] { 0, 1, 2 }, Slots(Targeting.Choosable(fight, fight.Enemies[0], false)));
@@ -144,32 +140,76 @@ namespace HeroHQ.Tests
             Assert.AreEqual(new[] { 1, 2 }, Slots(Targeting.Choosable(fight, fight.Players[0], false)));
         }
 
-        // ---- the lane rule (P2a-02; 02 GDD 2, OWNER 2026-11-17 targeting grill Q4; 02 GDD 11 test 15) -----------
+        // ---- cover on the board (P2b-07; 02 GDD 2, OWNER 2026-11-18 board grill Q6; 02 GDD 11 test 15) ----------
+        // The three tests below kept their expectations through P2b-07: on Q12's squares the owner's worked example gives the
+        // same answers as 2a's lane map did. Renamed from Choosable_3to2_F1AndF2Down_B4CanBePicked_B5Cannot and
+        // Choosable_3to2_F1AndF3Down_NeitherBackHeroCanBePicked, whose names used 2a's slot names.
 
         [Test]
-        public void Choosable_3to2_F1AndF2Down_B4CanBePicked_B5Cannot()
+        public void Choosable_Test15_F1AndF3Down_OpensB2_ButB4IsStillCoveredByF5()
         {
             var fight = NewTestFight();
-            Knock(fight.Enemies[0]);
-            Knock(fight.Enemies[1]);
+            Knock(Enemy(fight, "F1"));
+            Knock(Enemy(fight, "F3"));
 
-            // F3 still stands: it is pickable, B4 (covered by F1 + F2) is open, B5 (covered by F2 + F3) is not
+            // F5 still stands: it is pickable, B2 (covered by F1 + F2 + F3, F2 empty) is open, B4 (F3 + F4 + F5) is not
             Assert.AreEqual(new[] { 2, 3 }, Slots(Targeting.Choosable(fight, fight.Players[0], false)));
         }
 
         [Test]
-        public void Choosable_3to2_F1AndF3Down_NeitherBackHeroCanBePicked()
+        public void Choosable_Test15_F1AndF5Down_F3AloneCoversBothBackHeroes()
         {
             var fight = NewTestFight();
-            Knock(fight.Enemies[0]);
-            Knock(fight.Enemies[2]);
+            Knock(Enemy(fight, "F1"));
+            Knock(Enemy(fight, "F5"));
 
-            // the middle hero covers both: only they can be picked
+            // the middle hero touches B2 and B4: only they can be picked
             Assert.AreEqual(new[] { 1 }, Slots(Targeting.Choosable(fight, fight.Players[0], false)));
         }
 
         [Test]
-        public void Choosable_TheLaneRuleWorksTheSameForTheEnemySide()
+        public void Choosable_Test15_F3Down_KeepsB2AndB4Covered()
+        {
+            var fight = NewTestFight();
+            Knock(Enemy(fight, "F3"));
+
+            Assert.AreEqual(new[] { 0, 2 }, Slots(Targeting.Choosable(fight, fight.Players[0], false)));
+        }
+
+        [Test]
+        public void Choosable_Test15_ABackHeroWithNobodyInFront_IsOpenFromTheStart()
+        {
+            // B3 is covered by F2; B4 (F3 + F4 + F5) and B5 (F4 + F5) have empty squares in front: an empty square covers nothing
+            var fight = On("F1 F2 B3 B4 B5");
+
+            Assert.AreEqual(new[] { 0, 1, 3, 4 }, Slots(Targeting.Choosable(fight, fight.Players[0], false)));
+            Assert.IsFalse(Targeting.Covered(fight, Enemy(fight, "B4")));
+            Assert.IsTrue(Targeting.Covered(fight, Enemy(fight, "B3")));
+        }
+
+        [Test]
+        public void Choosable_Test15_AllFiveBehind_AreAllOpen_AndAllFiveInFront_AreAllPickable()
+        {
+            // Q5: a placement that protects nobody simply protects nobody
+            var back = On("B1 B2 B3 B4 B5");
+            Assert.AreEqual(new[] { 0, 1, 2, 3, 4 }, Slots(Targeting.Choosable(back, back.Players[0], false)));
+            var front = On("F1 F2 F3 F4 F5");
+            Assert.AreEqual(new[] { 0, 1, 2, 3, 4 }, Slots(Targeting.Choosable(front, front.Players[0], false)));
+        }
+
+        [Test]
+        public void Choosable_Test15_AKnockedOutHerosSquareStaysEmpty_AndNobodyMovesOntoIt()
+        {
+            var fight = NewTestFight();
+            var squares = fight.Enemies.Select(f => f.Square).ToArray();
+            Knock(Enemy(fight, "F3"));
+
+            Assert.AreEqual(squares, fight.Enemies.Select(f => f.Square).ToArray(), "every hero keeps their square");
+            Assert.IsFalse(Targeting.Opponents(fight, fight.Players[0]).Any(f => f.Square == "F3"), "F3 is empty");
+        }
+
+        [Test]
+        public void Choosable_TheCoverRuleWorksTheSameForTheEnemySide()
         {
             var fight = NewTestFight();
             Knock(fight.Players[0]);
@@ -186,31 +226,28 @@ namespace HeroHQ.Tests
             Assert.AreEqual(new[] { 0, 1, 2, 3, 4 }, Slots(Targeting.Choosable(fight, fight.Players[0], reachesBackRow: true)));
         }
 
-        // the lane map of 02 GDD 2 as the fighters carry it (code slot numbers), written "back slot:covering slots;..."
-        [TestCase("3-2", "3:0,1;4:1,2")]
-        [TestCase("2-3", "2:0;3:0,1;4:1")]
-        [TestCase("4-1", "4:1,2")]
-        [TestCase("1-4", "1:0;2:0;3:0;4:0")]
-        public void Covered_WhileAnyCoveringHeroStands_AndOpenWhenAllAreDown(string formation, string map)
+        // P2b-07 replaces 2a's lane-map version of this test (a map per formation) with 02 GDD 2's cover table (Q6):
+        // each back square with exactly the front squares covering it, the rest of the five on other back squares.
+        [TestCase("B1", "F1 F2", "F1 F2 B1 B4 B5")]
+        [TestCase("B2", "F1 F2 F3", "F1 F2 F3 B2 B5")]
+        [TestCase("B3", "F2 F3 F4", "F2 F3 F4 B1 B3")]
+        [TestCase("B4", "F3 F4 F5", "F3 F4 F5 B1 B4")]
+        [TestCase("B5", "F4 F5", "F4 F5 B1 B2 B5")]
+        public void Covered_WhileAnyCoveringHeroStands_AndOpenWhenAllAreDown(string backSquare, string covering, string squares)
         {
-            foreach (var entry in map.Split(';'))
+            var fight = On(squares);
+            var back = Enemy(fight, backSquare);
+            var cover = covering.Split(' ');
+            Assert.IsTrue(Targeting.Covered(fight, back), $"{backSquare} covered at the start");
+
+            for (var k = 0; k < cover.Length - 1; k++)
             {
-                var backSlot = int.Parse(entry.Split(':')[0]);
-                var covering = entry.Split(':')[1].Split(',').Select(int.Parse).ToArray();
-
-                var fight = NewTestFight(playerFormation: formation, enemyFormation: formation);
-                var back = fight.Enemies[backSlot];
-                Assert.IsTrue(Targeting.Covered(fight, back), $"{formation} slot {backSlot} covered at the start");
-
-                for (var k = 0; k < covering.Length - 1; k++)
-                {
-                    Knock(fight.Enemies[covering[k]]);
-                    Assert.IsTrue(Targeting.Covered(fight, back), $"{formation} slot {backSlot} still covered by slot {covering[covering.Length - 1]}");
-                }
-                Knock(fight.Enemies[covering[covering.Length - 1]]);
-                Assert.IsFalse(Targeting.Covered(fight, back), $"{formation} slot {backSlot} open once {string.Join(",", covering)} are down");
-                CollectionAssert.Contains(Targeting.Choosable(fight, fight.Players[0], false).ToList(), back);
+                Knock(Enemy(fight, cover[k]));
+                Assert.IsTrue(Targeting.Covered(fight, back), $"{backSquare} still covered by {cover[cover.Length - 1]}");
             }
+            Knock(Enemy(fight, cover[cover.Length - 1]));
+            Assert.IsFalse(Targeting.Covered(fight, back), $"{backSquare} open once {covering} are down");
+            CollectionAssert.Contains(Targeting.Choosable(fight, fight.Players[0], false).ToList(), back);
         }
 
         [Test]
@@ -284,46 +321,74 @@ namespace HeroHQ.Tests
             Assert.AreEqual(new[] { 0, 1, 2 }, Slots(Targeting.Choosable(fight, fight.Players[0], false)));
         }
 
-        // ---- neighbours: the same row; a fallen hero leaves a gap that they skip (02 GDD 2) --------------
+        // ---- neighbours: every standing hero on a touching square, diagonals included (02 GDD 2 Q7; test 15) -----
+        // P2b-07 changes these on purpose (2a: the hero above and below in the same row, jumping a fallen one). Replaced:
+        // Neighbours_AreNextToThemInTheSameRow, Neighbours_SkipKnockedOutHeroes_AcrossTheGap (Q7: never jump an empty
+        // square), Neighbours_AloneInARow_HasNone and Neighbours_NeverCrossTheRows_WhateverTheFormation.
 
-        [TestCase(0, new[] { 1 })]
-        [TestCase(1, new[] { 0, 2 })]
-        [TestCase(2, new[] { 1 })]        // slot 3 is next in the list but stands in the other row
-        [TestCase(3, new[] { 4 })]
-        [TestCase(4, new[] { 3 })]
-        public void Neighbours_AreNextToThemInTheSameRow(int slot, int[] expected)
+        // On the 3-2 (F1, F3, F5 · B2, B4) every front hero touches only back heroes: spreading out limits splash (Q12).
+        [TestCase("F1", new[] { "B2" })]
+        [TestCase("F3", new[] { "B2", "B4" })]
+        [TestCase("F5", new[] { "B4" })]
+        [TestCase("B2", new[] { "F1", "F3" })]
+        [TestCase("B4", new[] { "F3", "F5" })]
+        public void Neighbours_AreTheStandingHeroesOnTouchingSquares_OnThe3to2(string square, string[] expected)
         {
             var fight = NewTestFight();
 
-            Assert.AreEqual(expected, Slots(Targeting.Neighbours(fight, fight.Enemies[slot])));
+            Assert.AreEqual(expected, Targeting.Neighbours(fight, Enemy(fight, square)).Select(f => f.Square).ToArray());
         }
 
         [Test]
-        public void Neighbours_SkipKnockedOutHeroes_AcrossTheGap()
+        public void Neighbours_Test15_AimedAtF3_AlsoHitF2F4B2B3B4_WhenTheyStand()
         {
+            // A side has five heroes, so F3 can have four neighbours at most in a fight; the full board's five (F2, F4, B2,
+            // B3, B4) is BoardTests' Touch table. Here: F3 with F2, F4, B2 and B4, then F3 with B2, B3, B4 and F4.
+            var fight = On("F2 F3 F4 B2 B4");
+            Assert.AreEqual(new[] { "F2", "F4", "B2", "B4" }, Targeting.Neighbours(fight, Enemy(fight, "F3")).Select(f => f.Square).ToArray());
+
+            fight = On("F3 F4 B2 B3 B4");
+            Assert.AreEqual(new[] { "F4", "B2", "B3", "B4" }, Targeting.Neighbours(fight, Enemy(fight, "F3")).Select(f => f.Square).ToArray());
+        }
+
+        [Test]
+        public void Neighbours_Test15_AimedAtB1_AlsoHitB2F1F2()
+        {
+            var fight = On("F1 F2 B1 B2 B5");
+
+            Assert.AreEqual(new[] { "F1", "F2", "B2" }, Targeting.Neighbours(fight, Enemy(fight, "B1")).Select(f => f.Square).ToArray());
+        }
+
+        [Test]
+        public void Neighbours_Test15_NeverJumpAnEmptySquare()
+        {
+            // F1, F2, F3 in a column: with F2 down, F1 and F3 are no longer neighbours (2a jumped the gap; Q7 doesn't)
+            var fight = On("F1 F2 F3 B1 B2");
+            Knock(Enemy(fight, "F2"));
+
+            Assert.AreEqual(new[] { "B1", "B2" }, Targeting.Neighbours(fight, Enemy(fight, "F1")).Select(f => f.Square).ToArray());
+            Assert.AreEqual(new[] { "B2" }, Targeting.Neighbours(fight, Enemy(fight, "F3")).Select(f => f.Square).ToArray());
+        }
+
+        [Test]
+        public void Neighbours_WithNobodyOnATouchingSquare_HasNone()
+        {
+            var fight = On("F1 F3 F5 B3 B5");
+            Knock(Enemy(fight, "B5"));
+
+            Assert.IsEmpty(Targeting.Neighbours(fight, Enemy(fight, "F1")));
+        }
+
+        [Test]
+        public void Neighbours_Test15_ACoveredNeighbour_IsStillHit()
+        {
+            // Q8: the shield stops a back hero being picked, not being hit as a neighbour
             var fight = NewTestFight();
-            Knock(fight.Enemies[1]);
+            Assert.IsTrue(Targeting.Covered(fight, Enemy(fight, "B2")) && Targeting.Covered(fight, Enemy(fight, "B4")), "set-up");
 
-            Assert.AreEqual(new[] { 2 }, Slots(Targeting.Neighbours(fight, fight.Enemies[0])));
-            Assert.AreEqual(new[] { 0 }, Slots(Targeting.Neighbours(fight, fight.Enemies[2])));
-        }
+            var hit = Targeting.Targets(fight, fight.Players[0], "enemy_and_neighbours", Enemy(fight, "F3"));
 
-        [Test]
-        public void Neighbours_AloneInARow_HasNone()
-        {
-            var fight = NewTestFight("1-4", "1-4");
-
-            Assert.IsEmpty(Targeting.Neighbours(fight, fight.Enemies[0]));
-        }
-
-        [Test]
-        public void Neighbours_NeverCrossTheRows_WhateverTheFormation()
-        {
-            var fight = NewTestFight("2-3", "2-3");
-
-            Assert.AreEqual(new[] { 0 }, Slots(Targeting.Neighbours(fight, fight.Enemies[1])));     // front row of two
-            Assert.AreEqual(new[] { 3 }, Slots(Targeting.Neighbours(fight, fight.Enemies[2])));     // back row starts at slot 2
-            Assert.AreEqual(new[] { 2, 4 }, Slots(Targeting.Neighbours(fight, fight.Enemies[3])));
+            Assert.AreEqual(new[] { "F3", "B2", "B4" }, hit.Select(f => f.Square).ToArray());
         }
 
         // ---- the eight targets of 02 GDD 7.2 ------------------------------------------------------------
@@ -340,23 +405,25 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void Targets_EnemyAndNeighbours_IsTheChosenHeroAndThoseNextToThem_InSlotOrder()
+        public void Targets_EnemyAndNeighbours_IsTheChosenHeroAndThoseOnTouchingSquares_InSlotOrder()
         {
+            // P2b-07 (Q7), changed on purpose: aimed at F3 (slot 1) on the 3-2 it hits B2 and B4 (slots 3, 4); 2a hit slots 0, 1, 2
             var fight = NewTestFight();
 
             var hit = Targeting.Targets(fight, fight.Players[0], "enemy_and_neighbours", fight.Enemies[1]);
 
-            Assert.AreEqual(new[] { 0, 1, 2 }, Slots(hit));
+            Assert.AreEqual(new[] { 1, 3, 4 }, Slots(hit));
         }
 
         [Test]
         public void Targets_EnemyAndNeighbours_ChosenAtTheEdge_HasOneNeighbour()
         {
+            // P2b-07 (Q7), changed on purpose: F1's only standing neighbour on the 3-2 is B2 (slot 3); 2a hit slot 1
             var fight = NewTestFight();
 
             var hit = Targeting.Targets(fight, fight.Players[0], "enemy_and_neighbours", fight.Enemies[0]);
 
-            Assert.AreEqual(new[] { 0, 1 }, Slots(hit));
+            Assert.AreEqual(new[] { 0, 3 }, Slots(hit));
         }
 
         [Test]

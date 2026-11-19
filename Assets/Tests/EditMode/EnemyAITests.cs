@@ -191,7 +191,7 @@ namespace HeroHQ.Tests
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
             return GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"),
-                                 Read("teams.json"), Read("formations.json"));
+                                 Read("teams.json"), Read("board.json"));
         }
 
         /// <summary>The Healing wall against the crew (2-3), at Ibis's first turn, with the AI's choice ready to read.</summary>

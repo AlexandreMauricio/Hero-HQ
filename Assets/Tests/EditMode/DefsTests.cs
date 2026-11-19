@@ -216,11 +216,13 @@ namespace HeroHQ.Tests
         public void TeamTraitAndClass_AreRead()
         {
             var team = JsonConvert.DeserializeObject<TeamDef>(
-                @"{ ""id"": ""enemy_crew"", ""kind"": ""enemy"", ""formation"": ""2-3"", ""leader"": ""thordis"",
-                    ""slots"": [""kal"", ""hori"", ""strix"", ""halvard"", ""thordis""] }");
+                @"{ ""id"": ""enemy_crew"", ""kind"": ""enemy"", ""leader"": ""thordis"",
+                    ""placed"": { ""B5"": ""thordis"", ""F4"": ""hori"", ""B1"": ""strix"", ""F2"": ""kal"", ""B3"": ""halvard"" } }");
             Assert.AreEqual("enemy_crew", team.Id);
             Assert.AreEqual("enemy", team.Kind);
-            Assert.AreEqual("2-3", team.Formation);
+            Assert.AreEqual("kal", team.Placed["F2"]);
+            // P2b-07: written in any order, read in square order (F1 → F5, then B1 → B5; 02 GDD 2, Q9)
+            CollectionAssert.AreEqual(new[] { "F2", "F4", "B1", "B3", "B5" }, team.Squares);
             Assert.AreEqual("thordis", team.Leader);
             CollectionAssert.AreEqual(new[] { "kal", "hori", "strix", "halvard", "thordis" }, team.Slots);
 

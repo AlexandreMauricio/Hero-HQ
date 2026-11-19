@@ -79,10 +79,10 @@ namespace HeroHQ.Tests
         [Test]
         public void Counter_IsTheWholeBasic_AimedAtTheAttacker_TauntAndFrontRowIgnored()
         {
-            // p4 (Speed 200) stands in the back row of a 4–1 team, behind four front-row heroes; p1 taunts
+            // p4 (Speed 200) stands on B3 behind F2, F3 and F4 (four heroes in front: F1–F4); p1 taunts
             var fight = NewFight(
                 new[] { ("p0", 50), ("p1", 50), ("p2", 50), ("p3", 50), ("p4", 200) },
-                new[] { ("e0", 50), ("e1", 50), ("e2", 50), ("e3", 50), ("e4", 50) }, playerFormation: "4-1",
+                new[] { ("e0", 50), ("e1", 50), ("e2", 50), ("e3", 50), ("e4", 50) }, playerSquares: new[] { "F1", "F2", "F3", "F4", "B3" },
                 edit: (id, h) =>
                 {
                     h["stats"]["crit_chance"] = 0;

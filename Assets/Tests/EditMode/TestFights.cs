@@ -24,20 +24,30 @@ namespace HeroHQ.Tests
             return hero.ToString(Formatting.None);
         }
 
+        /// <summary>The 3–2 of 02 GDD 2 Q12 (the owner's picture): F1, F3, F5 in front, B2 and B4 behind. The default.</summary>
+        public static readonly string[] ThreeTwo = { "F1", "F3", "F5", "B2", "B4" };
+        /// <summary>The 2–3 of Q12: F2, F4 in front, B1, B3, B5 behind.</summary>
+        public static readonly string[] TwoThree = { "F2", "F4", "B1", "B3", "B5" };
+
+        /// <summary>A team's "placed" record (square → hero id) as teams.json writes it, for five squares and five ids.</summary>
+        public static string Placed(string[] squares, string[] ids) =>
+            "{ " + string.Join(", ", squares.Select((s, i) => "\"" + s + "\": \"" + ids[i] + "\"")) + " }";
+
         /// <summary>
-        /// A fight between two teams of five test heroes, given as (id, Speed) in slot order. Both teams stand
-        /// 3–2 (unless a formation is given) with their first hero as leader. <paramref name="edit"/> (hero id,
-        /// hero record) changes any hero's data before it loads: stats, skills (P1-09).
+        /// A fight between two teams of five test heroes, given as (id, Speed) in slot order. Both teams stand on
+        /// <see cref="ThreeTwo"/> (unless squares are given, in square order, F1 → F5 then B1 → B5, so hero i stands on
+        /// square i and keeps slot i) with their first hero as leader. <paramref name="edit"/> (hero id, hero record)
+        /// changes any hero's data before it loads: stats, skills (P1-09).
         /// </summary>
         public static Fight NewFight((string id, int speed)[] players, (string id, int speed)[] enemies, int seed = 1,
-                                     string playerFormation = "3-2", string enemyFormation = "3-2",
+                                     string[] playerSquares = null, string[] enemySquares = null,
                                      Action<string, JObject> edit = null)
         {
             var heroes = TestData.HeroesFile(players.Concat(enemies).Select(h => Hero(h.id, h.speed, edit)).ToArray());
-            string Team(string id, string kind, string formation, (string id, int speed)[] five) =>
-                "{ \"id\": \"" + id + "\", \"kind\": \"" + kind + "\", \"formation\": \"" + formation + "\", \"leader\": \"" + five[0].id +
-                "\", \"slots\": [" + string.Join(",", five.Select(h => "\"" + h.id + "\"")) + "] }";
-            var teams = "[" + Team("players", "target", playerFormation, players) + "," + Team("enemies", "enemy", enemyFormation, enemies) + "]";
+            string Team(string id, string kind, string[] squares, (string id, int speed)[] five) =>
+                "{ \"id\": \"" + id + "\", \"kind\": \"" + kind + "\", \"leader\": \"" + five[0].id +
+                "\", \"placed\": " + Placed(squares ?? ThreeTwo, five.Select(h => h.id).ToArray()) + " }";
+            var teams = "[" + Team("players", "target", playerSquares, players) + "," + Team("enemies", "enemy", enemySquares, enemies) + "]";
 
             var data = TestData.Load(heroes: heroes, teams: teams);
             return Fight.Create(data, data.Teams["players"], data.Teams["enemies"], seed);

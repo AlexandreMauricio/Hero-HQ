@@ -35,7 +35,7 @@ namespace HeroHQ.Tests
         {
             string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
             return real ?? (real = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"),
-                                                 Read("tuning.json"), Read("teams.json"), Read("formations.json")));
+                                                 Read("tuning.json"), Read("teams.json"), Read("board.json")));
         }
 
         static Fight RealFight(string players = "greek_strike", string enemies = "enemy_crew") =>
@@ -47,7 +47,7 @@ namespace HeroHQ.Tests
             var fight = NewFight(
                 new[] { ("p0", 130), ("p1", 100), ("p2", 90), ("p3", 80), ("p4", 70) },
                 new[] { ("e0", 110), ("e1", 60), ("e2", 50), ("e3", 40), ("e4", 30) });
-            View.ShowFight(fight, fight.Data.Formations["3-2"], fight.Data.Formations["3-2"]);
+            View.ShowFight(fight, fight.Data.Board);
             fight.AdvanceToChoice();
             Assert.AreSame(fight.Players[0], fight.Acting, "set-up: p0 acts first");
             return fight;
