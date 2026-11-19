@@ -16,6 +16,8 @@ namespace HeroHQ.Screens.Editor
         public static readonly string[] DataFiles = { "heroes", "classes", "traits", "tuning", "teams", "formations" };
         /// <summary>The cut-in pictures (03 Architecture 8.5); the data names them by file name.</summary>
         public const string CutInArtFolder = "Assets/Art/CutIns";
+        /// <summary>The cut-in lettering's font, Bangers (OFL; its licence sits beside it).</summary>
+        public const string LetteringFontPath = "Assets/Art/Fonts/Bangers-Regular.ttf";
 
         [MenuItem("Hero HQ/Make the Battle scene")]
         static void BuildFromMenu()
@@ -52,6 +54,7 @@ namespace HeroHQ.Screens.Editor
             screen.teams = Data("teams");
             screen.formations = Data("formations");
             screen.cutInArt = CutInArt();
+            screen.letteringFont = LetteringFont();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new IOException($"Could not save {ScenePath}");
@@ -69,6 +72,15 @@ namespace HeroHQ.Screens.Editor
                 if (sprite == null) throw new InvalidDataException($"{path} did not import as a sprite");
                 return sprite;
             }).ToArray();
+        }
+
+        /// <summary>Bangers, the cut-in lettering's font (03 Architecture 8.5). Like the pictures, the scene refers to it so
+        /// Unity packs it into a build. A font that did not import stops the build.</summary>
+        public static Font LetteringFont()
+        {
+            var font = AssetDatabase.LoadAssetAtPath<Font>(LetteringFontPath);
+            if (font == null) throw new FileNotFoundException($"{LetteringFontPath} is missing or not imported as a Font", LetteringFontPath);
+            return font;
         }
 
         static TextAsset Data(string name)

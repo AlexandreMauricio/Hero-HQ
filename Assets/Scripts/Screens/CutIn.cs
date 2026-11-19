@@ -264,10 +264,17 @@ namespace HeroHQ.Screens
         /// <paramref name="parent"/>. The shout, the name, the RIVAL tag and the result's VICTORY and DEFEAT all go through
         /// here, so the later change to the Bangers font (03 Architecture 8.5) reaches every one of them (P2b-06).
         /// </summary>
+        /// <summary>The font of the loud lettering (Bangers, 03 Architecture 8.5), handed over by <c>BattleScreen.BuildView</c>
+        /// before any lettering is made. Null means Unity's built-in font. Every other label keeps the built-in font.</summary>
+        internal static Font LetteringFont;
+
         internal static Text Lettering(string name, Transform parent, string text, int size, Color color, Color? shadow)
         {
             var label = BattleView.Label(name, parent, text, size, color, TextAnchor.MiddleCenter);
-            label.fontStyle = FontStyle.BoldAndItalic;
+            // Bangers (set by BattleScreen.BuildView, 8.5) is already heavy: Unity's fake bold closes its letters' holes
+            // (looked at on screen, 2026-11-19), so it gets the slant only. Without it, the built-in font is bold and slanted.
+            if (LetteringFont != null) { label.font = LetteringFont; label.fontStyle = FontStyle.Italic; }
+            else label.fontStyle = FontStyle.BoldAndItalic;
             var rect = label.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(2000, size * 1.4f);

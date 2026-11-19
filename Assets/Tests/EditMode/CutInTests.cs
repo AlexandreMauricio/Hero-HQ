@@ -222,6 +222,39 @@ namespace HeroHQ.Tests
             return e;
         }
 
+        // ---- the lettering font: Bangers (03 Architecture 8.5) ---------------------------------------------------------
+
+        [Test]
+        public void EveryCharacter_OfEveryRealHeroShoutAndNameLine_IsInBangers()
+        {
+            var bangers = BattleSceneBuilder.LetteringFont();
+            var words = new List<string> { "RIVAL", "VICTORY", "DEFEAT" };   // the other lettering: RIVAL tag and the result word
+            foreach (var hero in Real().Heroes.Values)
+            {
+                words.Add(hero.Cutin.Shout);
+                words.Add($"— {hero.Name.ToUpperInvariant()} —");              // the name line, exactly as CutIn builds it
+            }
+            foreach (var word in words)
+                foreach (var letter in word)
+                    Assert.IsTrue(bangers.HasCharacter(letter), $"Bangers has no '{letter}' (U+{(int)letter:X4}) used in \"{word}\"");
+        }
+
+        [Test]
+        public void Lettering_UsesTheBuildersFont_ButEveryOtherLabelKeepsTheBuiltInOne()
+        {
+            var bangers = BattleSceneBuilder.LetteringFont();
+            UnityEngine.Object.DestroyImmediate(root);
+            root = new GameObject("CutInTests");
+            screen = root.AddComponent<BattleScreen>();
+            screen.letteringFont = bangers;
+            screen.BuildView();
+
+            Assert.AreEqual(bangers, screen.View.Result.Title.font, "VICTORY / DEFEAT is made in the lettering font");
+            Assert.AreEqual(FontStyle.Italic, screen.View.Result.Title.fontStyle, "slant only: fake bold smears Bangers (8.5)");
+            Assert.AreNotEqual(bangers, screen.View.TurnLine.font, "every other label keeps the built-in font");
+            Assert.AreNotEqual(bangers, screen.View.Seed.font);
+        }
+
         [Test]
         public void EveryDrawingAndBehindLayer_NamedInHeroesJson_HasItsSprite()
         {
