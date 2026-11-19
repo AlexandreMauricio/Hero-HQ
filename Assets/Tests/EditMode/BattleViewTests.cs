@@ -47,67 +47,334 @@ namespace HeroHQ.Tests
 
         // ---- the field (17.3, 17.6) ----------------------------------------------------------------------------
 
-        // P2b-07: the figures stand at their square's place in board.json (reading R36), no longer a formation's slot.
-        [TestCase("F1 F2 F3 F4 F5", "B1 B2 B3 B4 B5")]   // all five in front against all five behind (Q5: any five squares)
+        // ---- the board on screen (P2b-09; 02 GDD 17.3.1 option 5, S11; replaces readings R36 and R37) ---------------------
+
+        // 17.3.1's numbers, written out here on their own (not read through the code under test): your feet x from the middle
+        // to the left, y from the screen's top; the rival's on the right; the field's top is y 170 (reading R45).
+        const float FieldTop = 170;
+
+        static (Vector2 feet, float height) Expected(BoardSquareDef square, Side side)
+        {
+            var mine = side == Side.Player;
+            var at = mine ? square.At : square.RivalAt;
+            var scale = mine ? square.Scale : square.RivalScale;
+            return (new Vector2((float)at[0] * (mine ? -1 : 1), -((float)at[1] - FieldTop)), 330 * (float)scale);
+        }
+
+        // A box's corners in the field's own space (x from the middle, y up from the field's top), whatever the canvas scale.
+        Rect InField(RectTransform box)
+        {
+            var corners = new Vector3[4];
+            box.GetWorldCorners(corners);
+            var low = (Vector2)view.Field.InverseTransformPoint(corners[0]);
+            var high = (Vector2)view.Field.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+        }
+
+        static void Close(Vector2 expected, Vector2 actual, string what) =>
+            Assert.Less((expected - actual).magnitude, 0.01f, $"{what}: expected {expected}, was {actual}");
+
+        static void Near(Rect expected, Rect actual, string what)
+        {
+            Assert.AreEqual(expected.xMin, actual.xMin, 0.01f, what + " left");
+            Assert.AreEqual(expected.xMax, actual.xMax, 0.01f, what + " right");
+            Assert.AreEqual(expected.yMin, actual.yMin, 0.01f, what + " bottom");
+            Assert.AreEqual(expected.yMax, actual.yMax, 0.01f, what + " top");
+        }
+
+        [TestCase("F1 F2 F3 F4 F5", "B1 B2 B3 B4 B5")]   // five in one line against five in the other (Q5: any five squares)
         [TestCase("F1 F3 F5 B2 B4", "F2 F4 B1 B3 B5")]   // the real 3-2 against the real 2-3 (Q12)
         [TestCase("F2 F4 B1 B3 B5", "F1 F3 F5 B2 B4")]
-        public void TenFigures_StandAtTheirSquaresAt_YoursOnTheLeft_TheRivalsMirrored(string mine, string theirs)
+        [TestCase("B1 B2 B3 B4 B5", "F1 F2 F3 F4 F5")]
+        public void EachHero_IsFigureRingAndPlate_At17_3_1sNumbers_YoursOnTheLeft_TheRivalsMirrored(string mine, string theirs)
         {
             var fight = TestFight(mine.Split(' '), theirs.Split(' '));
             Show(fight);
 
             Assert.AreEqual(10, view.Figures.Count);
-            foreach (var (team, sign) in new[] { (fight.Players, -1), (fight.Enemies, +1) })
-                foreach (var hero in team)
+            foreach (var hero in fight.Players.Concat(fight.Enemies))
+            {
+                var figure = view.Figures[hero];
+                var (feet, h) = Expected(fight.Data.Board[hero.Square], hero.Side);
+                var name = $"{hero} on {hero.Square}";
+                Assert.AreSame(view.Layers.Bodies, figure.Root.parent, name + ": the figure in the figures layer");
+                Assert.AreSame(view.Layers.Rings, figure.Ground.parent, name + ": the ring in the rings layer");
+                Assert.AreSame(view.Layers.Marks, figure.Marks.parent, name + ": shield and chip in their layer");
+                Assert.AreSame(view.Layers.Plates, figure.PlateRoot.parent, name + ": the plate in the plates layer");
+                Assert.AreEqual(feet, figure.Rest, name + ": feet on the square (17.3.1's table)");
+                Assert.AreEqual(h, figure.Height, 1e-3, name + ": 330 x scale tall");
+
+                // The figure's box: 0.38 H wide, feet to head.
+                Near(Rect.MinMaxRect(feet.x - 0.19f * h, feet.y, feet.x + 0.19f * h, feet.y + h), InField(figure.Root), name + " body");
+                // The plate: 180 x 114, centred over the head, its bottom 6 px above it (OWNER grill Q2).
+                Near(Rect.MinMaxRect(feet.x - 90, feet.y + h + 6, feet.x + 90, feet.y + h + 6 + 114),
+                     InField((RectTransform)figure.Plate.transform), name + " plate");
+                // The ring: 0.55 H wide, 0.28 as tall as wide, centred on the feet.
+                var ring = new Vector2(0.55f * h, 0.55f * h * 0.28f);
+                Near(new Rect(feet - ring / 2, ring), InField((RectTransform)figure.Shadow.transform), name + " ring");
+                // Shield on the waist (48 %), hit chip on the legs (22 %), both centred on the body.
+                Close(new Vector2(feet.x, feet.y + 0.48f * h), InField((RectTransform)figure.Shield.transform).center, name + " shield");
+                Close(new Vector2(feet.x, feet.y + 0.22f * h), InField((RectTransform)figure.HitChip.transform).center, name + " chip");
+                Assert.AreEqual(hero.Hero.ShortName, figure.Name.text, name + ": the plate says the short name (P2b-02)");
+                Assert.IsTrue(figure.Shadow.activeSelf && !figure.EmptySlot.activeSelf, name + ": a standing hero has a solid ring");
+            }
+        }
+
+        [Test]
+        public void ThePlaceholderFigure_IsLegsTorsoHeadAndAnArmTowardTheEnemy_WithTheInitialOnTheChest()
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var hero in new[] { fight.Players[2], fight.Enemies[0] })   // the nearest of yours (F5), the farthest rival (F1)
+            {
+                var figure = view.Figures[hero];
+                var h = figure.Height;
+                var box = (RectTransform)figure.Box.transform;
+                string[] parts = { "Back leg", "Front leg", "Torso", "Head", "Arm" };
+                foreach (var part in parts) Assert.IsNotNull(box.Find(part), $"{hero}: {part}");
+                Assert.AreEqual(0.45f * h, ((RectTransform)box.Find("Back leg")).sizeDelta.y, 1e-3, "legs: the lower 45 %");
+                Assert.AreEqual(0.22f * h, ((RectTransform)box.Find("Head")).sizeDelta.x, 1e-3, "head: 22 % of the height across");
+                var toward = hero.Side == Side.Player ? 1 : -1;
+                Assert.AreEqual(toward * 35, Mathf.DeltaAngle(0, box.Find("Arm").localEulerAngles.z), 1e-3, "the arm swings toward the enemy");
+                Assert.AreEqual(hero.Hero.Name.Substring(0, 1), figure.Initial.text, "the initial");
+                Assert.AreEqual(Mathf.Max(28, Mathf.RoundToInt(0.12f * h)), figure.Initial.fontSize, "12 % of the height, at least 28 px");
+                Assert.AreEqual(0.67f * h, figure.Initial.rectTransform.anchoredPosition.y, 1e-3, "about two thirds up");
+                var colour = box.Find("Torso").GetComponent<UnityEngine.UI.Image>().color;
+                Assert.AreEqual(hero.Side == Side.Player ? colour.b > colour.r : colour.r > colour.b, true, "the side's colour");
+            }
+            var shades = fight.Players.Select(p => view.Figures[p].Box.transform.Find("Torso").GetComponent<UnityEngine.UI.Image>().color).Distinct();
+            Assert.AreEqual(5, shades.Count(), "a slightly different shade per hero");
+        }
+
+        [Test]
+        public void EmptySquares_AreDashedRingsWithTheirNames_OnBothSides_AndAKnockoutLeavesOne()
+        {
+            var fight = TestFight("F1 F3 F5 B2 B4".Split(' '), "F2 F4 B1 B3 B5".Split(' '));
+            Show(fight);
+
+            CollectionAssert.AreEquivalent(new[] { "F2", "F4", "B1", "B3", "B5" }, view.Empty.Where(e => e.Side == Side.Player).Select(e => e.Square));
+            CollectionAssert.AreEquivalent(new[] { "F1", "F3", "F5", "B2", "B4" }, view.Empty.Where(e => e.Side == Side.Enemy).Select(e => e.Square));
+            foreach (var empty in view.Empty)
+            {
+                var (feet, h) = Expected(fight.Data.Board[empty.Square], empty.Side);
+                Assert.AreSame(view.Layers.Rings, empty.Ring.parent.parent, "on the ground, under every figure");
+                Close(feet, InField(empty.Ring).center, $"{empty.Side} {empty.Square}: where the square stands");
+                Assert.AreEqual(new Vector2(0.55f * h, 0.55f * h * 0.28f), empty.Ring.sizeDelta, "the same ellipse as a ring");
+                var name = empty.Ring.GetComponentsInChildren<UnityEngine.UI.Text>().Single();
+                Assert.AreEqual(empty.Square, name.text, "the square's name in the middle");
+                Assert.AreEqual(28, name.fontSize);
+                var dashes = empty.Ring.GetComponentsInChildren<UnityEngine.UI.Image>();
+                Assert.Greater(dashes.Length, 6, "dashed: many short pieces, not one line");
+                var side = empty.Side == Side.Player ? BattleView.Blue : BattleView.Red;
+                foreach (var dash in dashes)
                 {
-                    var figure = view.Figures[hero];
-                    var at = fight.Data.Board[hero.Square].At;
-                    Assert.AreSame(view.Field, figure.Root.parent, "figures stand in the field zone");
-                    Assert.AreEqual(new Vector2(sign * (float)at[0], -(float)at[1]), figure.Root.anchoredPosition,
-                                    $"{hero}: x from the middle outward, y down from the field's top (7.1)");
-                    Assert.AreEqual(hero.Hero.ShortName, figure.Name.text, "the name tag says the short name (P2b-02), which is the name when the data has no short_name");
+                    Assert.AreEqual(3, dash.rectTransform.sizeDelta.y, 1e-3, "3 px");
+                    Assert.AreEqual(new Color(side.r, side.g, side.b, 0.35f), dash.color, "the side's colour at about 35 %");
+                }
+            }
+
+            var falls = view.Figures[fight.Players[0]];
+            falls.ShowKnockedOut();
+            Assert.IsTrue(falls.EmptySlot.activeSelf, "a knockout leaves a dashed ring");
+            Assert.IsFalse(falls.Shadow.activeSelf || falls.Plate.activeSelf || falls.Box.activeSelf, "and nothing else");
+            Assert.AreEqual(fight.Players[0].Square, falls.EmptySlot.GetComponentInChildren<UnityEngine.UI.Text>().text);
+        }
+
+        // S11's automated part (02 GDD 11; 17.3.1's "Checked"): every figure (with its 16 px hold ring), plate and ring of a
+        // placement, at 1920, 2340 (Galaxy S24) and 2400 x 1080, from the board's numbers alone. Places are measured from the
+        // middle and the height is kept, so a wider screen only adds margin at the sides.
+        static IEnumerable<(string what, Rect rect)> Drawn(GameData data, IEnumerable<string> mine, IEnumerable<string> theirs)
+        {
+            foreach (var (squares, side) in new[] { (mine, Side.Player), (theirs, Side.Enemy) })
+                foreach (var square in squares)
+                {
+                    var (feet, h) = Expected(data.Board[square], side);
+                    var y = FieldTop - feet.y;                                // feet, down from the screen's top
+                    var name = $"{side} {square}";
+                    var grow = 16f;                                           // the widest light round a figure (the hold's ring)
+                    yield return (name + " figure", Rect.MinMaxRect(feet.x - 0.19f * h - grow, y - h - grow, feet.x + 0.19f * h + grow, y + grow));
+                    yield return (name + " plate", Rect.MinMaxRect(feet.x - 90, y - h - 6 - 114, feet.x + 90, y - h - 6));
+                    var ring = new Vector2(0.55f * h, 0.55f * h * 0.28f);
+                    yield return (name + " ring", Rect.MinMaxRect(feet.x - ring.x / 2, y - ring.y / 2, feet.x + ring.x / 2, y + ring.y / 2));
+                }
+        }
+
+        static IEnumerable<TestCaseData> Placements()
+        {
+            var all = "F1 F2 F3 F4 F5 B1 B2 B3 B4 B5";
+            yield return new TestCaseData(all, all).SetName("Layout_S11_AllTwentySquares");
+            yield return new TestCaseData("F1 F2 F3 F4 F5", "F1 F2 F3 F4 F5").SetName("Layout_S11_FiveInTheFrontLine");
+            yield return new TestCaseData("B1 B2 B3 B4 B5", "B1 B2 B3 B4 B5").SetName("Layout_S11_FiveInTheBackLine");
+            yield return new TestCaseData("F1 F3 F5 B2 B4", "F2 F4 B1 B3 B5").SetName("Layout_S11_HealingWallAgainstTheCrew");
+            yield return new TestCaseData("F2 F4 B1 B3 B5", "F2 F4 B1 B3 B5").SetName("Layout_S11_GreekStrikeOrOutlawBurnAgainstTheCrew");
+        }
+
+        [TestCaseSource(nameof(Placements))]
+        public void Layout_EverythingInsideTheSafeArea_ClearOfTheBarGearBannerAndBottomBand(string mine, string theirs)
+        {
+            foreach (var width in new[] { 1920f, 2340f, 2400f })
+                foreach (var (what, r) in Drawn(Real(), mine.Split(' '), theirs.Split(' ')))
+                {
+                    var screenRect = new Rect(r.x + width / 2, r.y, r.width, r.height);
+                    var at = $"{what} at {width} x 1080: {screenRect}";
+                    Assert.GreaterOrEqual(screenRect.xMin, 90, at + ": in the left safe margin");
+                    Assert.LessOrEqual(screenRect.xMax, width - 90, at + ": in the right safe margin");
+                    Assert.GreaterOrEqual(screenRect.yMin, 170, at + ": over the turn bar or the gear (top strip ends at 170)");
+                    Assert.LessOrEqual(screenRect.yMax, 800, at + ": over the bottom band");
+                    var banner = new Rect(width / 2 - 248, 170, 496, 100);
+                    Assert.IsFalse(screenRect.Overlaps(banner), at + ": in the banner box");
+                }
+        }
+
+        // How much of a plate's Health row (its top 30 px) no plate drawn after it covers, sampled every pixel.
+        static float HealthVisible(Rect plate, IEnumerable<Rect> drawnAfter)
+        {
+            var later = drawnAfter.Where(p => p.Overlaps(new Rect(plate.x, plate.y, plate.width, 30))).ToList();
+            int seen = 0, all = 0;
+            for (var y = plate.y + 0.5f; y < plate.y + 30; y++)
+                for (var x = plate.x + 0.5f; x < plate.xMax; x++)
+                {
+                    all++;
+                    if (!later.Any(p => p.Contains(new Vector2(x, y)))) seen++;
+                }
+            return (float)seen / all;
+        }
+
+        [TestCaseSource(nameof(Placements))]
+        public void Layout_EveryHealthRowAtLeast90PercentVisible_WithPlatesFarToNear(string mine, string theirs)
+        {
+            // Plates far to near (17.3.1): a plate is drawn after every plate whose feet are higher on the screen.
+            var plates = Drawn(Real(), mine.Split(' '), theirs.Split(' ')).Where(d => d.what.EndsWith("plate"))
+                         .OrderBy(d => d.rect.yMax).ToList();
+            for (int i = 0; i < plates.Count; i++)
+            {
+                var visible = HealthVisible(plates[i].rect, plates.Skip(i + 1).Select(p => p.rect));
+                Assert.GreaterOrEqual(visible, 0.9f, $"{plates[i].what}: Health row {visible:P0} visible");
+            }
+        }
+
+        [TestCase("F1 F2 F3 F4 F5", "F1 F2 F3 F4 F5")]
+        [TestCase("F1 F3 F5 B2 B4", "F2 F4 B1 B3 B5")]
+        public void PlatesAreDrawnOverEveryFigure_TheNearerOverTheFarther_AndFiguresFarToNear(string mine, string theirs)
+        {
+            var fight = TestFight(mine.Split(' '), theirs.Split(' '));
+            Show(fight);
+            var layers = view.Layers;
+            CollectionAssert.AreEqual(new[] { layers.Rings, layers.Bodies, layers.Marks, layers.Plates },
+                                      view.Field.Cast<Transform>().Take(4).ToArray(), "rings, figures, shields and chips, plates (17.3.1's order)");
+            var all = view.Figures.Values.ToList();
+            foreach (var a in all)
+                foreach (var b in all.Where(b => b.Rest.y > a.Rest.y))   // b stands farther (higher on the screen) than a
+                {
+                    Assert.Greater(a.Root.GetSiblingIndex(), b.Root.GetSiblingIndex(), $"{a.Who}'s figure over the farther {b.Who}'s");
+                    Assert.Greater(a.PlateRoot.GetSiblingIndex(), b.PlateRoot.GetSiblingIndex(), $"{a.Who}'s plate over the farther {b.Who}'s");
                 }
         }
 
         [Test]
-        public void TheRealTeams_EveryPair_NoTwoFiguresOverlap_AndAllStayInTheFieldClearOfTheBanner()
+        public void TheActingAndAimedHeroesPlates_AreDrawnLast()
         {
-            // S11's automated part at the 1920 x 1080 reference: a figure's footprint is its box, the icon row above it and
-            // the hit chip under it (P2b-02, 17.3.1: 40 + 2 + 100 + 38 = 180 px tall).
-            // P2b-07 (reading R36): board.json keeps 2a's places, squares 90 px apart in a column, so two filled squares next
-            // to each other in one column would overlap; no real team does that, so this runs on the squares the real teams
-            // stand on (Q12's 3-2 and 2-3, 180 px apart) until the board drawing (P2b-09) replaces R36. The bottom limit is
-            // the bottom band's top edge (800): the hit chip may hang into the 20 px gap under the field zone (780), but
-            // never into the band.
-            const float Middle = 960, FieldTop = 190, FieldBottom = 800, BannerBottom = 240, Side = 90;
-            var real = Real();
-            var placements = real.Teams.Values.Select(t => string.Join(" ", t.Squares)).Distinct().ToList();
-            CollectionAssert.AreEquivalent(new[] { "F1 F3 F5 B2 B4", "F2 F4 B1 B3 B5" }, placements, "set-up: the real teams stand on these");
-            Rect Footprint(string square, int sign)
-            {
-                var at = real.Board[square].At;
-                float x = Middle + sign * (float)at[0], y = FieldTop + (float)at[1];
-                float top = y - HeroFigure.BoxHeight / 2 - HeroFigure.IconsRowGap - HeroFigure.IconsHeight;
-                float bottom = y + HeroFigure.BoxHeight / 2 + HeroFigure.HitChipHeight;
-                return new Rect(x - HeroFigure.Width / 2, top, HeroFigure.Width, bottom - top);
-            }
+            var fight = TestFight();
+            Show(fight);
+            var far = view.Figures[fight.Enemies[0]];     // F1: the farthest rival, normally drawn first
+            var acting = view.Figures[fight.Players[0]];  // F1 too
+            var last = view.Layers.Plates.childCount - 1;
 
-            foreach (var mine in placements)
-                foreach (var theirs in placements)
-                {
-                    var rects = mine.Split(' ').Select(s => Footprint(s, -1)).Concat(theirs.Split(' ').Select(s => Footprint(s, +1))).ToList();
-                    var pair = $"{mine} against {theirs}";
-                    foreach (var r in rects)
-                    {
-                        Assert.GreaterOrEqual(r.yMin, BannerBottom, $"{pair}: a figure under the banner (R20) {r}");
-                        Assert.LessOrEqual(r.yMax, FieldBottom, $"{pair}: a figure over the bottom band {r}");
-                        Assert.GreaterOrEqual(r.xMin, Side, $"{pair}: a figure in the left margin {r}");
-                        Assert.LessOrEqual(r.xMax, 1920 - Side, $"{pair}: a figure in the right margin {r}");
-                    }
-                    for (int i = 0; i < rects.Count; i++)
-                        for (int j = i + 1; j < rects.Count; j++)
-                            Assert.IsFalse(rects[i].Overlaps(rects[j]), $"{pair}: figures {i + 1} and {j + 1} overlap");
-                }
+            view.ShowActing(fight.Players[0]);
+            Assert.AreEqual(last, acting.PlateRoot.GetSiblingIndex(), "the acting hero's plate comes to the front");
+            Assert.IsTrue(acting.Ring.activeSelf, "with its gold outline");
+
+            far.ShowChoosing(true, false, true, null);
+            view.OrderPlates();
+            Assert.AreEqual(last, Math.Max(far.PlateRoot.GetSiblingIndex(), acting.PlateRoot.GetSiblingIndex()));
+            Assert.Greater(far.PlateRoot.GetSiblingIndex(), last - 2, "the aimed hero's plate is among the last two");
+
+            view.ShowActing(null);
+            view.ClearChoosing();
+            Assert.AreEqual(0, far.PlateRoot.GetSiblingIndex(), "back to far to near: the farthest first");
+        }
+
+        [Test]
+        public void ThePlate_ReadsHealthChargeNameAndIcons_TopToBottom_WithTheBadgeAtTheOuterEnd()
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var hero in new[] { fight.Players[0], fight.Enemies[0] })
+            {
+                var figure = view.Figures[hero];
+                var plate = InField((RectTransform)figure.Plate.transform);
+                float Top(RectTransform r) => plate.yMax - InField(r).yMax;      // px down from the plate's top
+                float Bottom(RectTransform r) => plate.yMax - InField(r).yMin;
+                Assert.AreEqual(new Vector2(180, 114), plate.size, "one size near and far");
+                Assert.LessOrEqual(Bottom(figure.HealthRow), 30, "Health on top (OWNER grill Q3)");
+                Assert.GreaterOrEqual(Top((RectTransform)figure.ChargeFill.parent), 31);
+                Assert.LessOrEqual(Bottom((RectTransform)figure.ChargeFill.parent), 38);
+                Assert.GreaterOrEqual(Top(figure.Name.rectTransform), 40);
+                Assert.LessOrEqual(Bottom(figure.Name.rectTransform), 74);
+                Assert.AreEqual(32, figure.Name.fontSize, "short name 28–32 px bold");
+                Assert.AreEqual(FontStyle.Bold, figure.Name.fontStyle);
+                var badge = InField(figure.ClassBadge.rectTransform);
+                Assert.AreEqual(new Vector2(28, 28), badge.size, "class badge 28 px");
+                var outerLeft = hero.Side == Side.Player;
+                Assert.IsTrue(outerLeft ? badge.center.x < plate.center.x : badge.center.x > plate.center.x, "the badge at the outer end");
+                Assert.AreEqual(BattleView.Gold, figure.Crown.GetComponent<UnityEngine.UI.Image>().color);
+                Assert.IsFalse(figure.Crown.activeSelf, "no crown unless told");
+            }
+            view.ShowLeaders("p0", "e2");
+            Assert.IsTrue(view.Figures[fight.Players[0]].Crown.activeSelf && view.Figures[fight.Enemies[2]].Crown.activeSelf);
+            Assert.AreEqual(2, view.Figures.Values.Count(f => f.Crown.activeSelf), "one crown a side");
+        }
+
+        [Test]
+        public void UltReady_TurnsThePlateFrameGold_AndHangsTheUltTagOffTheHealthRowsInnerEnd()
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var hero in new[] { fight.Players[0], fight.Enemies[0] })
+            {
+                var figure = view.Figures[hero];
+                var side = hero.Side == Side.Player ? BattleView.Blue : BattleView.Red;
+                Assert.AreEqual(side, figure.PlateFrameColour, "the side's frame");
+                Assert.IsFalse(figure.UltTag.activeSelf);
+                figure.ShowCharge(100);
+                Assert.AreEqual(BattleView.Gold, figure.PlateFrameColour, "gold at charge 100");
+                Assert.IsTrue(figure.UltTag.activeSelf, "and the ULT tag, a word as well as a colour");
+                var tag = InField((RectTransform)figure.UltTag.transform);
+                var row = InField(figure.HealthRow);
+                Assert.IsTrue(hero.Side == Side.Player ? tag.xMin >= row.xMax : tag.xMax <= row.xMin, "off the inner end (toward the middle)");
+                Assert.AreEqual(row.yMax, tag.yMax, 3.01f, "level with the Health row");
+                figure.ShowCharge(99);
+                Assert.AreEqual(side, figure.PlateFrameColour);
+            }
+        }
+
+        [Test]
+        public void ADimmedFigure_IsHalfwayToGrey_AndBackWhenNotDimmed()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var figure = view.Figures[fight.Enemies[3]];
+            var torso = figure.Box.transform.Find("Torso").GetComponent<UnityEngine.UI.Image>();
+            var before = torso.color;
+            figure.ShowChoosing(false, true, false, null);
+            Assert.IsTrue(figure.Dimmed);
+            var expected = Color.Lerp(before, new Color32(0x5A, 0x61, 0x70, 0xFF), 0.5f);
+            Assert.AreEqual(expected.r, torso.color.r, 1e-3);
+            Assert.AreEqual(expected.g, torso.color.g, 1e-3);
+            Assert.AreEqual(expected.b, torso.color.b, 1e-3);
+            figure.ShowChoosing(false, false, false, null);
+            Assert.AreEqual(before, torso.color);
+        }
+
+        [Test]
+        public void NoPartOfTheBoard_CatchesATap_SoEveryFingerReachesTheFieldsOneCatcher()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var catchers = view.Field.GetComponentsInChildren<UnityEngine.UI.Graphic>(true).Where(g => g.raycastTarget).ToList();
+            CollectionAssert.AreEqual(new[] { view.Field.gameObject }, catchers.Select(g => g.gameObject), "only the field itself (P2b-09)");
+            Assert.IsNotNull(view.FieldButton);
+            Assert.IsNotNull(view.FieldHold);
         }
 
         [Test]
@@ -139,7 +406,7 @@ namespace HeroHQ.Tests
                     var down = playback.Health(hero) == 0;
                     Assert.AreEqual(down, figure.KnockedOut, $"{hero}: knocked out exactly when the shown Health is 0 (R22)");
                     Assert.AreEqual(!down, figure.Box.activeSelf, $"{hero}: the box goes when the hero falls");
-                    Assert.IsTrue(figure.EmptySlot.activeSelf, $"{hero}: the slot's grey frame always stays");
+                    Assert.AreEqual(down, figure.EmptySlot.activeSelf, $"{hero}: a fallen hero leaves a dashed ring (17.3.1, P2b-09)");
                     if (down) { knockedOut.Add(hero); continue; }
                     Assert.AreEqual(playback.Health(hero).ToString(), figure.HealthNumber.text, $"{hero}: Health from Playback");
                     Assert.AreEqual(playback.Charge(hero) / 100, figure.ChargeFill.anchorMax.x, 1e-4, $"{hero}: charge from Playback");
@@ -196,16 +463,6 @@ namespace HeroHQ.Tests
         }
 
         static string Shape(HeroFigure.Icon icon) => icon.Frame.sprite.texture.name;
-
-        // A box's place in its figure's own space (x from the figure's centre, y up from it), whatever the canvas scale.
-        static Rect InFigure(HeroFigure figure, RectTransform box)
-        {
-            var corners = new Vector3[4];
-            box.GetLocalCorners(corners);
-            var low = (Vector2)figure.Root.InverseTransformPoint(box.TransformPoint(corners[0]));
-            var high = (Vector2)figure.Root.InverseTransformPoint(box.TransformPoint(corners[2]));
-            return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
-        }
 
         [Test]
         public void EffectIcons_ShowTheMarkAndTurnsLeft_BuffsRoundGreen_BadOnesSpikedRed()
@@ -268,38 +525,38 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void EffectIcons_AreFortyPixelsTwoApart_AndNeverOverlapEachOther_TheNameOrTheHitChip()
+        public void EffectIcons_AreFortyPixelsTwoApart_FromThePlatesOuterEnd_UnderTheName()
         {
+            // P2b-09 (17.3.1): the icons moved onto the plate, rows 74–114, four slots from the outer end (left on yours,
+            // right on the rival's). Replaces P2b-02's row centred over the box (reading R37).
             var fight = TestFight();
             Show(fight);
             var figure = WithEffects(fight, ("offense_up", 2), ("defense_up", 2), ("taunt", 2), ("ward", 2), ("counter", 2), ("stun", 1));
             Assert.AreEqual(4, figure.Icons.Count, "set-up: the longest row");
 
-            var icons = figure.Icons.Select(i => InFigure(figure, i.Rect)).ToList();
-            var name = InFigure(figure, figure.Name.rectTransform);
-            var chip = InFigure(figure, figure.HitChip.GetComponent<RectTransform>());   // measured though it is hidden now
-
-            foreach (var icon in icons) Assert.AreEqual(new Vector2(40, 40), icon.size, "17.3.1: 40 x 40");
+            var plate = InField((RectTransform)figure.Plate.transform);
+            var icons = figure.Icons.Select(i => InField(i.Rect)).ToList();
+            var name = InField(figure.Name.rectTransform);
+            foreach (var icon in icons)
+            {
+                Assert.AreEqual(40, icon.width, 1e-3, "17.3.1: 40 x 40");
+                Assert.AreEqual(40, icon.height, 1e-3);
+                Assert.AreEqual(plate.yMax - 74, icon.yMax, 1e-3, "the icon row starts 74 px down the plate");
+                Assert.GreaterOrEqual(icon.yMin, plate.yMin - 1e-3, "inside the plate");
+                Assert.IsFalse(icon.Overlaps(name), "an icon over the name");
+            }
+            Assert.AreEqual(plate.xMin, icons[0].xMin, 1e-3, "yours: from the left (outer) end");
             for (int i = 1; i < icons.Count; i++)
                 Assert.AreEqual(2f, icons[i].xMin - icons[i - 1].xMax, 1e-3, "2 px apart");
-            Assert.AreEqual(0f, (icons[0].xMin + icons[3].xMax) / 2, 1e-3, "the row is centred over the box");
 
-            for (int i = 0; i < icons.Count; i++)
-            {
-                for (int j = i + 1; j < icons.Count; j++) Assert.IsFalse(icons[i].Overlaps(icons[j]), $"icons {i} and {j}");
-                Assert.IsFalse(icons[i].Overlaps(name), $"icon {i} over the name");
-                Assert.IsFalse(icons[i].Overlaps(chip), $"icon {i} over the hit chip");
-                Assert.AreEqual(HeroFigure.BoxHeight / 2 + HeroFigure.IconsRowGap, icons[i].yMin, 1e-3, "the icons stand just over the box");
-            }
-            Assert.IsFalse(name.Overlaps(chip), "the hit chip covers no name");
-            Assert.AreEqual(-HeroFigure.BoxHeight / 2, chip.yMax, 1e-3, "the chip hangs from the box's bottom edge");
-
-            // 40 + 2 + 100 + 38: the figure's whole footprint, which the layout test counts.
-            Assert.AreEqual(180f, icons.Max(i => i.yMax) - chip.yMin, 1e-3);
+            var rival = view.Figures[fight.Enemies[0]];
+            Effects.Apply(fight.Enemies[0], "ward", 2);
+            rival.ShowEffects(fight.Enemies[0].Effects, 0);
+            Assert.AreEqual(InField((RectTransform)rival.Plate.transform).xMax, InField(rival.Icons[0].Rect).xMax, 1e-3, "the rival's: from the right (outer) end");
         }
 
         [Test]
-        public void TheHitChip_IsUnderTheBox_156By38_WithThirtyTwoPixelText()
+        public void TheHitChip_IsOnTheLegs_156By38_WithThirtyTwoPixelText()
         {
             var fight = TestFight();
             Show(fight);
@@ -308,9 +565,7 @@ namespace HeroHQ.Tests
             var chip = figure.HitChip.GetComponent<RectTransform>();
 
             Assert.AreEqual(new Vector2(156, 38), chip.sizeDelta);
-            Assert.AreEqual(new Vector2(0.5f, 0), chip.anchorMin, "hung from the box's bottom edge");
-            Assert.AreEqual(new Vector2(0.5f, 1), chip.pivot, "its top edge on the box's bottom edge, so it hangs below");
-            Assert.AreEqual(Vector2.zero, chip.anchoredPosition);
+            Assert.AreEqual(new Vector2(0, HeroFigure.LegsShare * figure.Height), chip.anchoredPosition, "22 % of the height above the feet (17.3.1)");
             Assert.AreEqual(32, figure.HitText.fontSize, "17.3.1: text 32 px");
             Assert.AreEqual("Hit 85 %", figure.HitText.text);
         }
@@ -322,7 +577,7 @@ namespace HeroHQ.Tests
             Show(fight);
             var figure = WithEffects(fight, ("offense_up", 2));
             figure.ShowKnockedOut();
-            Assert.IsFalse(figure.Box.activeSelf, "the icon row is part of the box and goes with it");
+            Assert.IsFalse(figure.Plate.activeSelf, "the icon row is part of the plate and goes with it");
         }
 
         // ---- short names (P2b-02, 02 GDD 17.6, 17.3.1) ------------------------------------------------------------
@@ -423,7 +678,8 @@ namespace HeroHQ.Tests
             var again = TestFight();
             Show(again);
             Assert.IsFalse(view.End.activeSelf, "a new fight hides the end text");
-            Assert.AreEqual(10, view.Field.childCount, "the old figures are gone");
+            Assert.AreEqual(10, view.Layers.Bodies.childCount, "the old figures are gone");
+            Assert.AreEqual(4, view.Field.childCount, "the old layers too: only the new four");
             Assert.IsTrue(view.Figures.Keys.All(f => again.Players.Contains(f) || again.Enemies.Contains(f)));
         }
 
@@ -645,7 +901,10 @@ namespace HeroHQ.Tests
             Assert.IsFalse(figure.TargetRing.activeSelf, "off to start with");
             figure.ShowTargeted(true);
             Assert.IsTrue(figure.TargetRing.activeSelf);
-            Assert.AreEqual(BattleView.Red, figure.TargetRing.GetComponent<UnityEngine.UI.Image>().color);
+            // P2b-09: an outline round the figure, four red bars (a hollow frame), not a box behind it.
+            var bars = figure.TargetRing.GetComponentsInChildren<UnityEngine.UI.Image>();
+            Assert.AreEqual(4, bars.Length);
+            Assert.IsTrue(bars.All(b => b.color == BattleView.Red));
             figure.ShowTargeted(false);
             Assert.IsFalse(figure.TargetRing.activeSelf);
         }

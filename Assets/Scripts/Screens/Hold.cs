@@ -26,6 +26,8 @@ namespace HeroHQ.Screens
         public Action Started;
         /// <summary>The finger lifted after a hold started (or the box was destroyed mid-hold): put everything back.</summary>
         public Action Ended;
+        /// <summary>P2b-09: the finger went down here (screen pixels), before the press counts; the field uses it to find the hero.</summary>
+        public Action<Vector2> Down;
 
         float held;
         bool pressed;
@@ -38,7 +40,11 @@ namespace HeroHQ.Screens
         // The click that follows a hold's release belongs to the hold. Cleared by the next press and by ConsumeClick.
         bool swallowClick;
 
-        public void OnPointerDown(PointerEventData e) => Press();
+        public void OnPointerDown(PointerEventData e)
+        {
+            Down?.Invoke(e.position);
+            Press();
+        }
         public void OnPointerUp(PointerEventData e) => Release();
 
         /// <summary>

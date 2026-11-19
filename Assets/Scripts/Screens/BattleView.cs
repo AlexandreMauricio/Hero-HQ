@@ -17,6 +17,8 @@ namespace HeroHQ.Screens
     // the bottom band's right corner shows the acting hero's face and turn line the rest of the time).
     // P2b-05: the gear in the top strip and the settings panel (SettingsPanel); ClearShow takes a cut-in and banner away.
     // P2b-06: the end part is ResultPanel (VICTORY or DEFEAT in the cut-in's lettering, then the turns, your heroes standing and Play again).
+    // P2b-09: the board of 02 GDD 17.3.1 (option 5): each hero a standing figure, a ground ring and a plate, in four drawing
+    // layers; empty squares as dashed rings; one tap catcher over the field, and FieldTap decides which hero a finger means.
     public class BattleView
     {
         const float ReferenceWidth = 1920, ReferenceHeight = 1080;
@@ -126,7 +128,14 @@ namespace HeroHQ.Screens
 
             // Later siblings draw on top: the banner overlaps the top of the field and must be above it.
             TopStrip = Zone("Top strip", 24, 170);
-            Field = Zone("Field", 190, 780);
+            // P2b-09 (reading R45): the field runs from the turn bar's bottom to the bottom band's top across the whole safe
+            // area, because 17.3.1's far plates reach up to y 179 and the near rings down to y 793, and a finger anywhere
+            // between them is "on the field" (17.3.1's tap steps). Its origin is its top middle (y 170).
+            Field = NewRect("Field", SafeArea);
+            Field.anchorMin = new Vector2(0, 1 - FieldBottom / ReferenceHeight);
+            Field.anchorMax = new Vector2(1, 1 - FieldTop / ReferenceHeight);
+            Field.offsetMin = Field.offsetMax = Vector2.zero;
+            Field.pivot = new Vector2(0.5f, 1);
             Banner = Zone("Banner", 170, 240);
             BottomBand = Zone("Bottom band", 800, 1050);
 
@@ -137,13 +146,23 @@ namespace HeroHQ.Screens
             Seed = Label("Seed", TopStrip, "", 28, Grey, TextAnchor.UpperLeft);
             Seed.rectTransform.Band(0, 40, left: 0, right: 1400);
 
-            // A tap on the field where no box stands takes the armed skill back (17.5). The boxes, made later, sit on top.
+            // P2b-09: the one tap catcher over the field (17.3.1 *Taps on the field*). Nothing drawn on the board catches a
+            // tap itself (every figure, ring and plate lets taps through), so every finger on the field lands here, and
+            // FieldTap decides which hero it meant. The Hold opens the hero card (P2b-03), with every hero counting.
             var fieldTap = Field.gameObject.AddComponent<Image>();
             fieldTap.color = Color.clear;
-            var fieldButton = Field.gameObject.AddComponent<UnityEngine.UI.Button>();
-            fieldButton.targetGraphic = fieldTap;
-            fieldButton.transition = Selectable.Transition.None;
-            fieldButton.onClick.AddListener(() => EmptyTapped?.Invoke());
+            FieldButton = Field.gameObject.AddComponent<UnityEngine.UI.Button>();
+            FieldButton.targetGraphic = fieldTap;
+            FieldButton.transition = Selectable.Transition.None;
+            FieldHold = Field.gameObject.AddComponent<Hold>();
+            FieldHold.Down = screen => pressedAt = ToField(screen);
+            FieldHold.Started = () =>
+            {
+                var hero = HeroAt(pressedAt);
+                if (hero != null) HeroHeld?.Invoke(hero, false);
+            };
+            FieldHold.Ended = () => HoldEnded?.Invoke();
+            FieldButton.onClick.AddListener(() => { if (!FieldHold.ConsumeClick()) TapField(pressedAt); });
 
             BuildBottomBand();
             Result = ResultPanel.Build(SafeArea);   // a plain child, no sorting of its own: the gear and panel (own Canvas) stay above it
@@ -153,10 +172,41 @@ namespace HeroHQ.Screens
 
         // ---- the fight on the field ------------------------------------------------------------------------------
 
+        /// <summary>The field's top and bottom, down from the screen's top (reading R45: the turn bar's bottom, the bottom band's top).</summary>
+        public const float FieldTop = 170, FieldBottom = 800;
+
+        /// <summary>The four drawing layers of the board (17.3.1's order), remade for every fight.</summary>
+        public HeroFigure.Layers Layers { get; private set; }
+
+        /// <summary>One empty square as drawn: a dashed ring with its name (17.3.1, OWNER grill Q6).</summary>
+        public sealed class EmptySquare
+        {
+            public Side Side;
+            public string Square;
+            public RectTransform Ring;
+        }
+
+        readonly List<EmptySquare> empty = new List<EmptySquare>();
+        /// <summary>The squares no hero stood on when the fight began, both sides (a knockout's ring is on its figure: <see cref="HeroFigure.EmptySlot"/>).</summary>
+        public IReadOnlyList<EmptySquare> Empty => empty;
+
         /// <summary>
-        /// A new fight: the old figures, bar and end text go; the ten heroes stand at their square's <c>at</c> in board.json
-        /// (x from the middle outward, y down from the field's top: reading R36 until P2b-09), yours on the left, the rival's
-        /// side mirrored.
+        /// Where a square's feet are drawn, as a place in the board's layers: board.json's <c>at</c> and <c>scale</c> on your
+        /// side (x to the left of the middle), <c>rival_at</c> and <c>rival_scale</c> on the rival's (to the right); y down
+        /// from the screen's top becomes "down from the field's top" (17.3.1, 8.2 B4).
+        /// </summary>
+        public static (Vector2 feet, float scale) Place(BoardSquareDef square, Side side)
+        {
+            var mine = side == Side.Player;
+            var at = mine ? square.At : square.RivalAt;
+            var x = (float)at[0] * (mine ? -1 : 1);
+            return (new Vector2(x, -((float)at[1] - FieldTop)), (float)(mine ? square.Scale : square.RivalScale));
+        }
+
+        /// <summary>
+        /// A new fight: the old board, bar and end text go; each hero stands as figure, ring and plate on their square
+        /// (<see cref="Place"/>), yours on the left facing right, the rival's mirrored; every square nobody stands on shows
+        /// its dashed ring. Figures and plates are drawn far to near (17.3.1).
         /// </summary>
         public void ShowFight(Fight fight, IReadOnlyDictionary<string, BoardSquareDef> board)
         {
@@ -164,24 +214,139 @@ namespace HeroHQ.Screens
             // The lists go first: a box destroyed while held calls HoldEnded, which walks them (P2b-03).
             figures.Clear();
             bar.Clear();
+            empty.Clear();
             Clear(Field);
             Clear(BarRow);
             Result.Hide();
+            Layers = new HeroFigure.Layers
+            {
+                Rings = Layer("Rings"), Bodies = Layer("Figures"), Marks = Layer("Shields and hit chips"), Plates = Layer("Plates"),
+            };
             foreach (var team in new[] { fight.Players, fight.Enemies })
+            {
                 foreach (var hero in team)
                 {
-                    var at = board[hero.Square].At;
-                    var x = (float)at[0] * (hero.Side == Side.Player ? -1 : 1);
-                    var figure = new HeroFigure(hero, Field, new Vector2(x, -(float)at[1]));
-                    // P2b-03: the click that ends a hold is not a tap (the hold's own rule), so it is asked first.
-                    figure.Tap.onClick.AddListener(() => { if (!figure.Hold.ConsumeClick()) HeroTapped?.Invoke(hero); });
-                    figure.Hold.Started = () => HeroHeld?.Invoke(hero, false);
-                    figure.Hold.Ended = () => HoldEnded?.Invoke();
+                    var (feet, scale) = Place(board[hero.Square], hero.Side);
+                    var figure = new HeroFigure(hero, Layers, feet, scale);
                     figure.ShowShield(Targeting.Covered(fight, hero));
                     figures[hero] = figure;
                 }
+                if (team.Count == 0) continue;
+                var side = team[0].Side;
+                foreach (var square in Board.Squares.Where(s => team.All(h => h.Square != s)))
+                {
+                    var (feet, scale) = Place(board[square], side);
+                    var holder = NewRect("Empty " + square, Layers.Rings);
+                    holder.anchorMin = holder.anchorMax = new Vector2(0.5f, 1);
+                    holder.sizeDelta = Vector2.zero;
+                    holder.anchoredPosition = feet;
+                    var ring = HeroFigure.DashedRing(holder, side == Side.Player ? Blue : Red, square, HeroFigure.BaseHeight * scale);
+                    empty.Add(new EmptySquare { Side = side, Square = square, Ring = ring });
+                }
+            }
+            // Far to near: the higher feet (higher on screen) are drawn first. Plates the same, then acting and aimed last.
+            var farToNear = figures.Values.OrderByDescending(f => f.Rest.y).ToList();
+            for (int i = 0; i < farToNear.Count; i++) farToNear[i].Root.SetSiblingIndex(i);
+            OrderPlates();
             HideButtons(slide: false);   // a new fight starts with the buttons away, mid-slide or not
             ShowActing(null);
+        }
+
+        RectTransform Layer(string name)
+        {
+            var layer = NewRect(name, Field);
+            layer.Inset(0);
+            layer.pivot = new Vector2(0.5f, 1);
+            return layer;
+        }
+
+        /// <summary>
+        /// Plates far to near, then the acting hero's plate and the aimed heroes' plates last (17.3.1, OWNER grill Q3), so a
+        /// nearer plate covers the far plate's lower inner corner and the plates you need now are never covered.
+        /// </summary>
+        public void OrderPlates()
+        {
+            var order = figures.Values.OrderBy(f => f.Acting || f.Aimed ? 1 : 0).ThenByDescending(f => f.Rest.y).ToList();
+            for (int i = 0; i < order.Count; i++) order[i].PlateRoot.SetSiblingIndex(i);
+        }
+
+        /// <summary>The leaders' crowns (17.3.1): on the plate of the hero whose id leads their side.</summary>
+        public void ShowLeaders(string playerLeaderId, string enemyLeaderId)
+        {
+            foreach (var pair in figures)
+                pair.Value.ShowCrown(pair.Key.Hero.Id == (pair.Key.Side == Side.Player ? playerLeaderId : enemyLeaderId));
+        }
+
+        // ---- taps on the field (P2b-09; 02 GDD 17.3.1 *Taps on the field*) ------------------------------------------------
+
+        /// <summary>The field's tap catcher (the Button sends a short press, <see cref="FieldHold"/> a press-and-hold).</summary>
+        public UnityEngine.UI.Button FieldButton { get; private set; }
+        public Hold FieldHold { get; private set; }
+
+        /// <summary>Who you may pick for the armed skill now (BattleScreen sets it). Unset: no hero may be picked.</summary>
+        public Func<Fighter, bool> MayPick;
+
+        Vector2 pressedAt;
+
+        /// <summary>A finger goes down on the field at a field point (what a real finger does through <see cref="FieldHold"/>; public so a test can press).</summary>
+        public void PressField(Vector2 at)
+        {
+            pressedAt = at;
+            FieldHold.Press();
+        }
+
+        // A finger's screen pixels to a field point: x from the middle, y down from the screen's top, in reference pixels.
+        Vector2 ToField(Vector2 screen)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(Field, screen, null, out var local);   // null: an overlay canvas
+            return new Vector2(local.x, FieldTop - local.y);
+        }
+
+        /// <summary>
+        /// Every standing hero's touch shape (17.3.1): the body (0.38 x height wide, feet to head, where the figure stands
+        /// now, a step included) and the plate, with their places in the drawing order. Field points: x from the middle
+        /// (yours negative), y down from the screen's top.
+        /// </summary>
+        public List<FieldTap.Shape> Shapes()
+        {
+            var shapes = new List<FieldTap.Shape>();
+            foreach (var figure in figures.Values)
+            {
+                if (figure.KnockedOut) continue;
+                var at = figure.Root.anchoredPosition;
+                var feet = new Vector2(at.x, FieldTop - at.y);
+                var h = figure.Height;
+                var w = HeroFigure.BodyShare * h;
+                shapes.Add(new FieldTap.Shape
+                {
+                    Who = figure.Who,
+                    Body = new Rect(feet.x - w / 2, feet.y - h, w, h),
+                    Plate = new Rect(feet.x - HeroFigure.PlateWidth / 2, feet.y - h - HeroFigure.PlateGap - HeroFigure.PlateHeight,
+                                     HeroFigure.PlateWidth, HeroFigure.PlateHeight),
+                    BodyOrder = figure.Root.GetSiblingIndex(),
+                    PlateOrder = figure.PlateRoot.GetSiblingIndex(),
+                });
+            }
+            return shapes;
+        }
+
+        /// <summary>
+        /// A short press on the field at a field point: FieldTap's steps 1–3 with <see cref="MayPick"/>. A hero picked, or one
+        /// you can't pick under the finger (the screen shakes them and says why), goes to <see cref="HeroTapped"/>; empty
+        /// field to <see cref="EmptyTapped"/>.
+        /// </summary>
+        public void TapField(Vector2 at)
+        {
+            var result = FieldTap.Decide(at, Shapes(), s => MayPick != null && MayPick(s.Who));
+            if (result.Outcome == FieldTap.Outcome.Nothing) EmptyTapped?.Invoke();
+            else HeroTapped?.Invoke(result.Shape.Who);
+        }
+
+        /// <summary>The hero a press-and-hold at this field point means: FieldTap's step 4, every hero counting; null for none.</summary>
+        public Fighter HeroAt(Vector2 at)
+        {
+            var result = FieldTap.Decide(at, Shapes(), _ => true);
+            return result.Outcome == FieldTap.Outcome.Pick ? result.Shape.Who : null;
         }
 
         /// <summary>
@@ -212,6 +377,7 @@ namespace HeroHQ.Screens
         public void ShowActing(Fighter acting)
         {
             foreach (var pair in figures) pair.Value.ShowActing(pair.Key == acting);
+            OrderPlates();
             TurnLine.color = acting != null && acting.Side == Side.Enemy ? Red : Blue;
             actingNow = acting;
             ShowCorner();
@@ -563,6 +729,7 @@ namespace HeroHQ.Screens
         public void ClearChoosing()
         {
             foreach (var figure in figures.Values) figure.ShowChoosing(false, false, false, null);
+            OrderPlates();
             HideButtons();
         }
 
@@ -687,6 +854,8 @@ namespace HeroHQ.Screens
 
         static int BarrierOf(Fighter hero) => hero.Effects.FirstOrDefault(e => e.Kind == "barrier")?.Amount ?? 0;
 
+        const float NumberWidth = 280;
+
         void FloatNumber(HeroFigure figure, FloatingText number)
         {
             var label = Label("Number", Field, number.Text, number.Size, number.Color, TextAnchor.MiddleCenter);
@@ -694,8 +863,8 @@ namespace HeroHQ.Screens
             label.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);   // readable on any box
             var rect = label.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
-            rect.sizeDelta = new Vector2(HeroFigure.Width, 220);
-            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, 20);
+            rect.sizeDelta = new Vector2(NumberWidth, 220);
+            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, 0.6f * figure.Height);   // over the chest
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
             floater.rise = 70;

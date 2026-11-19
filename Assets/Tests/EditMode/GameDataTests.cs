@@ -56,7 +56,10 @@ namespace HeroHQ.Tests
 
             Assert.AreEqual(10, data.Board.Count);
             Assert.AreEqual("B2", data.Board["B2"].Square);
-            CollectionAssert.AreEqual(new[] { 600.0, 200.0 }, data.Board["B2"].At);
+            CollectionAssert.AreEqual(new[] { 720.0, 576.0 }, data.Board["B2"].At);          // P2b-09: 17.3.1's numbers
+            Assert.AreEqual(0.73, data.Board["B2"].Scale, 1e-9);
+            CollectionAssert.AreEqual(new[] { 706.0, 564.0 }, data.Board["B2"].RivalAt);
+            Assert.AreEqual(0.6935, data.Board["B2"].RivalScale, 1e-9);
 
             Assert.AreEqual(TestData.TuningNames.Length, data.Tuning.Count);
             Assert.AreEqual(1000, data.Tuning["meter_full"]);

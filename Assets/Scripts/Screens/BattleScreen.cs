@@ -91,6 +91,7 @@ namespace HeroHQ.Screens
             View.HeroHeld = HoldHero;
             View.ButtonHeld = HoldButton;
             View.HoldEnded = EndHold;
+            View.MayPick = MayPick;   // P2b-09: FieldTap asks who may be picked for the armed skill
             View.Settings.GearTapped = OpenSettings;
             View.Settings.ResumeTapped = Resume;
             View.Settings.QuitTapped = QuitFight;
@@ -128,6 +129,7 @@ namespace HeroHQ.Screens
                 playback = new Playback(fight);
                 turns = 0;
                 View.ShowFight(fight, Data.Board);
+                View.ShowLeaders(PlayerLeaderId, EnemyLeaderId);
                 View.ShowSeed(seed);
                 yield return StartCoroutine(Play(fight.StartEvents));   // the fight-start leader skills and passives
 
@@ -442,6 +444,7 @@ namespace HeroHQ.Screens
                 // No choice (17.5, OWNER 2026-11-18): a tap on any outlined hero fires it; any other hero does nothing.
                 if (SkillResolver.WillTouch(fight, fight.Acting, option.Button, null).Contains(hero))
                     Commit(new Choice(Armed.Value, null));
+                else if (!hero.KnockedOut) View.Figures[hero].Shake();   // P2b-09 (17.3.1 Q4): a hero you can't pick shakes
                 return;
             }
             if (option.Choosable.Contains(hero))
@@ -460,6 +463,18 @@ namespace HeroHQ.Screens
                 if (!hero.KnockedOut) View.Figures[hero].Shake();   // 17.3.1 Q4: a hero you can't pick shakes and nothing else happens
             }
             ShowChoosing();
+        }
+
+        /// <summary>
+        /// Who a tap on the field may pick now (17.3.1 *Taps on the field*): with a skill armed on your hero's choice, the
+        /// glowing heroes, or for a skill with no choice the outlined ones (17.5). Nobody otherwise.
+        /// </summary>
+        public bool MayPick(Fighter hero)
+        {
+            if (!Choosing || !Armed.HasValue) return false;
+            var option = fight.Options[(int)Armed.Value];
+            return option.NeedsChoice ? option.Choosable.Contains(hero)
+                                      : SkillResolver.WillTouch(fight, fight.Acting, option.Button, null).Contains(hero);
         }
 
         /// <summary>The field where no hero stands: takes the armed skill back.</summary>
@@ -525,6 +540,7 @@ namespace HeroHQ.Screens
                 double? hit = chipped && option.MissChance.TryGetValue(hero, out var miss) ? 100 - miss : (double?)null;
                 pair.Value.ShowChoosing(glow, pickSide == hero.Side && !glow, aimed, hit);
             }
+            View.OrderPlates();   // the aimed heroes' plates come to the front (17.3.1)
         }
     }
 }

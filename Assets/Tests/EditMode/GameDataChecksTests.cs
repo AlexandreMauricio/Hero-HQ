@@ -554,7 +554,7 @@ namespace HeroHQ.Tests
         [Test]
         public void BoardWithAnUnknownSquare_IsRejected()
         {
-            var eleven = BoardWith(list => list.Add(JObject.Parse(@"{ ""square"": ""B6"", ""at"": [600, 600] }")));
+            var eleven = BoardWith(list => list.Add(JObject.Parse(@"{ ""square"": ""B6"", ""at"": [600, 600], ""scale"": 1, ""rival_at"": [600, 600], ""rival_scale"": 1 }")));
             ExpectOne(Problems(board: eleven), "board square 'B6'", "square", "unknown square");
         }
 
@@ -569,6 +569,31 @@ namespace HeroHQ.Tests
 
             var three = BoardWith(list => Square(list, "F1")["at"] = new JArray(300, 100, 5));
             ExpectOne(Problems(board: three), "board square 'F1'", "at", "two numbers");
+        }
+
+        // P2b-09 (8.2 B4): the rival's feet and both scales are checked on every square too.
+        [Test]
+        public void BoardSquareWithoutTwoNumbersForTheRivalsPlace_IsRejected()
+        {
+            var missing = BoardWith(list => Square(list, "B2").Remove("rival_at"));
+            ExpectOne(Problems(board: missing), "board square 'B2'", "rival_at", "two numbers");
+
+            var one = BoardWith(list => Square(list, "B2")["rival_at"] = new JArray(706));
+            ExpectOne(Problems(board: one), "board square 'B2'", "rival_at", "two numbers");
+        }
+
+        [TestCase("scale")]
+        [TestCase("rival_scale")]
+        public void BoardSquareWithoutAScaleAbove0_IsRejected(string field)
+        {
+            var missing = BoardWith(list => Square(list, "F4").Remove(field));
+            ExpectOne(Problems(board: missing), "board square 'F4'", field, "above 0");
+
+            var zero = BoardWith(list => Square(list, "F4")[field] = 0);
+            ExpectOne(Problems(board: zero), "board square 'F4'", field, "above 0");
+
+            var below = BoardWith(list => Square(list, "F4")[field] = -0.5);
+            ExpectOne(Problems(board: below), "board square 'F4'", field, "above 0");
         }
 
         [Test]

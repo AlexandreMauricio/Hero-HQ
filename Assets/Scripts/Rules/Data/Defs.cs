@@ -163,10 +163,16 @@ namespace HeroHQ.Rules.Data
         /// <summary>F1–F5 or B1–B5.</summary>
         [JsonProperty("square")] public string Square { get; private set; }
         /// <summary>
-        /// x, y in reference pixels on the player's side, the rival's mirrored: x from the screen's middle outward, y down from
-        /// the field's top, the box's centre (2a's meaning, reading R36; P2b-09 changes it to the feet of 02 GDD 17.3.1).
+        /// Your hero's <b>feet</b> on this square (02 GDD 17.3.1, P2b-09; replaces reading R36): x from the screen's middle
+        /// outward (to the left on your side), y down from the <b>screen's</b> top, in reference pixels at 1920 x 1080.
         /// </summary>
         [JsonProperty("at")] public IReadOnlyList<double> At { get; private set; }
+        /// <summary>Your hero's size on this square: the figure is 330 x scale tall (17.3.1).</summary>
+        [JsonProperty("scale")] public double Scale { get; private set; }
+        /// <summary>The rival's feet on this square, x from the middle outward to the right (17.3.1: 12 px higher; the back x shrinks with the scale).</summary>
+        [JsonProperty("rival_at")] public IReadOnlyList<double> RivalAt { get; private set; }
+        /// <summary>The rival's size on this square (17.3.1: 0.95 of yours).</summary>
+        [JsonProperty("rival_scale")] public double RivalScale { get; private set; }
     }
 
     /// <summary>The enemy crew or a target team (teams.json), or a team made in team select (03 Architecture 8.3 C1).</summary>

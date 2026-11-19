@@ -63,14 +63,21 @@ namespace HeroHQ.Tests
 ]";
 
         /// <summary>
-        /// board.json as P2b-07 writes it (03 Architecture 8.2 B1): the ten squares in square order, each with where it is
-        /// drawn. The tests own this copy; round numbers, 100 px apart, so a square's place is easy to read in a test.
+        /// board.json as P2b-09 writes it (03 Architecture 8.2 B4): the ten squares in square order, each with your feet and
+        /// size and the rival's. The tests own this copy; the numbers are 02 GDD 17.3.1's, so test fights stand where real
+        /// ones do and the layout tests mean the same on both.
         /// </summary>
         public const string Board = @"[
-  { ""square"": ""F1"", ""at"": [300, 100] }, { ""square"": ""F2"", ""at"": [300, 200] }, { ""square"": ""F3"", ""at"": [300, 300] },
-  { ""square"": ""F4"", ""at"": [300, 400] }, { ""square"": ""F5"", ""at"": [300, 500] },
-  { ""square"": ""B1"", ""at"": [600, 100] }, { ""square"": ""B2"", ""at"": [600, 200] }, { ""square"": ""B3"", ""at"": [600, 300] },
-  { ""square"": ""B4"", ""at"": [600, 400] }, { ""square"": ""B5"", ""at"": [600, 500] }
+  { ""square"": ""F1"", ""at"": [530, 512], ""scale"": 0.64, ""rival_at"": [530, 500], ""rival_scale"": 0.608 },
+  { ""square"": ""F2"", ""at"": [442, 576], ""scale"": 0.73, ""rival_at"": [442, 564], ""rival_scale"": 0.6935 },
+  { ""square"": ""F3"", ""at"": [355, 640], ""scale"": 0.82, ""rival_at"": [355, 628], ""rival_scale"": 0.779 },
+  { ""square"": ""F4"", ""at"": [268, 704], ""scale"": 0.91, ""rival_at"": [268, 692], ""rival_scale"": 0.8645 },
+  { ""square"": ""F5"", ""at"": [180, 768], ""scale"": 1.0, ""rival_at"": [180, 756], ""rival_scale"": 0.95 },
+  { ""square"": ""B1"", ""at"": [773, 512], ""scale"": 0.64, ""rival_at"": [761, 500], ""rival_scale"": 0.608 },
+  { ""square"": ""B2"", ""at"": [720, 576], ""scale"": 0.73, ""rival_at"": [706, 564], ""rival_scale"": 0.6935 },
+  { ""square"": ""B3"", ""at"": [667, 640], ""scale"": 0.82, ""rival_at"": [651, 628], ""rival_scale"": 0.779 },
+  { ""square"": ""B4"", ""at"": [613, 704], ""scale"": 0.91, ""rival_at"": [596, 692], ""rival_scale"": 0.8645 },
+  { ""square"": ""B5"", ""at"": [560, 768], ""scale"": 1.0, ""rival_at"": [541, 756], ""rival_scale"": 0.95 }
 ]";
 
         /// <summary>One valid test hero as JSON. The name is the id with a capital, so a mixed-up field shows.</summary>

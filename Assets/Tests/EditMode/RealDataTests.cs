@@ -44,17 +44,36 @@ namespace HeroHQ.Tests
             Assert.AreEqual("Kal & Talos", data.Heroes["kal"].Name, "the full name stays");
         }
 
-        // ---- the board (P2b-07; 02 GDD 2 *The board*, Q12; 03 Architecture 8.2 B1, reading R36) ----------------------
+        // ---- the board (P2b-07; 02 GDD 2 *The board*, Q12; 03 Architecture 8.2 B1; P2b-09: 8.2 B4, 02 GDD 17.3.1) -------
 
-        [Test]
-        public void TheRealBoard_HoldsTheTenSquares_At2asPlaces()
+        // P2b-09 (replaces reading R36's stand-in places): 17.3.1's table, all twenty numbers, written out as the GDD has them.
+        [TestCase("F1", 530, 512, 0.64, 530, 500, 0.608)]
+        [TestCase("F2", 442, 576, 0.73, 442, 564, 0.6935)]
+        [TestCase("F3", 355, 640, 0.82, 355, 628, 0.779)]
+        [TestCase("F4", 268, 704, 0.91, 268, 692, 0.8645)]
+        [TestCase("F5", 180, 768, 1.00, 180, 756, 0.95)]
+        [TestCase("B1", 773, 512, 0.64, 761, 500, 0.608)]
+        [TestCase("B2", 720, 576, 0.73, 706, 564, 0.6935)]
+        [TestCase("B3", 667, 640, 0.82, 651, 628, 0.779)]
+        [TestCase("B4", 613, 704, 0.91, 596, 692, 0.8645)]
+        [TestCase("B5", 560, 768, 1.00, 541, 756, 0.95)]
+        public void TheRealBoard_HoldsTheFeetAndScalesOf17_3_1(string square, double x, double y, double scale, double rivalX, double rivalY, double rivalScale)
         {
-            // R36: x 300 front, 620 back; y for squares 1-5 = 157, 247, 337, 427, 517 (2a's own numbers, so the real teams
-            // stand on screen where 2a drew them). P2b-09 replaces these with 02 GDD 17.3.1's feet and scales.
             CollectionAssert.AreEquivalent(Board.Squares, data.Board.Keys);
-            var ys = new[] { 157.0, 247, 337, 427, 517 };
-            foreach (var square in Board.Squares)
-                CollectionAssert.AreEqual(new[] { Board.IsFront(square) ? 300.0 : 620.0, ys[square[1] - '1'] }, data.Board[square].At, square);
+            var def = data.Board[square];
+            CollectionAssert.AreEqual(new[] { x, y }, def.At, "your feet");
+            Assert.AreEqual(scale, def.Scale, 1e-9, "your scale");
+            CollectionAssert.AreEqual(new[] { rivalX, rivalY }, def.RivalAt, "the rival's feet: 12 px higher");
+            Assert.AreEqual(rivalScale, def.RivalScale, 1e-9, "the rival's scale");
+            // The rules 17.3.1 states the table by: the rival 0.95 the size; a back square 380 x scale out from its front one.
+            Assert.AreEqual(def.Scale * 0.95, def.RivalScale, 1e-9);
+            Assert.AreEqual(def.At[1] - 12, def.RivalAt[1], 1e-9);
+            if (!Board.IsFront(square))
+            {
+                var front = data.Board["F" + square[1]];
+                Assert.AreEqual(front.At[0] + 380 * def.Scale, def.At[0], 1, "your back square: 380 x scale out (17.3.1 rounds to the pixel)");
+                Assert.AreEqual(front.RivalAt[0] + 380 * def.RivalScale, def.RivalAt[0], 1, "the rival's: 380 x its own scale out");
+            }
         }
 
         // 02 GDD 2 Q12: 3-2 → F1, F3, F5 + B2, B4; 2-3 → F2, F4 + B1, B3, B5.

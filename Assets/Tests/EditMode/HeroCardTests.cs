@@ -59,6 +59,24 @@ namespace HeroHQ.Tests
             hold.Tick(seconds);
         }
 
+        // P2b-09: figures catch no taps themselves; a finger on a figure is a finger on the field's one catcher, and FieldTap
+        // finds the hero (02 GDD 17.3.1, step 4 for a hold). Here the finger goes on the middle of the hero's Health row,
+        // which no other plate covers (17.3.1: plates far to near, every Health row readable).
+        Vector2 OnHero(Fighter hero)
+        {
+            var plate = View.Shapes().First(s => s.Who == hero).Plate;
+            return new Vector2(plate.center.x, plate.yMin + 15);
+        }
+
+        void HoldOn(Fighter hero, float seconds = Screens.Hold.Seconds)
+        {
+            View.PressField(OnHero(hero));
+            View.FieldHold.Tick(seconds);
+        }
+
+        // What the field's Button sends when the finger lifts.
+        void Click() => View.FieldButton.onClick.Invoke();
+
         // ---- the card's content equals the fighter ---------------------------------------------------------------------
 
         [Test]
@@ -210,12 +228,9 @@ namespace HeroHQ.Tests
             var fight = AtP0();
             var taps = 0;
             View.HeroTapped = _ => taps++;
-            var figure = View.Figures[fight.Enemies[0]];
-
-            figure.Hold.Press();
-            figure.Hold.Tick(0.39f);
-            figure.Hold.Release();
-            figure.Tap.onClick.Invoke();   // what a Button sends when the finger lifts
+            HoldOn(fight.Enemies[0], 0.39f);
+            View.FieldHold.Release();
+            Click();
 
             Assert.IsFalse(View.Card.Visible, "0.39 s is not yet a hold");
             Assert.AreEqual(1, taps, "a short press is a tap");
@@ -228,25 +243,23 @@ namespace HeroHQ.Tests
             screen.PlayerLeaderId = "p0";
             var taps = 0;
             View.HeroTapped = _ => taps++;
-            var figure = View.Figures[fight.Players[0]];
-
-            HoldFor(figure.Hold);
+            HoldOn(fight.Players[0]);
             Assert.IsTrue(View.Card.Visible);
             Assert.AreEqual("P0", View.Card.Title.text);
             Assert.AreSame(fight.Players[0], screen.CardOf);
             Assert.IsTrue(View.Card.LeaderTag.activeSelf, "p0 leads");
             Assert.IsFalse(View.Bar.Any(e => e.Lit), "a hold on a figure lights no bar entries");
 
-            figure.Hold.Release();
+            View.FieldHold.Release();
             Assert.IsFalse(View.Card.Visible, "release closes the card");
             Assert.IsNull(screen.CardOf);
-            figure.Tap.onClick.Invoke();
+            Click();
             Assert.AreEqual(0, taps, "the click after a hold is part of the hold");
 
             // and the next short press is a tap again
-            figure.Hold.Press();
-            figure.Hold.Release();
-            figure.Tap.onClick.Invoke();
+            View.PressField(OnHero(fight.Players[0]));
+            View.FieldHold.Release();
+            Click();
             Assert.AreEqual(1, taps);
         }
 
@@ -255,12 +268,12 @@ namespace HeroHQ.Tests
         {
             var fight = AtP0();
             screen.EnemyLeaderId = "e0";
-            HoldFor(View.Figures[fight.Enemies[1]].Hold);
+            HoldOn(fight.Enemies[1]);
             Assert.AreEqual("E1", View.Card.Title.text);
             Assert.IsFalse(View.Card.LeaderTag.activeSelf);
-            View.Figures[fight.Enemies[1]].Hold.Release();
+            View.FieldHold.Release();
 
-            HoldFor(View.Figures[fight.Enemies[0]].Hold);
+            HoldOn(fight.Enemies[0]);
             Assert.IsTrue(View.Card.LeaderTag.activeSelf);
         }
 
@@ -278,10 +291,9 @@ namespace HeroHQ.Tests
             // hold another enemy, and a friend, and a button: the click after each is dropped
             foreach (var hero in new[] { e[0], e[1], fight.Players[1] })
             {
-                var figure = View.Figures[hero];
-                HoldFor(figure.Hold);
-                figure.Hold.Release();
-                figure.Tap.onClick.Invoke();
+                HoldOn(hero);
+                View.FieldHold.Release();
+                Click();
                 Assert.AreEqual(Button.Special, screen.Armed, $"holding {hero} armed or took back something");
                 Assert.AreSame(e[1], screen.Aimed, $"holding {hero} re-aimed");
                 Assert.IsNull(screen.Committed, $"holding {hero} committed");

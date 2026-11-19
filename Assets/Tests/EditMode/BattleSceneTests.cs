@@ -153,8 +153,13 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(view.Canvas.transform, view.SafeArea?.parent, "the safe-area panel sits on the canvas");
                 AssertZone(view.TopStrip, 24, 170, "Top strip");
                 AssertZone(view.Banner, 170, 240, "Banner");
-                AssertZone(view.Field, 190, 780, "Field");
                 AssertZone(view.BottomBand, 800, 1050, "Bottom band");
+                // P2b-09 (reading R45): the field is the board's one tap catcher, from the turn bar's bottom (170) to the
+                // bottom band's top (800), across the whole safe area: 17.3.1's plates reach y 179 and its rings y 793.
+                Assert.AreEqual(1 - 800 / 1080f, view.Field.anchorMin.y, 1e-6, "Field bottom");
+                Assert.AreEqual(1 - 170 / 1080f, view.Field.anchorMax.y, 1e-6, "Field top");
+                Assert.AreEqual(Vector2.zero, view.Field.offsetMin, "Field: the whole safe-area width");
+                Assert.AreEqual(Vector2.zero, view.Field.offsetMax);
                 foreach (var zone in new[] { view.TopStrip, view.Banner, view.Field, view.BottomBand })
                     Assert.AreEqual(view.SafeArea, zone.parent, $"{zone.name} is inside the safe area");
                 Assert.Greater(view.Banner.GetSiblingIndex(), view.Field.GetSiblingIndex(),

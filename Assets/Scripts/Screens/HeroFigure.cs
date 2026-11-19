@@ -6,25 +6,43 @@ using UnityEngine.UI;
 namespace HeroHQ.Screens
 {
     /// <summary>
-    /// One hero's box on the field (03 Architecture 7.2, 02 GDD 17.6), drawn by code in plain boxes: the name, the
-    /// Health bar with its number and a Barrier stretch, the gold charge bar with ULT at 100, the effect chips above
-    /// the box, the acting ring, and a grey empty slot that stays when the hero falls. Plain C#: it draws what it is
-    /// told and knows no rules. P2a-09: the tap, glow, dim, the shield, the aiming outline and the amber hit chip.
-    /// P2b-02: the words on the effect chips became small icons (02 GDD 17.3.1's sizes), the hit chip moved under the
-    /// box, and the name tag says the hero's short name.
+    /// One hero on the board (02 GDD 17.3.1, option 5; P2b-09): a <b>standing figure</b> on its feet point, a <b>shadow ring</b>
+    /// on the ground under it, and a <b>plate</b> over its head (Health, charge, name, effect icons). Plain C#: it draws what
+    /// it is told and knows no rules.
+    ///
+    /// The three parts live in different drawing layers of the field (17.3.1's order: rings, then figures far to near, then
+    /// shields and hit chips, then plates far to near), so a nearer body may hide a farther one but never a plate. Each part
+    /// is a box whose anchor point is the feet; the step, the shake and the knockout move all of them together.
+    ///
+    /// The figure is a <b>placeholder drawn by code</b> (OWNER, grill Q6): legs, torso, round head, one arm toward the enemy,
+    /// the side's colour with a shade per hero, the initial on the chest. P2b-09b swaps in real art where a hero has it; the
+    /// box (feet point and height H) stays the same, so the plate, chip and shield don't move.
     /// </summary>
     public sealed class HeroFigure
     {
-        /// <summary>The box, in reference pixels. A figure's <c>at</c> (board.json, reading R36) is the box's centre.</summary>
-        public const float Width = 280, BoxHeight = 100;
-        /// <summary>
-        /// The icon row above the box and the gap under it (02 GDD 17.3.1: four slots of 40 px, 2 px apart), and the hit
-        /// chip under the box (156 x 38, R31 and 17.3.1): the figure's whole footprint is 180 px tall.
-        /// </summary>
-        public const float IconSize = 40, IconGap = 2, IconsHeight = 40, IconsRowGap = 2, HitChipWidth = 156, HitChipHeight = 38;
+        /// <summary>A figure is 330 x scale tall (17.3.1) and its body box 0.38 of that wide.</summary>
+        public const float BaseHeight = 330, BodyShare = 0.38f;
+        /// <summary>The plate: one size near and far (OWNER, grill Q2), its bottom 6 px over the head.</summary>
+        public const float PlateWidth = 180, PlateHeight = 114, PlateGap = 6;
+        /// <summary>Plate rows, down from its top (OWNER, grill Q3): Health 0–30, charge 31–38, name 40–74, icons 74–114.</summary>
+        public const float HealthBottom = 30, ChargeTop = 31, ChargeBottom = 38, NameTop = 40, IconsTop = 74;
+        /// <summary>The effect icons (four slots of 40 px, 2 px apart, from the plate's outer end) and the hit chip (156 x 38).</summary>
+        public const float IconSize = 40, IconGap = 2, HitChipWidth = 156, HitChipHeight = 38;
         /// <summary>Four slots; with more than four effects the fourth reads "+N" (17.3.1).</summary>
         public const int MaxIcons = 4;
+        /// <summary>The shield sticker's size; where it and the hit chip sit, as a share of the height above the feet (17.3.1).</summary>
+        public const float ShieldWidth = 40, ShieldHeight = 48, WaistShare = 0.48f, LegsShare = 0.22f;
+        /// <summary>The ground ring: 0.55 x the height wide, 0.28 as tall as wide, a 3 px line (17.3.1).</summary>
+        public const float RingShare = 0.55f, RingFlat = 0.28f, RingLine = 3;
+        /// <summary>The glow, aim and acting outlines: 6 px round the figure (17.5, 17.3.1).</summary>
+        public const float OutlineWidth = 6;
         const int MarkSize = 20, DigitSize = 28, MoreSize = 28;
+
+        /// <summary>The four drawing layers of the field, back to front (17.3.1's order).</summary>
+        public sealed class Layers
+        {
+            public RectTransform Rings, Bodies, Marks, Plates;
+        }
 
         /// <summary>One effect icon: its frame, the short mark and the turns left in the corner; or the "+N" slot.</summary>
         public sealed class Icon
@@ -43,142 +61,299 @@ namespace HeroHQ.Screens
 
         readonly RectTransform iconRow;
         readonly List<Icon> icons = new List<Icon>();
+        readonly List<(Image image, Color colour)> painted = new List<(Image, Color)>();   // the figure's pieces, for dimming
+        readonly Image plateFrame;
+        readonly Color side;
+        readonly float facing;   // +1: faces right (yours); -1: faces left (the rival's)
 
-        /// <summary>Makes the box in the field zone, its centre <paramref name="at"/> from the zone's top middle.</summary>
-        public HeroFigure(Fighter who, RectTransform field, Vector2 at)
+        /// <summary>
+        /// Draws the hero standing with their feet at <paramref name="feet"/> (a place in the layers, which all share the
+        /// field's top middle as their origin) and <paramref name="scale"/> (the square's, 17.3.1).
+        /// </summary>
+        public HeroFigure(Fighter who, Layers layers, Vector2 feet, float scale)
         {
             Who = who;
-            Root = BattleView.NewRect(who.Hero.Name, field);
-            Root.anchorMin = Root.anchorMax = new Vector2(0.5f, 1);
-            Root.sizeDelta = new Vector2(Width, BoxHeight);
-            Root.anchoredPosition = at;
-            Rest = at;
+            Scale = scale;
+            Height = BaseHeight * scale;
+            var mine = who.Side == Side.Player;
+            facing = mine ? 1 : -1;
+            side = mine ? BattleView.Blue : BattleView.Red;
+            Rest = feet;
 
-            // P2a-09: the whole box is a tap target (an invisible picture that catches the tap; see the Glossary, *raycast*).
-            var tapArea = Root.gameObject.AddComponent<Image>();
-            tapArea.color = Color.clear;
-            Tap = Root.gameObject.AddComponent<UnityEngine.UI.Button>();
-            Tap.targetGraphic = tapArea;
-            Tap.transition = Selectable.Transition.None;
-            // P2b-03: a finger held 0.4 s on the box opens the hero card (and the click that ends it counts for nothing).
-            Hold = Root.gameObject.AddComponent<Hold>();
+            // ---- the ring on the ground, and the dashed ring a knockout leaves ----
+            Ground = Part(who.Hero.Name, layers.Rings, feet);
+            Shadow = GroundRing("Shadow", Ground, side, Height).gameObject;
+            EmptySlot = DashedRing(Ground, side, who.Square, Height).gameObject;
+            EmptySlot.SetActive(false);
 
-            // Drawn in this order: the empty slot under everything, the rings just behind the box so they show as outlines.
-            var slot = BattleView.Panel("Empty slot", Root, BattleView.Grey);
-            BattleView.Panel("Inside", slot.rectTransform, BattleView.Background).rectTransform.Inset(4);
-            EmptySlot = slot.gameObject;
+            // ---- the figure: its box is the body (0.38 H by H), standing on the feet ----
+            Root = Part(who.Hero.Name, layers.Bodies, feet);
+            Root.pivot = new Vector2(0.5f, 0);
+            Root.sizeDelta = new Vector2(BodyShare * Height, Height);
 
-            // The enemy's aim sits just outside the acting ring, so both can show at once.
-            var aim = BattleView.Panel("Target ring", Root, BattleView.Red);
-            aim.rectTransform.Inset(-16);
-            TargetRing = aim.gameObject;
-            TargetRing.SetActive(false);
+            // The lights round the figure, behind it, so they show as outlines (17.5, 17.7, 17.4).
+            SpotRing = Frame("Spot ring", Root, BattleView.LightBlue, 16, OutlineWidth);
+            TargetRing = Frame("Target ring", Root, BattleView.Red, 11, OutlineWidth);
+            AimOutline = Frame("Aim outline", Root, Color.white, OutlineWidth, OutlineWidth);
+            Glow = Frame("Glow", Root, new Color(1, 1, 1, 0.55f), OutlineWidth, OutlineWidth);
+            Ring = Frame("Acting ring", Root, BattleView.Gold, OutlineWidth, OutlineWidth);
+            foreach (var light in new[] { SpotRing, TargetRing, AimOutline, Glow, Ring }) light.SetActive(false);
 
-            // P2a-09: your aim (a thick white outline: the skill will touch this hero), then the softer glow (you may tap
-            // this hero). An aimed hero that also glows shows one thick white ring.
-            var outline = BattleView.Panel("Aim outline", Root, Color.white);
-            outline.rectTransform.Inset(-16);
-            AimOutline = outline.gameObject;
-            AimOutline.SetActive(false);
+            Box = BattleView.NewRect("Figure", Root).gameObject;
+            ((RectTransform)Box.transform).Inset(0);
+            DrawPlaceholder((RectTransform)Box.transform, who);
 
-            // P2b-03: a hold on this hero's turn-bar entry rings the figure (17.4): a bright ring just outside the others.
-            var spot = BattleView.Panel("Spot ring", Root, BattleView.LightBlue);
-            spot.rectTransform.Inset(-24);
-            SpotRing = spot.gameObject;
-            SpotRing.SetActive(false);
-
-            var glow = BattleView.Panel("Glow", Root, new Color(1, 1, 1, 0.45f));
-            glow.rectTransform.Inset(-12);
-            Glow = glow.gameObject;
-            Glow.SetActive(false);
-
-            var ring = BattleView.Panel("Acting ring", Root, BattleView.Gold);
-            ring.rectTransform.Inset(-8);
-            Ring = ring.gameObject;
-            Ring.SetActive(false);
-
-            var frame = BattleView.Panel("Box", Root, who.Side == Side.Player ? BattleView.Blue : BattleView.Red);
-            Box = frame.gameObject;
-            dimmer = Box.AddComponent<CanvasGroup>();
-            var body = BattleView.Panel("Body", frame.rectTransform, BattleView.Body).rectTransform;
-            body.Inset(4);
-
-            // Inside the body (92 px): name 44, Health bar 30, charge bar 10, from the top.
-            Name = BattleView.Label("Name", body, who.Hero.ShortName, 40, Color.white, TextAnchor.MiddleLeft);
-            Name.rectTransform.Band(0, 44, left: 8, right: 70);
-            Name.resizeTextForBestFit = true;          // "Kal & Talos" is the longest name: it shrinks a little, never below 32
-            Name.resizeTextMinSize = 32;
-            Name.resizeTextMaxSize = 40;
-            Name.horizontalOverflow = HorizontalWrapMode.Wrap;
-
-            var ult = BattleView.Panel("ULT", body, BattleView.Gold, BattleView.Rounded);
-            ult.type = Image.Type.Sliced;
-            ult.rectTransform.Band(6, 38, left: 214, right: 6);
-            BattleView.Label("Text", ult.rectTransform, "ULT", 26, BattleView.Body, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
-            UltTag = ult.gameObject;
-
-            var health = BattleView.Panel("Health bar", body, BattleView.Track).rectTransform;
-            health.Band(48, 78, left: 6, right: 6);
-            HealthFill = BattleView.Panel("Health", health, BattleView.HealthColor).rectTransform;
-            BarrierFill = BattleView.Panel("Barrier", health, BattleView.LightBlue).rectTransform;
-            HealthNumber = BattleView.Label("Number", health, "", 28, Color.white, TextAnchor.MiddleCenter);
-            HealthNumber.fontStyle = FontStyle.Bold;
-            HealthNumber.gameObject.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
-
-            var charge = BattleView.Panel("Charge bar", body, BattleView.Track).rectTransform;
-            charge.Band(82, 92, left: 6, right: 6);
-            ChargeFill = BattleView.Panel("Charge", charge, BattleView.Gold).rectTransform;
-
-            // The icon row sits just above the box (outside it) and goes with the box when the hero falls. Its icons are
-            // placed by hand (centred on the row), so their places are plain numbers a test can read.
-            iconRow = BattleView.NewRect("Effect icons", frame.rectTransform);
-            iconRow.anchorMin = new Vector2(0, 1);
-            iconRow.anchorMax = new Vector2(1, 1);
-            iconRow.offsetMin = new Vector2(0, IconsRowGap);
-            iconRow.offsetMax = new Vector2(0, IconsRowGap + IconsHeight);
-
-            // P2a-09: the shield of a covered back-row hero, on the box's side that faces the middle (where the front row
-            // stands); drawn after the box so a dimmed box doesn't dim it.
-            var shield = BattleView.Panel("Shield", Root, BattleView.ShieldColor, BattleView.ShieldShape);
-            var shieldRect = shield.rectTransform;
-            var inner = who.Side == Side.Player ? 1f : 0f;
-            shieldRect.anchorMin = shieldRect.anchorMax = new Vector2(inner, 0.5f);
-            shieldRect.sizeDelta = new Vector2(ShieldWidth, ShieldHeight);
-            shieldRect.anchoredPosition = Vector2.zero;
+            // ---- the shield on the waist and the hit chip on the legs ----
+            Marks = Part(who.Hero.Name, layers.Marks, feet);
+            var shield = BattleView.Panel("Shield", Marks, BattleView.ShieldColor, BattleView.ShieldShape);
+            At(shield.rectTransform, new Vector2(0, WaistShare * Height), new Vector2(ShieldWidth, ShieldHeight), new Vector2(0.5f, 0.5f));
             Shield = shield.gameObject;
             Shield.SetActive(false);
 
-            // P2a-09: the amber hit chip. P2b-02 (R31, 17.3.1): hung just under the box, so it covers neither the icons
-            // nor the name; 156 x 38 with 32 px text.
-            var chip = BattleView.Panel("Hit chip", Root, BattleView.Amber, BattleView.Rounded);
+            var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
             chip.type = Image.Type.Sliced;
-            var chipRect = chip.rectTransform;
-            chipRect.anchorMin = chipRect.anchorMax = new Vector2(0.5f, 0);
-            chipRect.pivot = new Vector2(0.5f, 1);
-            chipRect.sizeDelta = new Vector2(HitChipWidth, HitChipHeight);
-            chipRect.anchoredPosition = Vector2.zero;
-            HitText = BattleView.Label("Text", chipRect, "", 32, BattleView.Body, TextAnchor.MiddleCenter);
+            At(chip.rectTransform, new Vector2(0, LegsShare * Height), new Vector2(HitChipWidth, HitChipHeight), new Vector2(0.5f, 0.5f));
+            HitText = BattleView.Label("Text", chip.rectTransform, "", 32, BattleView.Body, TextAnchor.MiddleCenter);
             HitText.fontStyle = FontStyle.Bold;
             HitChip = chip.gameObject;
             HitChip.SetActive(false);
+
+            // ---- the plate over the head (180 x 114, its bottom 6 px over the head) ----
+            PlateRoot = Part(who.Hero.Name, layers.Plates, feet);
+            var plate = BattleView.NewRect("Plate", PlateRoot);
+            At(plate, new Vector2(0, Height + PlateGap), new Vector2(PlateWidth, PlateHeight), new Vector2(0.5f, 0));
+            Plate = plate.gameObject;
+
+            // Health, charge and name sit on a framed dark box (rows 0–74); the frame turns gold when the ultimate is ready.
+            plateFrame = BattleView.Panel("Frame", plate, side);
+            plateFrame.rectTransform.Band(0, IconsTop, left: 0, right: 0);
+            var inside = BattleView.Panel("Inside", plateFrame.rectTransform, BattleView.Body).rectTransform;
+            inside.Inset(3);
+
+            var health = BattleView.Panel("Health bar", plate, BattleView.Track).rectTransform;
+            health.Band(3, HealthBottom, left: 3, right: 3);
+            HealthFill = BattleView.Panel("Health", health, BattleView.HealthColor).rectTransform;
+            BarrierFill = BattleView.Panel("Barrier", health, BattleView.LightBlue).rectTransform;
+            HealthNumber = BattleView.Label("Number", health, "", 26, Color.white, TextAnchor.MiddleCenter);
+            HealthNumber.fontStyle = FontStyle.Bold;
+            HealthNumber.gameObject.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
+            HealthRow = health;
+
+            var charge = BattleView.Panel("Charge bar", plate, BattleView.Track).rectTransform;
+            charge.Band(ChargeTop, ChargeBottom, left: 3, right: 3);
+            ChargeFill = BattleView.Panel("Charge", charge, BattleView.Gold).rectTransform;
+
+            // The name row: the class badge at the outer end (left on yours, right on the rival's), then the short name.
+            var outer = mine ? 0f : 1f;
+            var badge = BattleView.Panel("Class badge", plate, side, BattleView.Rounded);
+            badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = new Vector2(outer, 1);
+            badge.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            badge.rectTransform.sizeDelta = new Vector2(28, 28);
+            badge.rectTransform.anchoredPosition = new Vector2(mine ? 20 : -20, -(NameTop + IconsTop - 3) / 2);
+            var classLetter = string.IsNullOrEmpty(who.Hero.Class) ? "?" : who.Hero.Class.Substring(0, 1).ToUpperInvariant();
+            BattleView.Label("Letter", badge.rectTransform, classLetter, 20, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+            ClassBadge = badge;
+
+            Name = BattleView.Label("Name", plate, who.Hero.ShortName, 32, Color.white, mine ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
+            Name.fontStyle = FontStyle.Bold;
+            Name.rectTransform.Band(NameTop, IconsTop - 3, left: mine ? 40 : 8, right: mine ? 8 : 40);
+            Name.resizeTextForBestFit = true;   // up to 9 characters fit at 32; a longer one shrinks, never below 28
+            Name.resizeTextMinSize = 28;
+            Name.resizeTextMaxSize = 32;
+
+            // The ULT tag hangs off the inner end of the Health row (17.3.1), a gold word, never colour alone.
+            var ult = BattleView.Panel("ULT", plate, BattleView.Gold, BattleView.Rounded);
+            ult.type = Image.Type.Sliced;
+            var ultRect = ult.rectTransform;
+            ultRect.anchorMin = ultRect.anchorMax = new Vector2(mine ? 1 : 0, 1);
+            ultRect.pivot = new Vector2(mine ? 0 : 1, 1);
+            ultRect.sizeDelta = new Vector2(62, HealthBottom);
+            ultRect.anchoredPosition = new Vector2(mine ? 2 : -2, 0);
+            BattleView.Label("Text", ultRect, "ULT", 24, BattleView.Body, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+            UltTag = ult.gameObject;
+
+            // The leader's crown on the plate's top inner corner, half outside (17.3.1). Off unless told.
+            var crown = BattleView.Panel("Crown", plate, BattleView.Gold, BattleView.Spiked);
+            crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(mine ? 1 : 0, 1);
+            crown.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            crown.rectTransform.sizeDelta = new Vector2(28, 28);
+            crown.rectTransform.anchoredPosition = Vector2.zero;
+            Crown = crown.gameObject;
+            Crown.SetActive(false);
+
+            iconRow = BattleView.NewRect("Effect icons", plate);
+            iconRow.Band(IconsTop, PlateHeight, left: 0, right: 0);
 
             ShowHealth(who.MaxHealth, who.MaxHealth, 0);   // a fight starts at full Health and no charge (reading R22)
             ShowCharge(0);
         }
 
-        /// <summary>The shield mark's size, reference pixels.</summary>
-        public const float ShieldWidth = 40, ShieldHeight = 48;
+        // A part of the figure in one layer: a point at the feet (its anchor is the layer's top middle, like the feet's numbers).
+        static RectTransform Part(string name, RectTransform layer, Vector2 feet)
+        {
+            var rect = BattleView.NewRect(name, layer);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = Vector2.zero;
+            rect.anchoredPosition = feet;
+            return rect;
+        }
 
-        readonly CanvasGroup dimmer;
+        // A box of the given size whose pivot is at a place measured from the parent's bottom middle.
+        static void At(RectTransform rect, Vector2 place, Vector2 size, Vector2 pivot)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0);
+            rect.pivot = pivot;
+            rect.sizeDelta = size;
+            rect.anchoredPosition = place;
+        }
+
+        // A hollow outline of the parent's box, grown by `grow` px on every side, `thickness` px wide: four bars.
+        static GameObject Frame(string name, RectTransform parent, Color color, float grow, float thickness)
+        {
+            var frame = BattleView.NewRect(name, parent);
+            frame.Inset(-grow);
+            void Bar(string side, Vector2 min, Vector2 max, Vector2 offMin, Vector2 offMax)
+            {
+                var bar = BattleView.Panel(side, frame, color).rectTransform;
+                bar.anchorMin = min;
+                bar.anchorMax = max;
+                bar.offsetMin = offMin;
+                bar.offsetMax = offMax;
+            }
+            Bar("Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -thickness), Vector2.zero);
+            Bar("Bottom", new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, thickness));
+            Bar("Left", new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, thickness), new Vector2(thickness, -thickness));
+            Bar("Right", new Vector2(1, 0), new Vector2(1, 1), new Vector2(-thickness, thickness), new Vector2(0, -thickness));
+            return frame.gameObject;
+        }
+
+        // ---- the placeholder figure (OWNER, grill Q6; 17.3.1's table) ---------------------------------------------------
+
+        static readonly Color OutlineColour = new Color32(0x10, 0x13, 0x1A, 0xFF);
+
+        void DrawPlaceholder(RectTransform box, Fighter who)
+        {
+            // A slightly different shade per hero: from the side's colour toward white by the hero's place.
+            var shade = Color.Lerp(side, Color.white, 0.07f * (who.Slot % 5));
+            var legs = Color.Lerp(shade, Color.black, 0.35f);
+
+            // In shares of the height H, x from the middle (toward the enemy is +), y up from the feet.
+            Piece("Back leg", box, legs, -0.13f, 0, -0.02f, 0.45f, null);
+            Piece("Front leg", box, legs, 0.02f, 0, 0.13f, 0.45f, null);
+            Piece("Torso", box, shade, -0.15f, 0.42f, 0.15f, 0.78f, null);
+            Piece("Head", box, shade, -0.11f, 0.78f, 0.11f, 1.0f, BattleView.Rounded);   // 22 % of the height across
+
+            // One arm toward the enemy, from the shoulder, down and forward.
+            var arm = Piece("Arm", box, shade, 0.10f, 0.46f, 0.17f, 0.76f, null);
+            arm.rectTransform.pivot = new Vector2(0.5f, 1);                                  // turn it about the shoulder
+            arm.rectTransform.anchoredPosition = new Vector2(0.135f * facing * Height, 0.76f * Height);
+            arm.rectTransform.localRotation = Quaternion.Euler(0, 0, 35 * facing);           // its hand swings toward the enemy
+
+            // The initial on the chest, about two thirds up, white with an outline: 12 % of the height, at least 28 px.
+            var size = Mathf.Max(28, Mathf.RoundToInt(0.12f * Height));
+            Initial = BattleView.Label("Initial", box, who.Hero.Name.Substring(0, 1), size, Color.white, TextAnchor.MiddleCenter);
+            At(Initial.rectTransform, new Vector2(0, 0.67f * Height), new Vector2(0.3f * Height, size + 8), new Vector2(0.5f, 0.5f));
+            Initial.fontStyle = FontStyle.Bold;
+            Initial.gameObject.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
+        }
+
+        Image Piece(string name, RectTransform box, Color colour, float x0, float y0, float x1, float y1, Sprite sprite)
+        {
+            if (facing < 0) (x0, x1) = (-x1, -x0);
+            var image = BattleView.Panel(name, box, colour, sprite);
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0);
+            rect.pivot = Vector2.zero;
+            rect.sizeDelta = new Vector2((x1 - x0) * Height, (y1 - y0) * Height);
+            rect.anchoredPosition = new Vector2(x0 * Height, y0 * Height);
+            var outline = image.gameObject.AddComponent<Outline>();   // the dark outline of 17.1's look
+            outline.effectColor = OutlineColour;
+            outline.effectDistance = new Vector2(3, -3);
+            painted.Add((image, colour));
+            return image;
+        }
+
+        // ---- rings on the ground ---------------------------------------------------------------------------------------
+
+        /// <summary>The ground ring's size for a figure of height <paramref name="height"/>: 0.55 H wide, 0.28 as tall as wide.</summary>
+        public static Vector2 RingSize(float height) => new Vector2(RingShare * height, RingShare * height * RingFlat);
+
+        // Under a standing hero: a dark ellipse with a 3 px line in the side's colour (an outer ellipse, a dark one inside).
+        static RectTransform GroundRing(string name, RectTransform parent, Color colour, float height)
+        {
+            var size = RingSize(height);
+            var line = BattleView.Panel(name, parent, colour, BattleView.Rounded);
+            line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            line.rectTransform.sizeDelta = size;
+            line.rectTransform.anchoredPosition = Vector2.zero;
+            var fill = BattleView.Panel("Fill", line.rectTransform, new Color(0.06f, 0.07f, 0.1f, 0.8f), BattleView.Rounded);
+            fill.rectTransform.Inset(RingLine);
+            return line.rectTransform;
+        }
+
+        /// <summary>
+        /// An empty square (OWNER, grill Q6): the ring's ellipse drawn dashed, 3 px, in the side's colour at about 35 %, with
+        /// the square's name (28 px) in the middle. Its centre is the parent's origin (the square's feet point).
+        /// </summary>
+        public static RectTransform DashedRing(RectTransform parent, Color colour, string square, float height)
+        {
+            const int Dashes = 28;
+            const float Strength = 0.35f;
+            var faint = new Color(colour.r, colour.g, colour.b, Strength);
+            var size = RingSize(height);
+            var ring = BattleView.NewRect("Empty square " + square, parent);
+            ring.anchorMin = ring.anchorMax = new Vector2(0.5f, 0.5f);
+            ring.sizeDelta = size;
+            ring.anchoredPosition = Vector2.zero;
+            float a = size.x / 2 - RingLine / 2, b = size.y / 2 - RingLine / 2;
+            for (int i = 0; i < Dashes; i++)
+            {
+                if (i % 2 == 1) continue;   // every other piece is a gap
+                var t0 = i * 2 * Mathf.PI / Dashes;
+                var t1 = (i + 1) * 2 * Mathf.PI / Dashes;
+                var p0 = new Vector2(a * Mathf.Cos(t0), b * Mathf.Sin(t0));
+                var p1 = new Vector2(a * Mathf.Cos(t1), b * Mathf.Sin(t1));
+                var dash = BattleView.Panel("Dash", ring, faint).rectTransform;
+                dash.anchorMin = dash.anchorMax = new Vector2(0.5f, 0.5f);
+                dash.sizeDelta = new Vector2((p1 - p0).magnitude, RingLine);
+                dash.anchoredPosition = (p0 + p1) / 2;
+                dash.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(p1.y - p0.y, p1.x - p0.x) * Mathf.Rad2Deg);
+            }
+            var name = BattleView.Label("Name", ring, square, 28, faint, TextAnchor.MiddleCenter);
+            name.fontStyle = FontStyle.Bold;
+            return ring;
+        }
+
+        // ---- what it shows -----------------------------------------------------------------------------------------------
 
         public Fighter Who { get; }
-        /// <summary>The box's place on the field; it never moves (a fallen hero leaves a gap).</summary>
+        /// <summary>The square's scale, and the figure's height on screen (330 x scale).</summary>
+        public float Scale { get; }
+        public float Height { get; }
+        /// <summary>The figure's box: the body (0.38 H by H), its pivot on the feet. Moves for the step and the shake.</summary>
         public RectTransform Root { get; }
-        /// <summary>The grey frame of the slot, always there; it is all that is left when the hero falls.</summary>
+        /// <summary>The ground ring's part (in the rings layer).</summary>
+        public RectTransform Ground { get; }
+        /// <summary>The shield's and the hit chip's part (in the marks layer).</summary>
+        public RectTransform Marks { get; }
+        /// <summary>The plate's part (in the plates layer).</summary>
+        public RectTransform PlateRoot { get; }
+        /// <summary>The plate: Health, charge, name and icons. Hidden when the hero falls.</summary>
+        public GameObject Plate { get; }
+        /// <summary>The Health row of the plate (the bar with the number in it).</summary>
+        public RectTransform HealthRow { get; }
+        /// <summary>The solid ring under a standing hero.</summary>
+        public GameObject Shadow { get; }
+        /// <summary>The dashed ring with the square's name, which a knockout leaves (17.3.1, OWNER grill Q6); off while the hero stands.</summary>
         public GameObject EmptySlot { get; }
+        /// <summary>The gold outline of the acting hero (17.3.1).</summary>
         public GameObject Ring { get; }
-        /// <summary>Everything about the hero: name, bars, chips. Hidden when the hero falls.</summary>
+        /// <summary>The figure itself (the placeholder drawing). Hidden when the hero falls.</summary>
         public GameObject Box { get; }
+        public Text Initial { get; private set; }
+        public Image ClassBadge { get; }
+        public GameObject Crown { get; }
         public GameObject UltTag { get; }
         public Text Name { get; }
         public Text HealthNumber { get; }
@@ -188,6 +363,8 @@ namespace HeroHQ.Screens
         /// <summary>The effect icons in the order the effects were put on, the "+N" slot last when there are more than four.</summary>
         public IReadOnlyList<Icon> Icons => icons;
         public bool KnockedOut { get; private set; }
+        /// <summary>The plate's frame colour: the side's, or gold when the ultimate is ready.</summary>
+        public Color PlateFrameColour => plateFrame.color;
 
         /// <summary>
         /// The Health bar: the number is the Health; a Barrier is a light-blue stretch right after the Health. When
@@ -203,18 +380,23 @@ namespace HeroHQ.Screens
             BarrierFill.Span(end, whole > 0 ? (health + barrier) / whole : 0);
         }
 
-        /// <summary>The gold charge bar, 0–100, and the ULT tag at 100 (both sides, 17.6).</summary>
+        /// <summary>The gold charge bar, 0–100; at 100 the ULT tag and a gold plate frame (both sides, 17.3.1).</summary>
         public void ShowCharge(double charge)
         {
             ChargeFill.Span(0, Mathf.Clamp01((float)(charge / 100)));
-            UltTag.SetActive(charge >= 100);
+            var ready = charge >= 100;
+            UltTag.SetActive(ready);
+            plateFrame.color = ready ? BattleView.Gold : side;
         }
 
+        /// <summary>The leader's crown on the plate (17.3.1).</summary>
+        public void ShowCrown(bool leader) => Crown.SetActive(leader);
+
         /// <summary>
-        /// The effect icons (02 GDD 17.3.1), in the order the effects were put on: a rounded green frame for a buff, a
-        /// spiked red one for a bad effect, a short mark inside and the turns left in the corner (none for Stun and
-        /// Momentum, which have no turn count). Up to four slots; with five or more effects the fourth slot reads "+N",
-        /// N being the effects not shown, so the icons plus N are all of them. The words are in the hero card (P2b-03).
+        /// The effect icons (02 GDD 17.3.1), in the order the effects were put on, from the plate's outer end: a rounded green
+        /// frame for a buff, a spiked red one for a bad effect, a short mark inside and the turns left in the corner (none for
+        /// Stun and Momentum, which have no turn count). Up to four slots; with five or more effects the fourth slot reads
+        /// "+N", N being the effects not shown, so the icons plus N are all of them. The words are in the hero card (P2b-03).
         /// </summary>
         public void ShowEffects(IReadOnlyList<Effect> effects, int turnsStarted)
         {
@@ -223,20 +405,19 @@ namespace HeroHQ.Screens
             var overflow = effects.Count > MaxIcons;
             var shown = overflow ? MaxIcons - 1 : effects.Count;
             var slots = shown + (overflow ? 1 : 0);
-            var left = -(slots * IconSize + (slots - 1) * IconGap) / 2;   // the row is centred over the box
 
             for (int i = 0; i < slots; i++)
             {
-                var centre = left + i * (IconSize + IconGap) + IconSize / 2;
-                icons.Add(i < shown ? EffectIcon(effects[i], turnsStarted, centre) : MoreIcon(effects.Count - shown, centre));
+                var fromOuter = i * (IconSize + IconGap);
+                icons.Add(i < shown ? EffectIcon(effects[i], turnsStarted, fromOuter) : MoreIcon(effects.Count - shown, fromOuter));
             }
         }
 
-        Icon EffectIcon(Effect effect, int turnsStarted, float centre)
+        Icon EffectIcon(Effect effect, int turnsStarted, float fromOuter)
         {
             var look = EffectLook.For(effect.Kind);
             var rect = BattleView.NewRect(effect.Kind, iconRow);
-            Place(rect, centre);
+            Place(rect, fromOuter);
 
             // Buff: a rounded green frame. Bad: a spiked red one. A shape as well as a colour, so it reads without colour.
             var frame = BattleView.Panel("Frame", rect, look.Bad ? BattleView.Red : BattleView.Green,
@@ -259,10 +440,10 @@ namespace HeroHQ.Screens
             return new Icon { Kind = effect.Kind, Rect = rect, Frame = frame, Mark = mark, Turns = turns, Bad = look.Bad };
         }
 
-        Icon MoreIcon(int more, float centre)
+        Icon MoreIcon(int more, float fromOuter)
         {
             var rect = BattleView.NewRect("More", iconRow);
-            Place(rect, centre);
+            Place(rect, fromOuter);
             var frame = BattleView.Panel("Frame", rect, BattleView.Grey, BattleView.Rounded);
             frame.type = Image.Type.Sliced;
             var mark = BattleView.Label("Mark", rect, "+" + more, MoreSize, Color.white, TextAnchor.MiddleCenter);
@@ -270,54 +451,60 @@ namespace HeroHQ.Screens
             return new Icon { Rect = rect, Frame = frame, Mark = mark };
         }
 
-        // An icon IconSize square, its centre at x on the row, standing on the row's bottom edge.
-        static void Place(RectTransform rect, float centre)
+        // An icon IconSize square, against the row's top, fromOuter px in from the plate's outer end (left on yours).
+        void Place(RectTransform rect, float fromOuter)
         {
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0);
-            rect.pivot = new Vector2(0.5f, 0);
+            var outer = facing > 0 ? 0f : 1f;
+            rect.anchorMin = rect.anchorMax = new Vector2(outer, 1);
+            rect.pivot = new Vector2(outer, 1);
             rect.sizeDelta = new Vector2(IconSize, IconSize);
-            rect.anchoredPosition = new Vector2(centre, 0);
+            rect.anchoredPosition = new Vector2(facing * fromOuter, 0);
         }
 
         // ---- the movements (P2b-04; 02 GDD 17.6) -----------------------------------------------------------------------------
 
-        /// <summary>How far the acting hero steps toward the middle, and how long that takes; the shake's size and length; the knocked-out box's slide (its own beat).</summary>
+        /// <summary>How far the acting hero steps toward the middle, and how long that takes; the shake's size and length; the knocked-out figure's slide (its own beat).</summary>
         public const float StepPixels = 30, StepSeconds = 0.15f, ShakePixels = 14, ShakeSeconds = 0.3f, FallPixels = 180, FallSeconds = 0.4f;
 
-        /// <summary>Where the figure stands (its square); a step goes out from here and comes back to it.</summary>
+        /// <summary>Where the figure stands (its square's feet); a step goes out from here and comes back to it.</summary>
         public Vector2 Rest { get; }
 
-        Mover mover;
         bool stepped;
 
-        // Made on first use, so a figure that never moves carries no script.
-        Mover Mover => mover != null ? mover : (mover = Root.gameObject.AddComponent<Mover>());
+        // Every part moves together (figure, ring, marks, plate), each by its own Mover on the same time, so they stay together.
+        IEnumerable<RectTransform> Parts => new[] { Root, Ground, Marks, PlateRoot };
 
-        /// <summary>The acting ring, and the step: the acting hero stands 30 px nearer the middle while it acts and goes back after.</summary>
+        static Mover MoverOf(RectTransform part) =>
+            part.TryGetComponent<Mover>(out var mover) ? mover : part.gameObject.AddComponent<Mover>();
+
+        /// <summary>The acting hero: a gold outline, its plate to the front (the view orders plates), and a step 30 px toward the middle while it acts.</summary>
         public void ShowActing(bool acting)
         {
             var on = acting && !KnockedOut;
             Ring.SetActive(on);
+            Acting = on;
             if (on == stepped) return;
             stepped = on;
             var forward = new Vector2(Who.Side == Side.Player ? StepPixels : -StepPixels, 0);   // yours stand left of the middle
-            Mover.MoveTo(on ? Rest + forward : Rest, StepSeconds);
+            foreach (var part in Parts) MoverOf(part).MoveTo(on ? Rest + forward : Rest, StepSeconds);
         }
 
-        /// <summary>A tap on a hero you can't pick: the figure shakes a little and nothing else happens.</summary>
-        public void Shake() => Mover.Shake(ShakeSeconds, ShakePixels);
+        /// <summary>This hero is acting now (its plate is drawn last).</summary>
+        public bool Acting { get; private set; }
 
-        /// <summary>A red outline round the box: where the enemy's skill is about to land (17.7). Off unless asked.</summary>
+        /// <summary>A tap on a hero you can't pick: the figure shakes a little and nothing else happens.</summary>
+        public void Shake()
+        {
+            foreach (var part in Parts) MoverOf(part).Shake(ShakeSeconds, ShakePixels);
+        }
+
+        /// <summary>A red outline round the figure: where the enemy's skill is about to land (17.7). Off unless asked.</summary>
         public GameObject TargetRing { get; }
 
         public void ShowTargeted(bool targeted) => TargetRing.SetActive(targeted && !KnockedOut);
 
         // ---- your turn (P2a-09; 02 GDD 17.5) -------------------------------------------------------------------
 
-        /// <summary>The tap on this box (BattleView passes it to BattleScreen.TapHero).</summary>
-        public UnityEngine.UI.Button Tap { get; }
-        /// <summary>P2b-03: the press-and-hold on this box. The click listener asks <see cref="Hold.ConsumeClick"/> first.</summary>
-        public Hold Hold { get; }
         /// <summary>P2b-03 (17.4): the ring a hold on this hero's bar entry puts on the field. Off unless asked.</summary>
         public GameObject SpotRing { get; }
         public void ShowSpot(bool on) => SpotRing.SetActive(on && !KnockedOut);
@@ -325,13 +512,15 @@ namespace HeroHQ.Screens
         public GameObject Glow { get; }
         /// <summary>The armed skill will touch this hero.</summary>
         public GameObject AimOutline { get; }
-        /// <summary>A back-row hero still covered in their lane (02 GDD 2): shown on both sides, all fight long.</summary>
+        /// <summary>A back hero still covered (02 GDD 2): a 40 px shield on the waist, both sides, all fight long.</summary>
         public GameObject Shield { get; }
-        /// <summary>The amber "Hit N %" chip, only below 100 % (17.5).</summary>
+        /// <summary>The amber "Hit N %" chip on the legs (17.5).</summary>
         public GameObject HitChip { get; }
         public Text HitText { get; }
-        /// <summary>You can't tap this hero for the armed skill.</summary>
+        /// <summary>You can't tap this hero for the armed skill: the figure's colours are halfway to grey.</summary>
         public bool Dimmed { get; private set; }
+        /// <summary>The armed skill will touch this hero (its plate is drawn last).</summary>
+        public bool Aimed { get; private set; }
 
         /// <summary>
         /// How this hero looks while you choose: <paramref name="glow"/> (you may tap them), <paramref name="dim"/> (you
@@ -343,8 +532,14 @@ namespace HeroHQ.Screens
             var standing = !KnockedOut;
             Glow.SetActive(glow && standing);
             AimOutline.SetActive(aimed && standing);
+            Aimed = aimed && standing;
             Dimmed = dim && standing;
-            dimmer.alpha = Dimmed ? 0.4f : 1;
+            foreach (var (image, colour) in painted)
+            {
+                var grey = Color.Lerp(colour, BattleView.Grey, Dimmed ? 0.5f : 0);
+                grey.a = colour.a;
+                image.color = grey;
+            }
             HitChip.SetActive(hitChance.HasValue && standing);
             HitText.text = hitChance.HasValue ? HitWords(hitChance.Value) : "";
         }
@@ -356,13 +551,24 @@ namespace HeroHQ.Screens
 
         public void ShowShield(bool covered) => Shield.SetActive(covered && !KnockedOut);
 
-        /// <summary>The hero fell: the box goes, the grey empty slot stays, nobody moves into it (02 GDD 2, 17.6).</summary>
+        /// <summary>
+        /// The hero fell: the figure slides off, the plate and the ring go, and the square shows its dashed ring with its
+        /// name; nobody moves into it (02 GDD 2, 17.3.1, 17.6).
+        /// </summary>
         public void ShowKnockedOut()
         {
-            SlideOff();   // once: the screen calls this again after every action for a fallen hero, and the box is off by then
+            SlideOff();   // once: the screen calls this again after every action for a fallen hero, and the figure is off by then
             KnockedOut = true;
             Box.SetActive(false);
-            if (stepped) { stepped = false; Mover.MoveTo(Rest, StepSeconds); }
+            Plate.SetActive(false);
+            Shadow.SetActive(false);
+            EmptySlot.SetActive(true);
+            if (stepped)
+            {
+                stepped = false;
+                foreach (var part in Parts) MoverOf(part).MoveTo(Rest, StepSeconds);
+            }
+            Acting = false;
             Ring.SetActive(false);
             TargetRing.SetActive(false);
             SpotRing.SetActive(false);
@@ -370,9 +576,9 @@ namespace HeroHQ.Screens
             Shield.SetActive(false);
         }
 
-        // The box leaves the way a fallen hero should (17.6): a grey copy of it slides out toward its own edge and fades in
-        // the knockout's own beat, while the real box is switched off at once (so everything that asks "is the box on?"
-        // keeps its meaning) and the square's grey frame stays.
+        // The figure leaves the way a fallen hero should (17.6): a grey copy of it slides out toward its own edge and fades in
+        // the knockout's own beat, while the real figure is switched off at once (so everything that asks "is it on?" keeps
+        // its meaning).
         void SlideOff()
         {
             if (!Box.activeSelf) return;

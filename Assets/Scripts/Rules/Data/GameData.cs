@@ -339,7 +339,8 @@ namespace HeroHQ.Rules.Data
 
             /// <summary>
             /// 03 Architecture 8.2 B1: board.json holds each of the ten squares once (a repeat is already reported by id),
-            /// and nothing else; each with two numbers in <c>at</c>.
+            /// and nothing else; each with two numbers in <c>at</c>. P2b-09 (8.2 B4): also two numbers in <c>rival_at</c>,
+            /// and a <c>scale</c> and a <c>rival_scale</c> above 0 (a missing one reads as 0, so it is caught too).
             /// </summary>
             public void Board(List<BoardSquareDef> board)
             {
@@ -348,6 +349,9 @@ namespace HeroHQ.Rules.Data
                     var where = $"board square '{square.Square}'";
                     if (!HeroHQ.Rules.Board.IsSquare(square.Square)) Add(where, "square", Bad("square", square.Square));
                     if (square.At == null || square.At.Count != 2) Add(where, "at", "needs two numbers (x and y)");
+                    if (square.RivalAt == null || square.RivalAt.Count != 2) Add(where, "rival_at", "needs two numbers (x and y)");
+                    if (!(square.Scale > 0)) Add(where, "scale", "needs a number above 0");
+                    if (!(square.RivalScale > 0)) Add(where, "rival_scale", "needs a number above 0");
                 }
                 foreach (var name in HeroHQ.Rules.Board.Squares.Where(n => !data.Board.ContainsKey(n)))
                     Add("board", name, "missing");
