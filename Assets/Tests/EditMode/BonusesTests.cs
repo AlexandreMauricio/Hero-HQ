@@ -2,6 +2,9 @@ using System;
 using System.Linq;
 using HeroHQ.Rules;
 using Newtonsoft.Json.Linq;
+using System.IO;
+using HeroHQ.Rules.Data;
+using UnityEngine;
 using NUnit.Framework;
 using static HeroHQ.Tests.TestFights;
 
@@ -248,6 +251,122 @@ namespace HeroHQ.Tests
             Assert.That(lines[1].Percent, Is.EqualTo(100), "the 'when …' line keeps its number");
             Assert.That(fight.Players[1].CritChance, Is.EqualTo(0), "Strix-style first-attack crit waits for P1-13");
             Assert.That(fight.Players[1].Armor, Is.EqualTo(100), "no Norse ally: OFF");
+        }
+
+        // ---- P2b-10 (03 Architecture 8.3 C2; 02 GDD 17.2): the triggers, Ibis's named ally and the badge, on the REAL heroes ----------
+
+        static GameData real;
+        static GameData Real()
+        {
+            string Read(string file) => File.ReadAllText(Path.Combine(Application.dataPath, "Data", file));
+            return real ?? (real = GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"),
+                                                 Read("tuning.json"), Read("teams.json"), Read("board.json")));
+        }
+
+        /// <summary>A team of five real heroes with a leader, as the picker hands it to the fight.</summary>
+        static TeamDef RealTeam(string leader, params (string square, string hero)[] placed) =>
+            new TeamDef("test", "target", leader, placed.ToDictionary(p => p.square, p => p.hero));
+
+        [Test]
+        public void Badges_AreTheGddsWorkedExample_OnTheGreekStrike()
+        {
+            // 02 GDD 17.2: Skipjack 2, Strix 1, Kal 1, Halvard 0, Hori 0 (in square order: Halvard, Hori, Skipjack, Strix, Kal)
+            var team = Real().Teams["greek_strike"];
+            var preview = Bonuses.Preview(Real(), team.Slots, team.Leader);
+            Assert.That(preview.Select(b => (b.Hero.Id, b.Badge)),
+                Is.EqualTo(new[] { ("halvard", 0), ("hori", 0), ("skipjack", 2), ("strix", 1), ("kal", 1) }));
+        }
+
+        [Test]
+        public void TheBadge_CountsLeaderLinesAndOnCountedPassives_NeverAMomentLineOrThePassivesOwnTriggers()
+        {
+            var team = Real().Teams["greek_strike"];
+            var preview = Bonuses.Preview(Real(), team.Slots, team.Leader);
+            var kal = preview.Single(b => b.Hero.Id == "kal");
+            Assert.That(kal.Lines.Single().On, Is.False, "Kal's Damage per Tech ally: no other Tech ally, OFF, not counted");
+            Assert.That(kal.Triggers.Select(t => t.Source), Is.EqualTo(new[] { BonusSource.Leader }), "only Skipjack's half meter");
+            var strix = preview.Single(b => b.Hero.Id == "strix");
+            Assert.That(strix.Lines.Single().AtTheMoment, Is.True, "Strix's first-attack crit waits for the moment: listed, not counted");
+            Assert.That(strix.Badge, Is.EqualTo(1));
+            var hori = preview.Single(b => b.Hero.Id == "hori");
+            Assert.That(hori.Triggers.Select(t => (t.Source, t.When)), Is.EqualTo(new[] { (BonusSource.Passive, "turn_start") }), "Hori's Counter is listed");
+            Assert.That(hori.Badge, Is.EqualTo(0), "a passive's own trigger never counts");
+        }
+
+        [Test]
+        public void PuttingATechHeroInHalvardsSquare_LightsKalsDamageLine_AsPillarOnesTestSays()
+        {
+            var team = RealTeam("skipjack", ("F2", "thordis"), ("F4", "hori"), ("B1", "skipjack"), ("B3", "strix"), ("B5", "kal"));
+            var kal = Bonuses.Preview(Real(), team.Slots, team.Leader).Single(b => b.Hero.Id == "kal");
+            var line = kal.Lines.Single();
+            Assert.That((line.On, line.Allies, line.Percent), Is.EqualTo((true, 1, 20.0)), "+20 %, one Tech ally");
+            Assert.That(kal.Badge, Is.EqualTo(2), "the leader's half meter and the lit Damage line");
+        }
+
+        [Test]
+        public void IbisNamesTheOtherAllyFirstInSquareOrder_AndMovingHeroesChangesWho()
+        {
+            HeroDef Named(TeamDef team) => Bonuses.Preview(Real(), team.Slots, team.Leader).Single(b => b.Hero.Id == "ibis")
+                .Triggers.Single(t => t.Source == BonusSource.Passive && t.When == "fight_start").Named;
+
+            // the Healing wall: Halvard F1, Hori F3, Thordis F5, Ibis B2, Doc Nefer B4: the first other ally is Halvard
+            Assert.That(Named(Real().Teams["healing_wall"]).Id, Is.EqualTo("halvard"));
+            // Doc Nefer on F1, Halvard behind: now it is Doc Nefer (02 GDD 17.2's example)
+            Assert.That(Named(RealTeam("doc_nefer", ("F1", "doc_nefer"), ("F3", "hori"), ("F5", "thordis"), ("B2", "ibis"), ("B4", "halvard"))).Id, Is.EqualTo("doc_nefer"));
+            // Ibis herself on F1: she is never her own ally; the next square's hero
+            Assert.That(Named(RealTeam("ibis", ("F1", "ibis"), ("F3", "hori"), ("F5", "thordis"), ("B2", "halvard"), ("B4", "doc_nefer"))).Id, Is.EqualTo("hori"));
+            // only a "most hurt ally" piece at fight start names anybody: Hori's Counter trigger has no name
+            var hori = Bonuses.Preview(Real(), Real().Teams["healing_wall"].Slots, "doc_nefer").Single(b => b.Hero.Id == "hori");
+            Assert.That(hori.Triggers.Select(t => t.Named), Is.All.Null);
+        }
+
+        [Test]
+        public void TheNamedWardAlly_IsTheOneTheFightWards_AndTheLeadersLinesAreTheTriggersThatRun()
+        {
+            // Ibis is NOT the leader: the Ward on herself and on the named ally comes from her passive alone
+            var passiveOnly = RealTeam("skipjack", ("F1", "kal"), ("F3", "hori"), ("F5", "thordis"), ("B2", "ibis"), ("B4", "skipjack"));
+            var fight = Fight.Create(Real(), passiveOnly, Real().Teams["enemy_crew"], 1);
+            var preview = Bonuses.Preview(Real(), passiveOnly.Slots, passiveOnly.Leader);
+            var named = preview.Single(b => b.Hero.Id == "ibis").Triggers.Single(t => t.When == "fight_start").Named;
+            var warded = fight.Players.Where(f => f.Effects.Any(e => e.Kind == "ward")).Select(f => f.Hero.Id).OrderBy(x => x).ToArray();
+            Assert.That(warded, Is.EqualTo(new[] { "ibis", named.Id }.OrderBy(x => x).ToArray()));
+
+            // Ibis IS the leader: her leader line puts a Ward on every Sworn ally too (Ibis herself and Strix), and the list says so
+            var leads = RealTeam("ibis", ("F1", "kal"), ("F3", "hori"), ("F5", "strix"), ("B2", "ibis"), ("B4", "skipjack"));
+            var fight2 = Fight.Create(Real(), leads, Real().Teams["enemy_crew"], 1);
+            var preview2 = Bonuses.Preview(Real(), leads.Slots, leads.Leader);
+            var named2 = preview2.Single(b => b.Hero.Id == "ibis").Triggers.Single(t => t.Source == BonusSource.Passive && t.When == "fight_start").Named;
+            var listed = preview2.Where(b => b.Triggers.Any(t => t.Source == BonusSource.Leader && t.When == "fight_start")).Select(b => b.Hero.Id)
+                .Concat(new[] { "ibis", named2.Id }).Distinct().OrderBy(x => x).ToArray();
+            var warded2 = fight2.Players.Where(f => f.Effects.Any(e => e.Kind == "ward")).Select(f => f.Hero.Id).OrderBy(x => x).ToArray();
+            Assert.That(warded2, Is.EqualTo(listed), "what the list says is warded is what the fight wards");
+        }
+
+        [Test]
+        public void TheLeadersHalfMeterLine_IsOnExactlyTheHeroesWhoStartWithMeter()
+        {
+            var team = Real().Teams["greek_strike"];
+            var fight = Fight.Create(Real(), team, Real().Teams["enemy_crew"], 1);
+            var preview = Bonuses.Preview(Real(), team.Slots, team.Leader);
+            for (var i = 0; i < 5; i++)
+            {
+                var listed = preview[i].Triggers.Any(t => t.Source == BonusSource.Leader && t.When == "fight_start");
+                Assert.That(fight.Players[i].Meter > 0, Is.EqualTo(listed), fight.Players[i].Hero.Id);
+            }
+        }
+
+        [Test]
+        public void ThePreviewsTriggers_AreEveryTriggerOfTheLeaderForThatHeroAndOfTheHerosPassive_LeaderFirst()
+        {
+            // Doc Nefer leads: her turn-start heal goes to every ally (who: everyone), so each hero lists it as a Leader line, then their own passive's
+            var team = Real().Teams["healing_wall"];
+            foreach (var b in Bonuses.Preview(Real(), team.Slots, team.Leader))
+            {
+                var leaders = b.Triggers.Where(t => t.Source == BonusSource.Leader).ToList();
+                Assert.That(leaders.Select(t => t.When), Is.EqualTo(new[] { "turn_start" }), b.Hero.Id);
+                Assert.That(b.Triggers.Select(t => t.Source), Is.Ordered, "leader's first: " + b.Hero.Id);
+                Assert.That(b.Triggers.Count(t => t.Source == BonusSource.Passive), Is.EqualTo((b.Hero.Passive.Triggers ?? new TriggerDef[0]).Count), b.Hero.Id);
+            }
         }
     }
 }

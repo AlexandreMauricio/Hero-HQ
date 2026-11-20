@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using HeroHQ.Rules;
 using HeroHQ.Rules.Data;
 
 namespace HeroHQ.Screens
@@ -40,9 +41,9 @@ namespace HeroHQ.Screens
         }
 
         /// <summary><paramref name="self"/>: how "self" reads, "self" in a skill, "itself" in a passive, "themselves" in a leader skill's trigger.</summary>
-        static string Phrase(PieceDef piece, PieceDef previous, bool again, string self)
+        static string Phrase(PieceDef piece, PieceDef previous, bool again, string self, string named = null)
         {
-            var who = Who(piece.Target, again, self);
+            var who = Who(piece.Target, again, self, named);
             string text;
             switch (piece.Do)
             {
@@ -113,19 +114,54 @@ namespace HeroHQ.Screens
             foreach (var t in def.Triggers ?? new TriggerDef[0])
             {
                 var who = !leader ? "" : t.Who == null ? " every ally" : " every " + Words(t.Who.Trait ?? t.Who.Class) + " ally";
-                var self = leader ? "themselves" : "itself";
-                var pieces = new List<string>();
-                PieceDef previous = null;
-                foreach (var piece in t.Pieces)
-                {
-                    pieces.Add(Phrase(piece, previous, false, self));
-                    previous = piece;
-                }
-                parts.Add($"{When(t.When)}{(leader ? "," + who : "")}: {string.Join(", then ", pieces)}");
+                parts.Add($"{When(t.When)}{(leader ? "," + who : "")}: {TriggerPieces(t, leader ? "themselves" : "itself", null)}");
             }
             var sentence = string.Join("; ", parts);
             return string.IsNullOrEmpty(def.Name) ? sentence : def.Name + ": " + sentence;
         }
+
+        /// <summary>A trigger's pieces in the written order, joined with ", then ".</summary>
+        static string TriggerPieces(TriggerDef trigger, string self, string named)
+        {
+            var pieces = new List<string>();
+            PieceDef previous = null;
+            foreach (var piece in trigger.Pieces)
+            {
+                pieces.Add(Phrase(piece, previous, false, self, named));
+                previous = piece;
+            }
+            return string.Join(", then ", pieces);
+        }
+
+        // ---- team select's bonus list (P2b-10; 02 GDD 17.2, 03 Architecture 8.3 C2) --------------------------------------
+
+        /// <summary>
+        /// One line of team select's list for one hero, from a bonus the hero gets: "Leader: +20 % Damage", "Passive: +5 % Dodge
+        /// Chance for each other ally that is Greek (have 2: +10 %)", "Passive: +100 % Crit Chance if it is this hero's first
+        /// attack". The words only: ON or OFF is <see cref="BonusLine.On"/> (a line at the moment has neither), so the screen
+        /// colours it and the sentence can't disagree with the fight.
+        /// </summary>
+        public static string LineText(BonusLine line)
+        {
+            var b = line.Bonus;
+            var text = $"{Prefix(line.Source)}: +{Num(b.Percent)} % {Words(b.Stat)}";
+            if (b.If == null) return text;
+            text += " " + Condition(b.If);
+            if (line.AtTheMoment) return text;
+            return b.If.Test == "per_ally_with" && line.On
+                ? $"{text} (have {line.Allies}: +{Num(line.Percent)} %)"
+                : $"{text} (have {line.Allies})";
+        }
+
+        /// <summary>
+        /// One line of the list for a trigger the hero has: "Leader: At the start of the fight: fill its own turn meter by 50 %",
+        /// "Passive: At the start of the fight: Ward on itself for 2 turns, then Ward on Doc Nefer for 2 turns" (the named ally,
+        /// <see cref="TriggerLine.Named"/>). No ON or OFF: it happens during the fight.
+        /// </summary>
+        public static string LineText(TriggerLine line) =>
+            $"{Prefix(line.Source)}: {When(line.When)}: {TriggerPieces(line.Trigger, "itself", line.Named?.Name)}";
+
+        static string Prefix(BonusSource source) => source == BonusSource.Leader ? "Leader" : "Passive";
 
         /// <summary>The four trigger moments of 02 GDD 8.</summary>
         static string When(string when)
@@ -141,7 +177,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>The eight targets of 02 GDD 7.2. <paramref name="again"/>: the chosen hero was named by an earlier piece.</summary>
-        static string Who(string target, bool again, string self = "self")
+        static string Who(string target, bool again, string self = "self", string named = null)
         {
             switch (target)
             {
@@ -151,7 +187,7 @@ namespace HeroHQ.Screens
                 case "self": return self;
                 case "ally": return again ? "that ally" : "one ally";
                 case "all_allies": return "all allies";
-                case "most_hurt_ally": return "the most hurt ally";
+                case "most_hurt_ally": return named ?? "the most hurt ally";
                 case "next_enemy": return "the enemy who acts next";
                 default: throw new ArgumentException($"SkillText has no words for the target '{target}'.");
             }

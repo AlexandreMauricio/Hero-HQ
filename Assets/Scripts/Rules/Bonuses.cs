@@ -55,16 +55,49 @@ namespace HeroHQ.Rules
     }
 
     /// <summary>
+    /// One trigger a hero has in a given team (02 GDD 8, 17.2): the named leader's trigger that names this hero (it runs as
+    /// the hero's own) or a trigger of the hero's own passive. A line of team select's list with no ON or OFF: it fires during
+    /// the fight (P2b-10, 03 Architecture 8.3 C2).
+    /// </summary>
+    public class TriggerLine
+    {
+        internal TriggerLine(BonusSource source, HeroDef from, TriggerDef trigger, HeroDef named)
+        {
+            Source = source;
+            From = from;
+            Trigger = trigger;
+            Named = named;
+        }
+
+        public BonusSource Source { get; }
+
+        /// <summary>The hero whose leader skill or passive it is.</summary>
+        public HeroDef From { get; }
+
+        /// <summary>The trigger as written in the data: the moment and its pieces.</summary>
+        public TriggerDef Trigger { get; }
+
+        public string When => Trigger.When;
+
+        /// <summary>
+        /// The ally a "most hurt ally" piece lands on, when that is already known: at fight start nobody is hurt, so it is the
+        /// first of the hero's other four allies in square order (02 GDD 10.4, 10.6 q. 5; Ibis's Ward). Null for every other trigger.
+        /// </summary>
+        public HeroDef Named { get; }
+    }
+
+    /// <summary>
     /// One hero's bonuses for a given team and leader, and the final stats they give (02 GDD 8, 10.2, 10.6 q. 1–2).
     /// <see cref="Fight.Create"/> builds every fighter from this, so team select shows exactly what the fight uses.
     /// </summary>
     public class HeroBonuses
     {
-        internal HeroBonuses(HeroDef hero, int slot, IReadOnlyList<BonusLine> lines)
+        internal HeroBonuses(HeroDef hero, int slot, IReadOnlyList<BonusLine> lines, IReadOnlyList<TriggerLine> triggers)
         {
             Hero = hero;
             Slot = slot;
             Lines = lines;
+            Triggers = triggers;
         }
 
         public HeroDef Hero { get; }
@@ -72,6 +105,16 @@ namespace HeroHQ.Rules
 
         /// <summary>The leader's lines first, then the passive's, each in the order written.</summary>
         public IReadOnlyList<BonusLine> Lines { get; }
+
+        /// <summary>The leader's triggers that name this hero, then the passive's own, each in the order written (P2b-10).</summary>
+        public IReadOnlyList<TriggerLine> Triggers { get; }
+
+        /// <summary>
+        /// The number badge of team select (02 GDD 17.2, the Strike Force green count): the leader's lines for this hero (a stat
+        /// bonus that is ON, or a trigger) plus the counted passives that are ON. A passive that waits for a moment, or a
+        /// trigger of the hero's own passive, never counts.
+        /// </summary>
+        public int Badge => Lines.Count(l => l.On) + Triggers.Count(t => t.Source == BonusSource.Leader);
 
         /// <summary>The sum of the fixed lines that are ON for one stat (bonuses add, 02 GDD 8).</summary>
         public double Total(string stat) => Lines.Where(l => l.On && l.Stat == stat).Sum(l => l.Percent);
@@ -132,9 +175,22 @@ namespace HeroHQ.Rules
                         lines.Add(Line(BonusSource.Leader, leaderSkill, bonus, others));
                 foreach (var bonus in hero.Passive.Bonuses ?? new BonusDef[0])
                     lines.Add(Line(BonusSource.Passive, hero, bonus, others));
-                return new HeroBonuses(hero, slot, lines);
+                var triggers = new List<TriggerLine>();
+                foreach (var trigger in leaderSkill.Leader.Triggers ?? new TriggerDef[0])
+                    if (Matches(hero, trigger.Who))
+                        triggers.Add(new TriggerLine(BonusSource.Leader, leaderSkill, trigger, Named(trigger, others)));
+                foreach (var trigger in hero.Passive.Triggers ?? new TriggerDef[0])
+                    triggers.Add(new TriggerLine(BonusSource.Passive, hero, trigger, Named(trigger, others)));
+                return new HeroBonuses(hero, slot, lines, triggers);
             }).ToList();
         }
+
+        /// <summary>
+        /// Who a "most hurt ally" piece names at fight start (02 GDD 10.6 q. 5): nobody is hurt, so the first of the other four
+        /// in square order, as <c>Targeting</c> picks it (a tie goes to the lowest slot, the owner left out inside a trigger).
+        /// </summary>
+        static HeroDef Named(TriggerDef trigger, IReadOnlyList<HeroDef> others) =>
+            trigger.When == "fight_start" && trigger.Pieces.Any(p => p.Target == "most_hurt_ally") ? others.FirstOrDefault() : null;
 
         /// <summary>
         /// One bonus for one hero. A count condition is counted among the RECEIVING hero's other four allies

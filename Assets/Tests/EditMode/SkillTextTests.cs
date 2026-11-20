@@ -4,6 +4,7 @@ using System.Linq;
 using HeroHQ.Rules.Data;
 using HeroHQ.Screens;
 using Newtonsoft.Json;
+using HeroHQ.Rules;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -318,6 +319,95 @@ namespace HeroHQ.Tests
                     .Where(r => r != null);
                 foreach (var id in raw)
                     StringAssert.DoesNotContain(id, sentence, $"'{sentence}' shows the data name '{id}'");
+            }
+        }
+
+        // ---- P2b-10: team select's lines (03 Architecture 8.3 C2; 02 GDD 17.2) -------------------------------------------------------
+
+        static HeroBonuses ListFor(string heroId, string leader, params (string square, string hero)[] team)
+        {
+            var def = new TeamDef("t", "target", leader, team.ToDictionary(p => p.square, p => p.hero));
+            return Bonuses.Preview(data, def.Slots, def.Leader).Single(b => b.Hero.Id == heroId);
+        }
+
+        // the Greek strike (02 GDD 10.1): Halvard F2, Hori F4 · Skipjack B1, Strix B3, Kal B5, leader Skipjack
+        static readonly (string, string)[] GreekStrike = { ("F2", "halvard"), ("F4", "hori"), ("B1", "skipjack"), ("B3", "strix"), ("B5", "kal") };
+
+        [Test]
+        public void TheList_SaysTheLeadersHalfMeter_AndASkipjackDodgeThatIsOn()
+        {
+            var skipjack = ListFor("skipjack", "skipjack", GreekStrike);
+            Assert.AreEqual("Leader: At the start of the fight: fill its own turn meter by 50 %", SkillText.LineText(skipjack.Triggers.Single(t => t.Source == BonusSource.Leader)));
+            Assert.AreEqual("Passive: +5 % Dodge Chance for each other ally that is Greek (have 2: +10 %)", SkillText.LineText(skipjack.Lines.Single()));
+        }
+
+        [Test]
+        public void TheList_SaysAnOffLineWithWhatIsMissing_AndAnOnLineWithTheResult()
+        {
+            var kal = ListFor("kal", "skipjack", GreekStrike);
+            Assert.IsFalse(kal.Lines.Single().On);
+            Assert.AreEqual("Passive: +20 % Damage for each other ally that is Tech (have 0)", SkillText.LineText(kal.Lines.Single()));
+
+            var lit = ListFor("kal", "skipjack", ("F2", "thordis"), ("F4", "hori"), ("B1", "skipjack"), ("B3", "strix"), ("B5", "kal"));
+            Assert.IsTrue(lit.Lines.Single().On);
+            Assert.AreEqual("Passive: +20 % Damage for each other ally that is Tech (have 1: +20 %)", SkillText.LineText(lit.Lines.Single()));
+        }
+
+        [Test]
+        public void TheList_SaysALeaderStatBonus_AndAPassiveThatWaitsForAMoment()
+        {
+            var kal = ListFor("kal", "thordis", ("F2", "halvard"), ("F4", "hori"), ("B1", "strix"), ("B3", "kal"), ("B5", "thordis"));
+            Assert.AreEqual("Leader: +20 % Damage", SkillText.LineText(kal.Lines.First(l => l.Source == BonusSource.Leader)));
+
+            var strix = ListFor("strix", "thordis", ("F2", "halvard"), ("F4", "hori"), ("B1", "strix"), ("B3", "kal"), ("B5", "thordis"));
+            var first = strix.Lines.Single(l => l.AtTheMoment);
+            Assert.AreEqual("Passive: +100 % Crit Chance if it is this hero's first attack", SkillText.LineText(first));
+        }
+
+        [Test]
+        public void TheList_NamesIbisWardAlly_AndSaysHalvardsTauntAndHorisCounter()
+        {
+            var ibis = ListFor("ibis", "skipjack", ("F1", "doc_nefer"), ("F3", "hori"), ("F5", "thordis"), ("B2", "ibis"), ("B4", "halvard"));
+            Assert.AreEqual("Passive: At the start of the fight: Ward on itself for 2 turns, then Ward on Doc Nefer for 2 turns",
+                            SkillText.LineText(ibis.Triggers.Single(t => t.Source == BonusSource.Passive)));
+
+            var other = ListFor("ibis", "skipjack", ("F1", "halvard"), ("F3", "hori"), ("F5", "thordis"), ("B2", "ibis"), ("B4", "doc_nefer"));
+            StringAssert.Contains("Ward on Halvard for 2 turns", SkillText.LineText(other.Triggers.Single(t => t.Source == BonusSource.Passive)), "moving heroes changes who");
+
+            var halvard = ListFor("halvard", "skipjack", GreekStrike);
+            Assert.AreEqual("Passive: When an ally falls below half Health: Taunt on itself for 1 turn", SkillText.LineText(halvard.Triggers.Single()));
+            var hori = ListFor("hori", "skipjack", GreekStrike);
+            Assert.AreEqual("Passive: At the start of its turn: Counter on itself for 1 turn", SkillText.LineText(hori.Triggers.Single()));
+        }
+
+        [Test]
+        public void TheCardsLeaderAndPassiveSentences_AreUnchangedByTheSharedPieces()
+        {
+            // P2b-03's words, still: the trigger code is shared with the list now
+            Assert.AreEqual("At the start of the fight, every Greek ally: fill their own turn meter by 50 %", SkillText.LeaderSentence(data.Heroes["skipjack"].Leader));
+            StringAssert.Contains("When an ally falls below half Health: Taunt on itself for 1 turn", SkillText.PassiveSentence(data.Heroes["halvard"].Passive));
+            StringAssert.Contains("Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns", SkillText.PassiveSentence(data.Heroes["ibis"].Passive));
+        }
+
+        [Test]
+        public void EveryLineOfEveryRealHero_OnAnyTeam_HasWords_AndNoDataNameShows()
+        {
+            var rng = new System.Random(3);
+            for (var i = 0; i < 30; i++)
+            {
+                var heroes = data.Heroes.Keys.OrderBy(_ => rng.Next()).Take(5).ToList();
+                var squares = Board.Squares.OrderBy(_ => rng.Next()).Take(5).ToList();
+                var team = new TeamDef("t", "target", heroes[0], Enumerable.Range(0, 5).ToDictionary(k => squares[k], k => heroes[k]));
+                foreach (var b in Bonuses.Preview(data, team.Slots, team.Leader))
+                {
+                    var lines = b.Lines.Select(SkillText.LineText).Concat(b.Triggers.Select(SkillText.LineText)).ToList();
+                    foreach (var text in lines)
+                    {
+                        StringAssert.DoesNotContain("_", text, text);
+                        StringAssert.DoesNotContain("null", text, text);
+                        StringAssert.DoesNotContain("most hurt", text, "fight start names who: " + text);
+                    }
+                }
             }
         }
     }
