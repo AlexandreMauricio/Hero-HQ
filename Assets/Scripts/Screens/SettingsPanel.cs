@@ -182,13 +182,22 @@ namespace HeroHQ.Screens
                 optionFrames[i].color = i == (int)setting ? BattleView.Blue : BattleView.Grey;
         }
 
-        /// <summary>Opens the panel. <paramref name="fightOver"/> (the result is showing) leaves out "The fight is paused." (R43 h).</summary>
-        public void Show(CutInSetting current, bool fightOver = false)
+        /// <summary>
+        /// Opens the panel. <paramref name="fightOver"/> (the result is showing) leaves out "The fight is paused." (R43 h).
+        /// <paramref name="teamSelect"/> (P2b-11, 03 8.10): Cut-ins only, as there is no fight to resume or quit; the Resume button
+        /// reads "Close" and Quit fight is hidden (reading R49 c).
+        /// </summary>
+        public void Show(CutInSetting current, bool fightOver = false, bool teamSelect = false)
         {
             ShowChoice(current);
-            PausedNote.gameObject.SetActive(!fightOver);
+            PausedNote.gameObject.SetActive(!fightOver && !teamSelect);
+            QuitButton.gameObject.SetActive(!teamSelect);
+            ResumeText.text = teamSelect ? CloseWords : "Resume";
             Panel.SetActive(true);
         }
+
+        /// <summary>What the Resume button reads on team select, where it only closes the panel.</summary>
+        public const string CloseWords = "Close";
 
         public void Hide() => Panel.SetActive(false);
     }

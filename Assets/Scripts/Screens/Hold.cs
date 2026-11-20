@@ -75,6 +75,12 @@ namespace HeroHQ.Screens
             Started?.Invoke();
         }
 
+        /// <summary>P2b-11: a drag started (<see cref="Drag"/>): the hold that was counting stops, as when the finger slides off.</summary>
+        public void Cancel()
+        {
+            if (Waiting) pressed = false;
+        }
+
         public void Release()
         {
             pressed = false;

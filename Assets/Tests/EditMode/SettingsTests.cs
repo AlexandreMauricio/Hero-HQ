@@ -310,7 +310,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void QuitFight_MidCutIn_RemovesTheCutIn_StartsANewFight_AndLeavesTheClockRunning()
+        public void QuitFight_MidCutIn_RemovesTheCutIn_GoesToTeamSelect_AndLeavesTheClockRunning()
         {
             screen.Data = Real();
             var oldFight = RealFight();
@@ -328,7 +328,9 @@ namespace HeroHQ.Tests
             Assert.AreEqual(0, View.Banner.childCount, "the banner is gone");
             Assert.IsFalse(screen.SettingsOpen);
             Assert.IsFalse(View.End.activeSelf);
-            Assert.AreNotSame(oldFight, View.Fight, "a new fight is on the field");
+            // P2b-11 (changed on purpose, 03 8.3 C4): Quit fight goes to team select, which waits for Start fight; no new fight yet.
+            Assert.IsTrue(screen.TeamSelect.Visible, "team select is up");
+            Assert.IsFalse(screen.StartPressed);
             Assert.IsFalse(View.ButtonsShown);
             Assert.AreEqual(new Vector2(0, -BattleView.ButtonHideDrop), View.ButtonsBox.anchoredPosition);
         }

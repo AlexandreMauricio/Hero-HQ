@@ -16,6 +16,8 @@ namespace HeroHQ.Screens
     // P2b-04: a tap on a hero you can't pick shakes it; the view slides the buttons in on your choice and out on your commit.
     // P2b-05: the gear opens the settings panel, which pauses the game (Time.timeScale 0); Cut-ins is kept in PlayerPrefs.
     // P2b-06: the fight ends on the result panel (VICTORY or DEFEAT, the turns, your heroes standing, one Play again button).
+    // P2b-11: the scene holds three screens, shown and hidden by this one script: team select (TeamSelectView, driving
+    // TeamPicker) → the fight → the result → team select again, with the same five kept in memory. The enemy is always enemy_crew.
     public class BattleScreen : MonoBehaviour
     {
         [Header("The six data files (set by BattleSceneBuilder)")]
@@ -63,17 +65,21 @@ namespace HeroHQ.Screens
 
         public const string CutInSettingKey = "cutin_setting";
 
-        // Phase 2a's fixed teams (04 Phases, OWNER 2026-11-17): the Greek strike against the crew. Team select is 2b.
-        const string PlayerTeam = "greek_strike", EnemyTeam = "enemy_crew";
+        /// <summary>The rival is always the crew in the first playable (03 Architecture 8.3 C4); your five come from team select.</summary>
+        public const string EnemyTeam = "enemy_crew";
 
         /// <summary>The six files, loaded by <c>Start</c>. Public to set so a test can start fights without the scene.</summary>
         public GameData Data { get; set; }
         public BattleView View { get; private set; }
+        /// <summary>Team select's view (P2b-11), over the battle while you pick.</summary>
+        public TeamSelectView TeamSelect { get; private set; }
+        /// <summary>Your five as placed on team select: made empty the first time and kept until the game closes (Q13; 03 8.5).</summary>
+        public TeamPicker Picker { get; private set; }
 
         Fight fight;
         Playback playback;
         int turns;
-        bool playAgainPressed;
+        bool playAgainPressed, startPressed;
 
         void Start()
         {
@@ -103,6 +109,12 @@ namespace HeroHQ.Screens
             View.Settings.ResumeTapped = Resume;
             View.Settings.QuitTapped = QuitFight;
             View.Settings.CutInChosen = ChooseCutIn;
+
+            TeamSelect = new TeamSelectView { ArtFor = FigureLook };
+            TeamSelect.Build(View.SafeArea, View.Card.Root.transform);
+            TeamSelect.StartTapped = StartFight;
+            TeamSelect.HeroHeld = HoldTeamHero;
+            TeamSelect.HoldEnded = EndHold;
         }
 
         // The panel pauses the game; if the screen goes while it is open (the scene closes), time must not stay stopped.
@@ -122,14 +134,19 @@ namespace HeroHQ.Screens
         // while the fight waits (see the Glossary).
         IEnumerator Run()
         {
-            var players = Data.Teams[PlayerTeam];
             var enemies = Data.Teams[EnemyTeam];
             var barLength = (int)Data.Tuning["turn_bar_length"];
             while (true)
             {
+                // P2b-11: team select first; Start fight (five placed) carries on.
+                ShowTeamSelect();
+                yield return new WaitUntil(() => startPressed);
+                var players = Picker.ToTeam();
+                TeamSelect.Hide();
+
                 // A new seed every fight, printed in the corner and the Console so a strange fight can be replayed.
                 var seed = Random.Range(1, 1000000);
-                Debug.Log($"Battle: {PlayerTeam} against {EnemyTeam}, seed {seed}");
+                Debug.Log($"Battle: {Describe(players)} against {EnemyTeam}, seed {seed}");
                 fight = Fight.Create(Data, players, enemies, seed);
                 PlayerLeaderId = players.Leader;
                 EnemyLeaderId = enemies.Leader;
@@ -168,8 +185,54 @@ namespace HeroHQ.Screens
 
                 Debug.Log($"Battle: {fight.Outcome} after {turns} turns (seed {seed})");
                 ShowResult();
-                yield return new WaitUntil(() => playAgainPressed);    // Play again starts a new fight (a new seed, the same two teams)
+                yield return new WaitUntil(() => playAgainPressed);    // Play again goes back to team select, the same five on the same squares
             }
+        }
+
+        // "kal@F2, …, leader kal": the team in the Console line, so a strange fight can be set up again.
+        static string Describe(TeamDef team) =>
+            string.Join(", ", team.Squares.Select((square, i) => $"{team.Slots[i]}@{square}")) + $", leader {team.Leader}";
+
+        // ---- team select (P2b-11; 02 GDD 17.2; 03 Architecture 8.3 C3 + C4) -----------------------------------------------
+
+        /// <summary>
+        /// Team select comes up over the battle: the result and anything left of a fight go, and the picker (empty the first time,
+        /// then your last five on the same squares with the same leader) is drawn. Public so a test can open it.
+        /// </summary>
+        public void ShowTeamSelect()
+        {
+            if (Data == null) throw new System.InvalidOperationException("Team select needs the data files.");
+            if (Picker == null) Picker = new TeamPicker(Data);
+            startPressed = false;
+            CardOf = null;
+            View.HideHold();
+            View.ClearShow();
+            View.Result.Hide();
+            View.HideButtons(slide: false);
+            View.ShowActing(null);
+            TeamSelect.Show(Picker, Data);
+        }
+
+        /// <summary>Start fight with five placed: the loop makes the fight from <see cref="TeamPicker.ToTeam"/>.</summary>
+        public void StartFight()
+        {
+            if (SettingsOpen || TeamSelect == null || !TeamSelect.Visible || Picker == null || !Picker.CanStart) return;
+            startPressed = true;
+        }
+
+        /// <summary>Start fight was pressed and the loop has not yet made the fight.</summary>
+        public bool StartPressed => startPressed;
+
+        /// <summary>
+        /// A hold on a roster card or a placed hero (17.1): their card opens, with this team's final stats if placed, and the
+        /// leader skill if they hold the crown. Nothing is placed or picked up.
+        /// </summary>
+        public void HoldTeamHero(string heroId)
+        {
+            if (SettingsOpen || Data == null || Picker == null) return;
+            var hero = TeamSelect.FighterOf(heroId);
+            CardOf = hero;
+            View.ShowCard(HeroCard.Of(Data, hero, Picker.IsPlaced(heroId) && Picker.Leader == heroId));
         }
 
         // ---- the result (P2b-06; 02 GDD 17.8; 03 Architecture 8.1 A6, R34) --------------------------------------------------
@@ -191,7 +254,7 @@ namespace HeroHQ.Screens
             View.ShowEnd(fight.Outcome, turns, standing, fight.Players.Count, PlayAgain);
         }
 
-        /// <summary>The Play again button: the loop starts a new fight with a new seed (team select takes over in P2b-11).</summary>
+        /// <summary>The Play again button: the loop goes back to team select with the same five (P2b-11).</summary>
         public void PlayAgain() => playAgainPressed = true;
 
         /// <summary>The result's button was pressed and the loop has not yet started the next fight.</summary>
@@ -311,7 +374,8 @@ namespace HeroHQ.Screens
             CardOf = null;
             View.HideHold();
             Time.timeScale = 0;
-            View.Settings.Show(CutInSetting, fightOver: View.Result.gameObject.activeSelf);
+            View.Settings.Show(CutInSetting, fightOver: View.Result.gameObject.activeSelf,
+                               teamSelect: TeamSelect != null && TeamSelect.Visible);
         }
 
         /// <summary>Resume: the panel closes and the game runs again. Nothing else moves (the buttons are not slid again).</summary>
@@ -331,7 +395,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// Quit fight (17.8): the fight ends with no result and a new one starts (team select takes over in P2b-11). Every
+        /// Quit fight (17.8): the fight ends with no result and team select comes back with the same five (P2b-11). Every
         /// wait stops with the coroutines, a cut-in or banner on screen goes, nothing is armed, and the clock runs again.
         /// The new fight puts the buttons away at once, so it starts with them hidden until your first choice (03 8.10).
         /// </summary>
@@ -354,7 +418,7 @@ namespace HeroHQ.Screens
             View.HideHold();
             View.ClearShow();
             View.HideButtons(slide: false);
-            if (Data != null) StartCoroutine(Run());   // a test with no data has no fight to start
+            if (Data != null) StartCoroutine(Run());   // back to team select (a test with no data has none to show)
         }
 
         // ---- holds (P2b-03; 02 GDD 17.1, 17.4, 17.5; 03 Architecture 8.1 A3) ------------------------------------------
