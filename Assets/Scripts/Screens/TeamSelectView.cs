@@ -203,7 +203,7 @@ namespace HeroHQ.Screens
             BoardHold.Down = screen => pressedAt = ToBoard(screen);
             BoardHold.Started = () =>
             {
-                var hero = Picker?.HeroAt(SquareAt(pressedAt));
+                var hero = HeroUnder(pressedAt);   // K2: the hero under the finger, not the nearest ring's
                 if (hero != null) HeroHeld?.Invoke(hero);
             };
             BoardHold.Ended = () => HoldEnded?.Invoke();
@@ -215,7 +215,7 @@ namespace HeroHQ.Screens
             });
             BoardDrag.Began = screen =>
             {
-                var hero = Picker?.HeroAt(SquareAt(ToBoard(screen)));
+                var hero = HeroUnder(ToBoard(screen));
                 return hero != null && BeginDrag(hero, screen);
             };
             BoardDrag.Moved = MoveGhost;
@@ -622,7 +622,9 @@ namespace HeroHQ.Screens
         /// <summary>A tap on the board at a board point (x from the middle, y down from the top). Far from every ring it does nothing.</summary>
         public void TapBoard(Vector2 point)
         {
-            var square = SquareAt(point);
+            // Nothing in your hand: a tap on a placed hero picks them up (17.2), so it means the hero under the finger (K2).
+            // A hero in your hand: the tap chooses a square, by the nearest ring (17.3.1).
+            var square = Picker.Held == null ? Picker.SquareOf(HeroUnder(point)) : SquareAt(point);
             if (square == null || !Picker.TapSquare(square)) return;
             Redraw();
             if (Picker.Held != null && Picker.HeldFrom == square) ScrollTo(square);
@@ -679,6 +681,39 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
+        /// The placed hero a press at this board point is on (a hold, the start of a drag, a tap with nothing in your hand; K2,
+        /// 2026-11-20): the body under the finger, the nearest first (drawn on top), then a name tag, the nearest first; else the
+        /// hero on the square <see cref="SquareAt"/> gives. A tall near figure stands over the rings of squares behind it, so the
+        /// nearest ring alone can mean another hero (a hold on Kal on B5 opened the card of a hero on F1).
+        /// </summary>
+        public string HeroUnder(Vector2 point)
+        {
+            if (Picker == null || places.Count == 0) return null;
+            var nearFirst = Picker.Squares.OrderByDescending(s => places[s].feet.y).ToList();
+            foreach (var square in nearFirst)
+                if (BodyOf(square).Contains(point)) return Picker.HeroAt(square);
+            foreach (var square in nearFirst)
+                if (TagOf(square).Contains(point)) return Picker.HeroAt(square);
+            return Picker.HeroAt(SquareAt(point));
+        }
+
+        // A placed hero's body (0.38 H wide, feet to head) and name tag, as board rects (x from the middle, y down from the top).
+        Rect BodyOf(string square)
+        {
+            var (feet, scale) = places[square];
+            var h = HeroFigure.BaseHeight * scale;
+            var w = HeroFigure.BodyShare * h;
+            return new Rect(feet.x - w / 2, feet.y - h, w, h);
+        }
+
+        Rect TagOf(string square)
+        {
+            var (feet, scale) = places[square];
+            var h = HeroFigure.BaseHeight * scale;
+            return new Rect(feet.x - TagWidth / 2, feet.y - h - TagGap - TagHeight, TagWidth, TagHeight);
+        }
+
+        /// <summary>
         /// The square a tap or a drop at this board point means (17.3.1 <i>Team select</i>): the square whose ring centre is nearest,
         /// within 120 px, empty or not. Farther from every ring, a placed hero whose body or name tag is under the finger (the nearer
         /// one when two overlap; reading R49 a, so a tap on a head or a tag still means that hero). Else null.
@@ -697,14 +732,7 @@ namespace HeroHQ.Screens
             }
             if (best != null || Picker == null) return best;
             foreach (var square in Picker.Squares.OrderByDescending(s => places[s].feet.y))   // nearest (drawn on top) first
-            {
-                var (feet, scale) = places[square];
-                var h = HeroFigure.BaseHeight * scale;
-                var w = HeroFigure.BodyShare * h;
-                var body = new Rect(feet.x - w / 2, feet.y - h, w, h);
-                var tag = new Rect(feet.x - TagWidth / 2, feet.y - h - TagGap - TagHeight, TagWidth, TagHeight);
-                if (body.Contains(point) || tag.Contains(point)) return square;
-            }
+                if (BodyOf(square).Contains(point) || TagOf(square).Contains(point)) return square;
             return null;
         }
     }

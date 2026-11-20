@@ -382,6 +382,84 @@ namespace HeroHQ.Tests
             Assert.AreEqual("strix", Picker.Held, "a short press is a tap on B3");
         }
 
+        // ---- K2 (owner's first look, 2026-11-20): a hold on Kal opened Halvard's card ---------------------------------
+
+        // The hero whose body (0.38 H wide, feet to head) is under a board point, the nearest (drawn on top) first; null for none.
+        string BodyUnder(Vector2 point) => Picker.Squares
+            .OrderByDescending(s => View.Places()[s].feet.y)
+            .Where(s =>
+            {
+                var (feet, scale) = View.Places()[s];
+                var h = HeroFigure.BaseHeight * scale;
+                var w = HeroFigure.BodyShare * h;
+                return new Rect(feet.x - w / 2, feet.y - h, w, h).Contains(point);
+            })
+            .Select(Picker.HeroAt).FirstOrDefault();
+
+        void Place(TeamDef team)
+        {
+            foreach (var placed in Picker.Squares.ToList()) Picker.Remove(placed);
+            foreach (var pair in team.Placed) Picker.Drop(pair.Value, pair.Key);
+            View.Redraw();
+        }
+
+        static IEnumerable<string> TargetTeams => new[] { "greek_strike", "healing_wall", "outlaw_burn", "enemy_crew" };
+
+        [Test]
+        public void AHoldOnAHerosBody_OpensThatHerosCard_NotTheHeroOnARingBehindThem([ValueSource(nameof(TargetTeams))] string teamId)
+        {
+            Place(Real().Teams[teamId]);
+            foreach (var square in Picker.Squares.ToList())
+            {
+                var (feet, scale) = View.Places()[square];
+                foreach (var share in new[] { 0.2f, 0.5f, 0.8f })
+                {
+                    var point = feet - new Vector2(0, share * HeroFigure.BaseHeight * scale);
+                    var expected = BodyUnder(point);   // the hero itself, or a nearer one standing over it
+                    Assert.IsNotNull(expected, "set-up: the point is on a body");
+                    View.PressBoard(point);
+                    View.BoardHold.Tick(Hold.Seconds + 0.01f);
+                    Assert.IsTrue(screen.View.Card.Visible, $"{teamId}: a hold on {Picker.HeroAt(square)}@{square} at {share} H opens a card");
+                    Assert.AreEqual(Real().Heroes[expected].Name, screen.View.Card.Showing.Name,
+                                    $"{teamId}: a hold on {Picker.HeroAt(square)}@{square} at {share} H");
+                    View.BoardHold.Release();
+                    View.BoardButton.onClick.Invoke();   // the click after the hold does nothing
+                    Assert.IsNull(Picker.Held);
+                }
+            }
+        }
+
+        [Test]
+        public void TheOwnersCase_AHoldOnABackHeroInFrontOfF1_IsThatHero()
+        {
+            // The Healing wall: Halvard on F1 stands behind Doc Nefer on B4; F1's ring is the nearest to Doc Nefer's chest.
+            Place(Real().Teams["healing_wall"]);
+            Assert.AreEqual("halvard", Picker.HeroAt("F1"));
+            Assert.AreEqual("doc_nefer", Picker.HeroAt("B4"));
+            var (feet, scale) = View.Places()["B4"];
+            var chest = feet - new Vector2(0, 0.5f * HeroFigure.BaseHeight * scale);
+            Assert.AreEqual("F1", View.SquareAt(chest), "set-up: the nearest ring to her chest is F1's");
+
+            View.PressBoard(chest);
+            View.BoardHold.Tick(Hold.Seconds + 0.01f);
+            Assert.AreEqual("Doc Nefer", screen.View.Card.Showing.Name);
+            View.BoardHold.Release();
+        }
+
+        [Test]
+        public void WithNothingHeld_ATapOnAHerosBody_PicksThatHeroUp_AndWithAHeroHeld_ItStillGoesToTheNearestRing()
+        {
+            Place(Real().Teams["healing_wall"]);
+            var (feet, scale) = View.Places()["B4"];
+            var chest = feet - new Vector2(0, 0.5f * HeroFigure.BaseHeight * scale);
+
+            View.TapBoard(chest);
+            Assert.AreEqual("doc_nefer", Picker.Held, "picked up the hero under the finger");
+            View.TapBoard(chest);
+            Assert.AreEqual("halvard", Picker.HeroAt("B4"), "holding Doc Nefer, the same tap chooses F1's ring: a swap with Halvard (17.3.1)");
+            Assert.AreEqual("doc_nefer", Picker.HeroAt("F1"));
+        }
+
         // ---- the bonus list --------------------------------------------------------------------------------------------
 
         [Test]
