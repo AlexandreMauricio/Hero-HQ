@@ -89,11 +89,20 @@ namespace HeroHQ.Screens
         /// </summary>
         public string Leader => chosenLeader ?? Slots.FirstOrDefault();
 
-        /// <summary>A tap on a placed hero's crown makes them the leader. Does nothing for a hero in the roster.</summary>
-        public bool TapCrown(string hero)
+        /// <summary>True once a leader was chosen on purpose; false while the leader is only the default (02 GDD 17.2: the
+        /// panel and the hint bar then say "Drag a hero here to lead").</summary>
+        public bool LeaderChosen => chosenLeader != null;
+
+        /// <summary>
+        /// The leader spot (02 GDD 17.2, OWNER grill Q7; P2b-11b): a placed hero dropped there, or lifted and then the spot
+        /// tapped, becomes the leader and <b>stays on their square</b> (only the crown moves). The hand is empty afterwards.
+        /// Does nothing for a hero in the roster (a roster card dropped on the spot is ignored).
+        /// </summary>
+        public bool MakeLeader(string hero)
         {
-            if (!IsPlaced(hero)) return false;
+            if (hero == null || !IsPlaced(hero)) return false;
             chosenLeader = hero;
+            Held = null;
             return true;
         }
 

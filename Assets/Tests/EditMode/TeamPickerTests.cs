@@ -317,7 +317,7 @@ namespace HeroHQ.Tests
                     case 1: p.TapSquare(square); break;
                     case 2: p.Drop(hero, square); break;
                     case 3: p.Remove(square); break;
-                    case 4: p.TapCrown(hero); break;
+                    case 4: p.MakeLeader(hero); break;
                     default: p.TapSquare(square); p.TapSquare(Board.Squares[rng.Next(10)]); break;
                 }
 
@@ -379,28 +379,50 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TapACrown_ChangesTheLeader_AndAnUnplacedHeroCantBeCrowned()
+        public void MakeLeader_ChangesTheLeader_AndAnUnplacedHeroCantLead()
         {
             var p = Placed(("kal", "F1"), ("ibis", "F4"));
-            Assert.IsTrue(p.TapCrown("ibis"));
+            Assert.IsTrue(p.MakeLeader("ibis"));
             Assert.AreEqual("ibis", p.Leader);
-            Assert.IsFalse(p.TapCrown("hori"), "in the roster");
+            Assert.IsFalse(p.MakeLeader("hori"), "in the roster");
             Assert.AreEqual("ibis", p.Leader);
             p.Drop("ibis", "B5");
             Assert.AreEqual("ibis", p.Leader, "a moved leader keeps the crown");
         }
 
         [Test]
+        public void MakeLeader_LeavesTheHeroOnTheirSquare_EmptiesTheHand_AndLeaderChosenTellsDefaultFromChosen()
+        {
+            // P2b-11b (02 GDD 17.2, OWNER grill Q7): the leader spot moves only the crown.
+            var p = Placed(("kal", "F1"), ("ibis", "B4"));
+            Assert.AreEqual("kal", p.Leader);
+            Assert.IsFalse(p.LeaderChosen, "only the default");
+            Assert.IsTrue(p.TapSquare("B4"), "lift Ibis");
+            Assert.AreEqual("ibis", p.Held);
+            Assert.IsTrue(p.MakeLeader(p.Held), "tap, then the spot");
+            Assert.AreEqual("ibis", p.Leader);
+            Assert.IsTrue(p.LeaderChosen);
+            Assert.AreEqual("B4", p.SquareOf("ibis"), "stays on their square");
+            Assert.IsNull(p.Held, "the hand is empty");
+
+            Assert.IsTrue(p.TapRoster("hori"));
+            Assert.IsFalse(p.MakeLeader(p.Held), "a roster hero can't lead");
+            Assert.AreEqual("hori", p.Held, "nothing changed");
+            Assert.IsFalse(p.MakeLeader(null));
+            Assert.AreEqual("ibis", p.Leader);
+        }
+
+        [Test]
         public void ALeaderWhoGoesBackToTheRoster_LosesTheCrown_EvenWhenPlacedAgain()
         {
             var p = Placed(("kal", "F1"), ("ibis", "F4"));
-            p.TapCrown("ibis");
+            p.MakeLeader("ibis");
             p.Remove("F4");
             Assert.AreEqual("kal", p.Leader);
             p.Drop("ibis", "F4");
             Assert.AreEqual("kal", p.Leader, "Ibis is not leader any more");
 
-            p.TapCrown("kal");
+            p.MakeLeader("kal");
             p.Drop("hori", "F1");                       // swaps Kal out
             Assert.AreEqual("hori", p.Leader, "the new first placed hero");
         }
@@ -409,7 +431,7 @@ namespace HeroHQ.Tests
         public void ASwapBetweenTwoPlacedHeroes_KeepsTheCrownOnItsHero()
         {
             var p = Placed(("kal", "F1"), ("ibis", "F4"));
-            p.TapCrown("ibis");
+            p.MakeLeader("ibis");
             p.Drop("kal", "F4");
             Assert.AreEqual("ibis", p.Leader);
             Assert.AreEqual("F1", p.SquareOf("ibis"));
@@ -474,7 +496,7 @@ namespace HeroHQ.Tests
         public void ToTeam_NamesTheSquaresAndTheLeader_InSquareOrder()
         {
             var p = Five();
-            p.TapCrown("thordis");
+            p.MakeLeader("thordis");
             var team = p.ToTeam();
             Assert.AreEqual("thordis", team.Leader);
             Assert.AreEqual(new[] { "F1", "F3", "F5", "B2", "B4" }, team.Squares.ToArray());
@@ -496,7 +518,7 @@ namespace HeroHQ.Tests
             // the Greek strike: Halvard F2, Hori F4 · Skipjack B1, Strix B3, Kal B5, leader Skipjack (teams.json, 02 GDD 10.1)
             var p = Placed(("kal", "B5"), ("halvard", "F2"), ("strix", "B3"), ("hori", "F4"), ("skipjack", "B1"));
             Assert.AreEqual("halvard", p.Leader, "the default is the first in square order");
-            p.TapCrown("skipjack");
+            p.MakeLeader("skipjack");
             var picked = p.ToTeam();
             var fromData = data.Teams["greek_strike"];
             CollectionAssert.AreEquivalent(fromData.Placed, picked.Placed);
@@ -518,7 +540,7 @@ namespace HeroHQ.Tests
             {
                 var p = New();
                 foreach (var pair in team.Placed) p.Drop(pair.Value, pair.Key);
-                p.TapCrown(team.Leader);
+                p.MakeLeader(team.Leader);
                 var a = Fight.Create(data, p.ToTeam(), data.Teams["enemy_crew"], 5);
                 var b = Fight.Create(data, team, data.Teams["enemy_crew"], 5);
                 Assert.AreEqual(b.StartEvents.Select(e => e.ToString()).ToArray(), a.StartEvents.Select(e => e.ToString()).ToArray(), team.Id);
@@ -533,11 +555,11 @@ namespace HeroHQ.Tests
         public void TheBonuses_AreInSquareOrder_AndFollowTheLeaderAndTheSquares()
         {
             var p = Placed(("kal", "B5"), ("halvard", "F2"), ("strix", "B3"), ("hori", "F4"), ("skipjack", "B1"));
-            p.TapCrown("skipjack");
+            p.MakeLeader("skipjack");
             CollectionAssert.AreEqual(new[] { "halvard", "hori", "skipjack", "strix", "kal" }, p.Bonuses.Select(b => b.Hero.Id).ToArray());
             CollectionAssert.AreEqual(new[] { 0, 0, 2, 1, 1 }, p.Bonuses.Select(b => b.Badge).ToArray(), "02 GDD 17.2's worked example");
 
-            p.TapCrown("halvard");
+            p.MakeLeader("halvard");
             CollectionAssert.AreEqual(new[] { 2, 2, 3, 0, 0 }, p.Bonuses.Select(b => b.Badge).ToArray(),
                                       "Halvard leads: Health and Armor +15 % are two lines for each Hero (Halvard, Hori, Skipjack; Skipjack's Dodge passive is a third); Strix and Kal are not Heroes");
         }

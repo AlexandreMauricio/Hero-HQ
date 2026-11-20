@@ -11,9 +11,10 @@ using UnityEngine.UI;
 
 namespace HeroHQ.Tests
 {
-    // P2b-11 (03 Architecture 8.10, 8.3 C3 + C4; 02 GDD 17.2, 17.3.1 *Team select*): the team select view drawn over the battle,
-    // driving TeamPicker, and the flow team select → fight → result → team select in the one scene. Taps, drops and holds are
-    // called as methods (no mouse), as the battle's tap tests do; the placing rules themselves are TeamPickerTests'.
+    // P2b-11 and P2b-11b (03 Architecture 8.10; 02 GDD 17.2, OWNER Squad Assembly grill Q1–Q12): team select as a card grid,
+    // drawn over the battle and driving TeamPicker, and the flow team select → fight → result → team select in the one scene.
+    // Taps, drops and holds are called as methods (no mouse), as the battle's tap tests do; the placing rules themselves are
+    // TeamPickerTests', the synergy rows' words SynergiesTests'.
     public class TeamSelectViewTests
     {
         GameObject root;
@@ -48,60 +49,73 @@ namespace HeroHQ.Tests
             if (root != null) Object.DestroyImmediate(root);
         }
 
-        Vector2 Ring(string square) => View.Places()[square].feet;
-
-        // The Greek strike as teams.json places it, by tap, tap; then its leader's crown.
+        // The Greek strike as teams.json places it, by tap, tap; then its leader by tap on their card and tap on the spot.
         TeamDef PlaceGreekStrike()
         {
             var team = Real().Teams["greek_strike"];
             foreach (var pair in team.Placed)
             {
                 View.TapRoster(pair.Value);
-                View.TapBoard(Ring(pair.Key));
+                View.TapSlot(pair.Key);
             }
-            View.TapCrown(team.Leader);
+            View.TapSlot(team.Placed.Single(p => p.Value == team.Leader).Key);
+            View.TapLeaderSpot();
             return team;
         }
 
         TeamSelectView.Card CardOf(string hero) => View.Cards.Single(c => c.Hero == hero);
+        TeamSelectView.Slot SlotOf(string hero) => View.Slots[Picker.SquareOf(hero)];
+        int RowOf(string tag) => View.Rows.ToList().FindIndex(r => r.Data.Tag == tag);
+
+        static Vector2 ScreenPoint(RectTransform rect) => RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
 
         // ---- the first open, the roster, Start fight -----------------------------------------------------------------
 
         [Test]
-        public void TheFirstOpen_IsEmpty_TheRosterShowsTheEightHeroes_AndStartFightIsGreyWithPick5More()
+        public void TheFirstOpen_IsEmpty_TheRosterShowsTheEight_TheTenCardsShowPlusAndTheirName_AndStartIsGrey()
         {
             Assert.IsTrue(View.Visible);
             Assert.AreEqual(0, Picker.Count, "starts empty (Q13)");
             CollectionAssert.AreEqual(Real().Heroes.Keys.ToList(), View.Cards.Select(c => c.Hero).ToList(), "the eight of heroes.json, in its order");
-            Assert.AreEqual(8, View.Cards.Count);
             foreach (var card in View.Cards)
             {
                 Assert.AreEqual(Real().Heroes[card.Hero].ShortName, card.Name.text);
                 Assert.AreEqual(1f, card.Group.alpha, "nobody placed: nobody dimmed");
                 Assert.GreaterOrEqual(card.Rect.sizeDelta.y, 144f, "a roster card is a button: at least 144 px (17.1)");
-                Assert.GreaterOrEqual(card.Rect.sizeDelta.x, 144f);
+                Assert.IsTrue(card.ClassIcon.activeSelf, "class icon (Q2)");
+                Assert.IsFalse(card.Check.activeSelf, "no check mark until placed");
             }
-            Assert.AreEqual(10, View.Empty.Count, "ten dashed rings");
+            CollectionAssert.AreEqual(Board.Squares, View.Slots.Keys.ToList(), "ten cards, F1–F5 then B1–B5");
+            foreach (var slot in View.Slots.Values)
+            {
+                Assert.IsNull(slot.Hero);
+                Assert.AreEqual("+", slot.Plus.text);
+                Assert.AreEqual(slot.Square, slot.EmptyName.text);
+                Assert.IsFalse(slot.Glow.gameObject.activeSelf);
+            }
             Assert.AreEqual("Pick 5 more", View.StartText.text);
             Assert.AreNotEqual(BattleView.Green, View.StartFrame.color, "grey, not green");
-            Assert.AreEqual(BattleView.MissGrey, View.StartText.color);
-
             View.StartButton.onClick.Invoke();
             Assert.IsFalse(screen.StartPressed, "grey: nothing starts");
+            Assert.AreEqual("No leader yet", View.LeaderName.text);
+            CollectionAssert.IsEmpty(View.Rows);
         }
 
         [Test]
-        public void APlacedHero_IsDimmedInTheRoster_WithTheirSquaresName()
+        public void APlacedHero_IsDimmedInTheRoster_WithTheirSquaresName_AndACheck_AndStandsOnTheirCard()
         {
             View.TapRoster("kal");
             Assert.AreEqual(BattleView.Gold, CardOf("kal").Frame.color, "held: lit");
-            View.TapBoard(Ring("B5"));
+            View.TapSlot("B5");
 
             var kal = CardOf("kal");
             Assert.AreEqual("B5", Picker.SquareOf("kal"));
             Assert.Less(kal.Group.alpha, 1f, "dimmed");
             Assert.AreEqual("B5", kal.Note.text);
-            Assert.AreEqual(1f, CardOf("strix").Group.alpha);
+            Assert.IsTrue(kal.Check.activeSelf);
+            Assert.AreEqual("kal", View.Slots["B5"].Hero);
+            Assert.AreEqual(Real().Heroes["kal"].ShortName, View.Slots["B5"].Name.text);
+            Assert.IsNull(View.Slots["B5"].Plus);
             Assert.AreEqual("Pick 4 more", View.StartText.text);
         }
 
@@ -120,199 +134,231 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEqual(team.Slots, picked.Slots);
         }
 
-        // ---- the board: 0.9 scale, your side only, name tags ---------------------------------------------------------
+        // ---- the grid (17.2's table; sizes PROPOSAL) ----------------------------------------------------------------------
 
         [Test]
-        public void TheBoard_IsTheBattlesDrawing_At0Point9_YourSideOnly_BackOnTheLeft()
+        public void TheGrid_IsTwoRowsOfFiveCards_FrontOnTop_WithRowLabels_AndEveryCardIsATouchTarget()
         {
-            var board = Real().Board;
-            var places = View.Places();
-            CollectionAssert.AreEquivalent(Board.Squares, places.Keys);
-            foreach (var a in Board.Squares)
+            for (int i = 0; i < 10; i++)
             {
-                Assert.AreEqual((float)board[a].Scale * 0.9f, places[a].scale, 1e-4, a + ": the battle's scale x 0.9");
-                foreach (var b in Board.Squares)
-                {
-                    // Distances between two feet points are the battle's (board.json's `at`) times 0.9: the same drawing, smaller.
-                    var battle = new Vector2((float)(board[a].At[0] - board[b].At[0]), (float)(board[a].At[1] - board[b].At[1]));
-                    var here = places[a].feet - places[b].feet;
-                    Assert.AreEqual(battle.magnitude * 0.9f, here.magnitude, 0.01f, $"{a}–{b}");
-                }
+                var slot = View.Slots[Board.Squares[i]];
+                Assert.AreEqual(new Vector2(TeamSelectView.SlotWidth, TeamSelectView.SlotHeight), slot.Rect.sizeDelta);
+                Assert.AreEqual((i % 5) * (TeamSelectView.SlotWidth + TeamSelectView.SlotGap), slot.Rect.anchoredPosition.x, 1e-3);
+                Assert.AreEqual(-(i < 5 ? TeamSelectView.FrontTop : TeamSelectView.BackTop), slot.Rect.anchoredPosition.y, 1e-3,
+                                "F above B, as the battle's lines run");
             }
-            Assert.Less(places["B3"].feet.x, places["F3"].feet.x, "back column on the left, front toward the middle");
-            Assert.Less(places["F1"].feet.y, places["F5"].feet.y, "square 1 is far (higher)");
+            Assert.GreaterOrEqual(TeamSelectView.SlotWidth, 144f, "17.1's 144 px");
+            Assert.AreEqual(TeamSelectView.ColumnWidth, 5 * TeamSelectView.SlotWidth + 4 * TeamSelectView.SlotGap, 1e-3, "five cards fill the column");
+            StringAssert.Contains("FRONT ROW", View.FrontLabel.text);
+            StringAssert.Contains("closer to the enemy", View.FrontLabel.text);
+            StringAssert.Contains("BACK ROW", View.BackLabel.text);
+            StringAssert.StartsWith("Drag heroes to the squares, or tap a hero and then a square.", View.Hint.text);
         }
 
         [Test]
-        public void EveryFigureRingAndNameTag_StaysInsideTheBoardBox_WithAllTenSquaresFilledInTurn()
-        {
-            // Any square may hold a hero (Q5): place the eight on eight squares, then move them to the last two, and check every
-            // tag and figure each time.
-            var heroes = Real().Heroes.Keys.ToList();
-            var half = View.Board.sizeDelta.x / 2;
-            foreach (var squares in new[] { Board.Squares.Take(5), Board.Squares.Skip(5) })
-            {
-                foreach (var placed in Picker.Squares.ToList()) View.TapRemove(placed);
-                var i = 0;
-                foreach (var square in squares)
-                {
-                    View.TapRoster(heroes[i++]);
-                    View.TapBoard(Ring(square));
-                }
-                Assert.AreEqual(5, Picker.Count);
-                foreach (var square in squares)
-                {
-                    var (feet, scale) = View.Places()[square];
-                    var figure = View.Figures[square];
-                    Assert.AreEqual(HeroFigure.BaseHeight * scale, figure.Height, 1e-3);
-                    var tag = View.Tags[square].Rect;
-                    var tagTop = -tag.anchoredPosition.y - TeamSelectView.TagHeight;   // down from the board's top
-                    Assert.GreaterOrEqual(tagTop, 0f, square + ": the tag fits under the board's top");
-                    Assert.LessOrEqual(Mathf.Abs(tag.anchoredPosition.x) + TeamSelectView.TagWidth / 2, half, square + ": tag inside across");
-                    Assert.LessOrEqual(feet.y + HeroFigure.RingSize(figure.Height).y / 2, View.Board.sizeDelta.y, square + ": ring above the board's bottom");
-                    Assert.IsFalse(figure.Plate.activeInHierarchy, square + ": no plate before a fight, a name tag instead");
-                }
-            }
-            Assert.LessOrEqual(TeamSelectView.Top + 2 * TeamSelectView.CardHeight + TeamSelectView.CardRowGap, TeamSelectView.BoardTop,
-                               "the roster sits above the board");
-            Assert.LessOrEqual(TeamSelectView.BoardTop + TeamSelectView.BoardHeight, 1080f - 24, "inside the safe area's bottom (17.1)");
-        }
-
-        [Test]
-        public void TheNameTag_HasClassBadge_ShortName_CrownOnTheLeaderOnly_TheBadgeNumber_AndTheX()
-        {
-            var team = PlaceGreekStrike();
-            var bonuses = Picker.Bonuses.ToDictionary(b => b.Hero.Id);
-            foreach (var pair in View.Tags)
-            {
-                var tag = pair.Value;
-                Assert.AreEqual(Real().Heroes[tag.Hero].ShortName, tag.Name.text);
-                Assert.GreaterOrEqual(tag.Name.fontSize, 32, "tags at least 32 px (17.1)");
-                Assert.AreEqual(bonuses[tag.Hero].Badge.ToString(), tag.Number.text, "the badge is TeamPicker's");
-                Assert.AreEqual(tag.Hero == team.Leader ? 1f : 0.3f, tag.Crown.color.a, 1e-3, "one crown is lit");
-                Assert.IsNotNull(tag.RemoveButton);
-            }
-            // 17.2's worked example: Skipjack 2, Strix 1, Kal 1, Halvard 0, Hori 0.
-            Assert.AreEqual("2", View.Tags["B1"].Number.text);
-            Assert.AreEqual("0", View.Tags["F2"].Number.text);
-        }
-
-        [Test]
-        public void Shields_AreTeamPickersShields_AndMoveWithTheFrontHeroes()
+        public void NothingLeavesTheColumns_TheColumnsKeep90PxFromTheSides_AndNothingCrossesY1056()
         {
             PlaceGreekStrike();
-            foreach (var pair in View.Figures)
-                Assert.AreEqual(Picker.IsShielded(pair.Key), pair.Value.Shield.activeSelf, pair.Key);
-            Assert.IsTrue(View.Figures["B3"].Shield.activeSelf, "set-up: Strix is covered");
+            View.TapSlot("F2");   // a lifted card rises: the worst case for the top
+            // Column boxes: anchored to their own side, 90 px in, from y 178; the two never meet on the narrowest screen (1920),
+            // and a wider one (2340, 2400) only adds room between them.
+            Assert.AreEqual(new Vector2(0, 1), View.Left.anchorMin);
+            Assert.AreEqual(TeamSelectView.Side, View.Left.anchoredPosition.x, 1e-3);
+            Assert.AreEqual(new Vector2(1, 1), View.Right.anchorMin);
+            Assert.AreEqual(-TeamSelectView.Side, View.Right.anchoredPosition.x, 1e-3);
+            Assert.LessOrEqual(2 * TeamSelectView.Side + TeamSelectView.ColumnWidth + TeamSelectView.RightWidth, 1920f - 24);
+            Assert.LessOrEqual(TeamSelectView.Top + TeamSelectView.ColumnHeight, 1056f);
 
-            View.Tags["F2"].RemoveButton.onClick.Invoke();
-            View.Tags["F4"].RemoveButton.onClick.Invoke();
-            Assert.AreEqual(3, Picker.Count, "the x sends them back to the roster");
-            foreach (var pair in View.Figures) Assert.IsFalse(pair.Value.Shield.activeSelf, pair.Key + ": nobody in front, no shield");
+            foreach (var column in new[] { View.Left, View.Right })
+            {
+                var size = column.sizeDelta;
+                foreach (var rect in column.GetComponentsInChildren<RectTransform>(true))
+                {
+                    if (rect.name == "Glow" || rect.IsChildOf(View.RowsContent)) continue;   // the halo may glow into the margin; rows are masked
+                    var corners = new Vector3[4];
+                    rect.GetWorldCorners(corners);
+                    foreach (var world in corners)
+                    {
+                        var p = column.InverseTransformPoint(world);   // column space: pivot at the top corner of its own side
+                        var x = p.x + column.pivot.x * size.x;
+                        Assert.GreaterOrEqual(x, -0.5f, $"{rect.name} in {column.name}");
+                        Assert.LessOrEqual(x, size.x + 0.5f, $"{rect.name} in {column.name}");
+                        Assert.LessOrEqual(-p.y, size.y + 0.5f, $"{rect.name} below y 1040");
+                        Assert.GreaterOrEqual(-p.y, -40f, $"{rect.name} above the column (a crown's half and a lift at most)");
+                    }
+                }
+            }
         }
 
         [Test]
-        public void TappingAnotherCrown_MakesThemLeader_AndTheListsFirstLineNamesThem()
+        public void APlacedCard_HasItsClassIcon_TheXIn72Px_TheGreenCount_TheShieldWhenCovered_AndTheCrownOnTheLeaderOnly()
         {
             PlaceGreekStrike();
-            View.Tags["B3"].CrownButton.onClick.Invoke();
-            Assert.AreEqual("strix", Picker.Leader);
-            Assert.AreEqual(1f, View.Tags["B3"].Crown.color.a, 1e-3);
-            StringAssert.StartsWith("Leader: Strix.", View.Lines[0].Text.text);
+            var badges = Picker.Bonuses.ToDictionary(b => b.Hero.Id, b => b.Badge);
+            foreach (var square in Picker.Squares)
+            {
+                var slot = View.Slots[square];
+                var hero = Real().Heroes[slot.Hero];
+                Assert.AreEqual(hero.Class.Substring(0, 1).ToUpperInvariant(), slot.ClassLetter.text);
+                Assert.AreEqual(new Vector2(TeamSelectView.MarkTouch, TeamSelectView.MarkTouch), ((RectTransform)slot.RemoveButton.transform).sizeDelta);
+                Assert.AreEqual(badges[slot.Hero].ToString(), slot.Count.text);
+                Assert.AreEqual(badges[slot.Hero] > 0, slot.CountBack.color == BattleView.Green, square + ": green above 0, grey at 0");
+                Assert.AreEqual(Picker.IsShielded(square), slot.Shield != null, square + ": shield");
+                Assert.AreEqual(slot.Hero == Picker.Leader, slot.Crown != null, square + ": crown");
+                if (slot.Crown != null) Assert.IsNull(slot.Crown.GetComponent<UnityEngine.UI.Button>(), "a marker, not a button");
+            }
+            CollectionAssert.IsNotEmpty(Picker.Shielded, "set-up: the Greek strike has covered back heroes");
+
+            View.Slots["F4"].RemoveButton.onClick.Invoke();
+            Assert.IsFalse(Picker.IsPlaced("hori"), "the x returns the hero to the roster");
+            Assert.AreEqual("+", View.Slots["F4"].Plus.text);
         }
 
-        // ---- taps and drops go to the nearest ring within 120 px -------------------------------------------------------
+        [Test]
+        public void TheGlow_Is17Point2sWorkedExample_AndThordisOnHalvardsSquareLightsKal()
+        {
+            PlaceGreekStrike();
+            void Expect(string hero, int count)
+            {
+                var slot = SlotOf(hero);
+                Assert.AreEqual(count.ToString(), slot.Count.text, hero);
+                Assert.AreEqual(count > 0, slot.Glow.gameObject.activeSelf, hero + ": glow");
+                Assert.AreEqual(count > 0, slot.Frame.color == BattleView.Green, hero + ": green frame, else plain");
+            }
+            Expect("skipjack", 2);
+            Expect("strix", 1);
+            Expect("kal", 1);
+            Expect("halvard", 0);
+            Expect("hori", 0);
+            Assert.AreEqual("INACTIVE", View.Rows[RowOf("tech")].State.text);
+
+            View.Drop("thordis", "F2");   // Halvard goes back to the roster
+            Expect("kal", 2);
+            Assert.AreEqual("ACTIVE", View.Rows[RowOf("tech")].State.text, "pillar 1: it lights up");
+            Assert.IsFalse(Picker.IsPlaced("halvard"));
+        }
+
+        // ---- the leader spot (Q7) ----------------------------------------------------------------------------------------
 
         [Test]
-        public void ATapGoesToTheNearestRingCentre_Within120Px_EmptyOrNot_AndFartherDoesNothing()
+        public void APlacedCardDroppedOnTheLeaderSpot_Leads_AndKeepsItsSquare_TheCrownPanelAndFirstRowFollow()
+        {
+            PlaceGreekStrike();
+            View.DropOnLeader("kal");
+            Assert.AreEqual("kal", Picker.Leader);
+            Assert.AreEqual("B5", Picker.SquareOf("kal"), "stays on their square");
+            Assert.IsNotNull(View.Slots["B5"].Crown);
+            Assert.IsNull(View.Slots["B1"].Crown, "the crown left Skipjack");
+            Assert.AreEqual("Kal & Talos", View.LeaderName.text);
+            Assert.IsTrue(View.LeaderTag.gameObject.activeSelf);
+            Assert.AreEqual(SkillText.LeaderSentence(Real().Heroes["kal"].Leader), View.LeaderSkill.text);
+            Assert.AreEqual("Leader · Kal & Talos", View.Rows[0].Title.text);
+            Assert.GreaterOrEqual(View.LeaderSkill.resizeTextMinSize, 32);
+            Assert.GreaterOrEqual(TeamSelectView.SpotSize, 144f, "the spot is a touch target");
+        }
+
+        [Test]
+        public void TapACardThenTheSpot_DoesTheSame_AndARosterCardOnTheSpotIsIgnored()
+        {
+            PlaceGreekStrike();
+            View.TapSlot("F4");
+            Assert.AreEqual("hori", Picker.Held, "lifted");
+            Assert.AreEqual(BattleView.Gold, View.Slots["F4"].Frame.color);
+            Assert.AreEqual(-TeamSelectView.FrontTop + TeamSelectView.Lift, View.Slots["F4"].Rect.anchoredPosition.y, 1e-3, "it lifts");
+            View.TapLeaderSpot();
+            Assert.AreEqual("hori", Picker.Leader);
+            Assert.AreEqual("F4", Picker.SquareOf("hori"));
+            Assert.IsNull(Picker.Held);
+            Assert.AreEqual(-TeamSelectView.FrontTop, View.Slots["F4"].Rect.anchoredPosition.y, 1e-3, "put down");
+
+            View.DropOnLeader("thordis");
+            Assert.AreEqual("hori", Picker.Leader, "a roster card dropped there is ignored");
+            Assert.IsFalse(Picker.IsPlaced("thordis"));
+            Assert.IsNull(Picker.Held);
+            View.TapRoster("ibis");
+            View.TapLeaderSpot();
+            Assert.AreEqual("hori", Picker.Leader, "nor by tap, tap");
+        }
+
+        [Test]
+        public void WhileTheLeaderIsOnlyTheDefault_ThePanelAndTheHintSayDragAHeroHereToLead()
+        {
+            View.TapRoster("hori");
+            View.TapSlot("F3");
+            Assert.AreEqual("hori", Picker.Leader, "the first placed hero leads by default");
+            Assert.IsTrue(View.LeaderHint.gameObject.activeSelf);
+            Assert.AreEqual("Drag a hero here to lead", View.LeaderHint.text);
+            StringAssert.Contains("leader spot", View.Hint.text);
+
+            View.DropOnLeader("hori");
+            Assert.IsFalse(View.LeaderHint.gameObject.activeSelf, "chosen now");
+            StringAssert.DoesNotContain("leader spot", View.Hint.text);
+
+            View.TapRemove("F3");
+            Assert.IsTrue(View.LeaderHint.gameObject.activeSelf, "a leader who goes back to the roster loses the crown");
+        }
+
+        [Test]
+        public void ADropGoesToTheCardOrSpotUnderTheFinger_AndAnywhereElseLetsGo()
+        {
+            // With no window the canvas is not 1920 wide, so the two columns would overlap: give it the reference size.
+            var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
+            canvas.sizeDelta = new Vector2(1920, 1080);
+            Assert.Greater(canvas.InverseTransformPoint(View.Right.position).x - canvas.InverseTransformPoint(View.Left.position).x,
+                           TeamSelectView.ColumnWidth, "set-up: the columns stand apart (reference px)");
+            Assert.AreEqual(TeamSelectView.LeaderSpotName, View.TargetAt(ScreenPoint(View.LeaderSpot)));
+            foreach (var slot in View.Slots.Values)
+                Assert.AreEqual(slot.Square, View.TargetAt(ScreenPoint(slot.Rect)));
+            Assert.IsNull(View.TargetAt(ScreenPoint(View.RosterBox)), "the roster is no drop target");
+            Assert.IsNull(View.TargetAt(ScreenPoint(View.Hint.rectTransform)));
+        }
+
+        [Test]
+        public void ADrop_EndsWhereTapTapWouldHaveEnded_ForEverySquare()
         {
             foreach (var square in Board.Squares)
             {
-                var ring = Ring(square);
-                Assert.AreEqual(square, View.SquareAt(ring), "on the ring's centre");
-                Assert.AreEqual(square, View.SquareAt(ring + new Vector2(0, 30)), "a little below it: still the nearest");
-            }
-            // Far from every ring and nobody placed: nothing.
-            var corner = new Vector2(-View.Board.sizeDelta.x / 2 + 5, 5);
-            Assert.Greater(Board.Squares.Min(s => Vector2.Distance(corner, Ring(s))), 120f, "set-up");
-            Assert.IsNull(View.SquareAt(corner));
-            View.TapRoster("kal");
-            View.TapBoard(corner);
-            Assert.AreEqual(0, Picker.Count, "nothing placed");
-            Assert.AreEqual("kal", Picker.Held, "and Kal is still in your hand");
-        }
+                var byTap = new TeamPicker(Real());
+                byTap.Drop("halvard", "F3");
+                byTap.TapRoster("ibis");
+                byTap.TapSquare(square);
 
-        [Test]
-        public void AFarFrontSquareBehindANearBackHero_CanStillBeFilled_ByItsRing()
-        {
-            // 17.3.1: F1 can stand almost hidden behind a standing B5; its ring centre is still F1's.
-            View.TapRoster("halvard");
-            View.TapBoard(Ring("B5"));
-            View.TapRoster("hori");
-            View.TapBoard(Ring("F1"));
-            Assert.AreEqual("hori", Picker.HeroAt("F1"));
-            Assert.AreEqual("halvard", Picker.HeroAt("B5"));
-        }
-
-        [Test]
-        public void ATapOnAPlacedHerosHeadOrTag_MeansTheirSquare_AndPicksThemUp_AndTheListJumpsToTheirBlock()
-        {
-            PlaceGreekStrike();
-            var (feet, scale) = View.Places()["F4"];
-            var head = feet - new Vector2(0, HeroFigure.BaseHeight * scale - 10);
-            Assert.Greater(Board.Squares.Min(s => Vector2.Distance(head, Ring(s))), 120f, "set-up: far from every ring");
-            Assert.AreEqual("F4", View.SquareAt(head));
-
-            View.TapBoard(head);
-            Assert.AreEqual("hori", Picker.Held, "picked up");
-            Assert.IsTrue(View.Figures["F4"].SpotRing.activeSelf, "lit while held");
-            Assert.IsTrue(View.ListScrolls, "set-up");
-            Assert.AreEqual(Mathf.Min(View.BlockTops["F4"] - 8, View.ListHeightNow - TeamSelectView.ViewportHeight),
-                                View.ListContent.anchoredPosition.y, 1, "the list jumps to Hori's block");
-        }
-
-        [Test]
-        public void ADrop_EndsWhereTapTapWouldHaveEnded_ForEveryPoint()
-        {
-            // Two pickers side by side: one gets tap, tap; the other the same hero dropped at the same point.
-            var points = Board.Squares.Select(Ring).Concat(Board.Squares.Select(s => Ring(s) + new Vector2(40, -50)))
-                                      .Append(new Vector2(-View.Board.sizeDelta.x / 2 + 5, 5)).ToList();
-            foreach (var point in points)
-            {
-                foreach (var placed in Picker.Squares.ToList()) Picker.Remove(placed);
-                // a starting team with one hero on F3, so drops also swap
-                Picker.Drop("ibis", "F3");
-                var other = new TeamPicker(Real());
-                other.Drop("ibis", "F3");
-                View.Redraw();
-
-                other.TapRoster("thordis");
-                if (View.SquareAt(point) != null) other.TapSquare(View.SquareAt(point));
-
-                CardOf("thordis").Drag.Begin(Vector2.zero);
-                Assert.AreEqual("thordis", View.Dragging);
-                View.Drop(View.Dragging, point);
-
-                CollectionAssert.AreEquivalent(other.Placed, Picker.Placed, $"at {point}");
-                Assert.IsNull(View.Dragging);
-                Assert.IsFalse(View.Ghost.gameObject.activeSelf);
+                foreach (var s in Picker.Squares.ToList()) View.TapRemove(s);
+                View.Drop("halvard", "F3");
+                View.Drop("ibis", square);
+                CollectionAssert.AreEquivalent(byTap.Placed, Picker.Placed, square);
             }
         }
 
         [Test]
-        public void ADragOffTheBoard_LetsGo_AndAPlacedHerosRosterCardCantBeDragged()
+        public void ADragOffTheCards_LetsGo_AndAPlacedHerosRosterCardCantBeDragged()
         {
             View.TapRoster("kal");
-            View.TapBoard(Ring("B5"));
+            View.TapSlot("B5");
             CardOf("kal").Drag.Begin(Vector2.zero);
-            Assert.IsFalse(CardOf("kal").Drag.Dragging, "Kal is on the board: the card does nothing (R48 a)");
+            Assert.IsFalse(CardOf("kal").Drag.Dragging, "Kal is placed: the card does nothing (R48 a)");
             Assert.IsNull(View.Dragging);
 
             CardOf("strix").Drag.Begin(Vector2.zero);
             Assert.AreEqual("strix", View.Dragging);
-            View.Drop("strix", new Vector2(0, -400));   // above the board, far from every ring
+            Assert.IsTrue(View.Ghost.gameObject.activeSelf);
+            View.Drop("strix", null);
             Assert.IsFalse(Picker.IsPlaced("strix"));
             Assert.IsNull(Picker.Held, "let go");
+            Assert.IsFalse(View.Ghost.gameObject.activeSelf);
+        }
+
+        [Test]
+        public void APlacedCardCanBeDragged_ToAnotherCard_AndAnEmptyCardCant()
+        {
+            View.TapRoster("kal");
+            View.TapSlot("B5");
+            View.Slots["F1"].Drag.Begin(Vector2.zero);
+            Assert.IsFalse(View.Slots["F1"].Drag.Dragging, "nothing on F1");
+            View.Slots["B5"].Drag.Begin(Vector2.zero);
+            Assert.AreEqual("kal", View.Dragging);
+            View.Drop("kal", "F1");
+            Assert.AreEqual("F1", Picker.SquareOf("kal"));
         }
 
         [Test]
@@ -351,6 +397,28 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void AHold_OnAPlacedCard_OpensThatHerosCard_AndPlacesNothing_AndOnAnEmptyCardOpensNothing()
+        {
+            var team = PlaceGreekStrike();
+            var slot = View.Slots["B5"];
+            slot.Hold.Press();
+            slot.Hold.Tick(Hold.Seconds + 0.01f);
+            Assert.IsTrue(screen.View.Card.Visible);
+            Assert.AreEqual("Kal & Talos", screen.View.Card.Showing.Name);
+            slot.Hold.Release();
+            slot.Button.onClick.Invoke();
+            Assert.IsFalse(screen.View.Card.Visible);
+            Assert.IsNull(Picker.Held, "the hold did not pick Kal up");
+            CollectionAssert.AreEquivalent(team.Placed, Picker.Placed);
+
+            var empty = View.Slots["F1"];
+            empty.Hold.Press();
+            empty.Hold.Tick(Hold.Seconds + 0.01f);
+            Assert.IsFalse(screen.View.Card.Visible, "nobody there");
+            empty.Hold.Release();
+        }
+
+        [Test]
         public void AHold_OnAPlacedHero_ShowsThisTeamsFinalStats_AndTheLeaderSkill_LikeTheFight()
         {
             var team = PlaceGreekStrike();
@@ -364,147 +432,91 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEquivalent(team.Placed, Picker.Placed, "nothing moved");
         }
 
+        // ---- the synergy rows (Q4, Q6, Q12) ---------------------------------------------------------------------------------
+
         [Test]
-        public void OnTheBoard_AHoldOpensThatHerosCard_AndAShortPressTapsTheSquare()
+        public void TheRows_AreSynergiesOfThePicker_At40Px_ActiveGreenInactiveGrey()
         {
             PlaceGreekStrike();
-            View.PressBoard(Ring("B3"));
-            View.BoardHold.Tick(Hold.Seconds + 0.01f);
-            Assert.IsTrue(screen.View.Card.Visible);
-            Assert.AreEqual("Strix", screen.View.Card.Showing.Name);
-            View.BoardHold.Release();
-            View.BoardButton.onClick.Invoke();
-            Assert.IsFalse(screen.View.Card.Visible);
-            Assert.IsNull(Picker.Held, "the hold picked nobody up");
-
-            View.PressBoard(Ring("B3"));
-            View.BoardButton.onClick.Invoke();
-            Assert.AreEqual("strix", Picker.Held, "a short press is a tap on B3");
-        }
-
-        // ---- K2 (owner's first look, 2026-11-20): a hold on Kal opened Halvard's card ---------------------------------
-
-        // The hero whose body (0.38 H wide, feet to head) is under a board point, the nearest (drawn on top) first; null for none.
-        string BodyUnder(Vector2 point) => Picker.Squares
-            .OrderByDescending(s => View.Places()[s].feet.y)
-            .Where(s =>
+            var expected = Synergies.Of(Picker, Real());
+            Assert.AreEqual(expected.Count, View.Rows.Count);
+            for (int i = 0; i < expected.Count; i++)
             {
-                var (feet, scale) = View.Places()[s];
-                var h = HeroFigure.BaseHeight * scale;
-                var w = HeroFigure.BodyShare * h;
-                return new Rect(feet.x - w / 2, feet.y - h, w, h).Contains(point);
-            })
-            .Select(Picker.HeroAt).FirstOrDefault();
-
-        void Place(TeamDef team)
-        {
-            foreach (var placed in Picker.Squares.ToList()) Picker.Remove(placed);
-            foreach (var pair in team.Placed) Picker.Drop(pair.Value, pair.Key);
-            View.Redraw();
-        }
-
-        static IEnumerable<string> TargetTeams => new[] { "greek_strike", "healing_wall", "outlaw_burn", "enemy_crew" };
-
-        [Test]
-        public void AHoldOnAHerosBody_OpensThatHerosCard_NotTheHeroOnARingBehindThem([ValueSource(nameof(TargetTeams))] string teamId)
-        {
-            Place(Real().Teams[teamId]);
-            foreach (var square in Picker.Squares.ToList())
-            {
-                var (feet, scale) = View.Places()[square];
-                foreach (var share in new[] { 0.2f, 0.5f, 0.8f })
+                var row = View.Rows[i];
+                Assert.AreEqual(expected[i].Title, row.Title.text);
+                Assert.AreEqual(expected[i].Words, row.Words.text);
+                Assert.GreaterOrEqual(row.Title.fontSize, 40, "17.1");
+                Assert.GreaterOrEqual(row.Words.fontSize, 40, "17.1");
+                switch (expected[i].State)
                 {
-                    var point = feet - new Vector2(0, share * HeroFigure.BaseHeight * scale);
-                    var expected = BodyUnder(point);   // the hero itself, or a nearer one standing over it
-                    Assert.IsNotNull(expected, "set-up: the point is on a body");
-                    View.PressBoard(point);
-                    View.BoardHold.Tick(Hold.Seconds + 0.01f);
-                    Assert.IsTrue(screen.View.Card.Visible, $"{teamId}: a hold on {Picker.HeroAt(square)}@{square} at {share} H opens a card");
-                    Assert.AreEqual(Real().Heroes[expected].Name, screen.View.Card.Showing.Name,
-                                    $"{teamId}: a hold on {Picker.HeroAt(square)}@{square} at {share} H");
-                    View.BoardHold.Release();
-                    View.BoardButton.onClick.Invoke();   // the click after the hold does nothing
-                    Assert.IsNull(Picker.Held);
+                    case SynergyState.Active:
+                        Assert.AreEqual("ACTIVE", row.State.text);
+                        Assert.AreEqual(TeamSelectView.OnGreen, row.State.color);
+                        break;
+                    case SynergyState.Inactive:
+                        Assert.AreEqual("INACTIVE", row.State.text);
+                        Assert.AreEqual(BattleView.MissGrey, row.State.color);
+                        break;
+                    default:
+                        Assert.AreEqual("", row.State.text);
+                        break;
                 }
             }
         }
 
         [Test]
-        public void TheOwnersCase_AHoldOnABackHeroInFrontOfF1_IsThatHero()
-        {
-            // The Healing wall: Halvard on F1 stands behind Doc Nefer on B4; F1's ring is the nearest to Doc Nefer's chest.
-            Place(Real().Teams["healing_wall"]);
-            Assert.AreEqual("halvard", Picker.HeroAt("F1"));
-            Assert.AreEqual("doc_nefer", Picker.HeroAt("B4"));
-            var (feet, scale) = View.Places()["B4"];
-            var chest = feet - new Vector2(0, 0.5f * HeroFigure.BaseHeight * scale);
-            Assert.AreEqual("F1", View.SquareAt(chest), "set-up: the nearest ring to her chest is F1's");
-
-            View.PressBoard(chest);
-            View.BoardHold.Tick(Hold.Seconds + 0.01f);
-            Assert.AreEqual("Doc Nefer", screen.View.Card.Showing.Name);
-            View.BoardHold.Release();
-        }
-
-        [Test]
-        public void WithNothingHeld_ATapOnAHerosBody_PicksThatHeroUp_AndWithAHeroHeld_ItStillGoesToTheNearestRing()
-        {
-            Place(Real().Teams["healing_wall"]);
-            var (feet, scale) = View.Places()["B4"];
-            var chest = feet - new Vector2(0, 0.5f * HeroFigure.BaseHeight * scale);
-
-            View.TapBoard(chest);
-            Assert.AreEqual("doc_nefer", Picker.Held, "picked up the hero under the finger");
-            View.TapBoard(chest);
-            Assert.AreEqual("halvard", Picker.HeroAt("B4"), "holding Doc Nefer, the same tap chooses F1's ring: a swap with Halvard (17.3.1)");
-            Assert.AreEqual("doc_nefer", Picker.HeroAt("F1"));
-        }
-
-        // ---- the bonus list --------------------------------------------------------------------------------------------
-
-        [Test]
-        public void TheList_IsTeamPickersBonuses_InSquareOrder_InSkillTextsWords_OnGreenOffGrey()
+        public void TheRows_ScrollWhenTallerThanTheirPanel_AndDoNotOverlap()
         {
             PlaceGreekStrike();
-            var expected = new List<string>();
-            var leader = Real().Heroes[Picker.Leader];
-            expected.Add($"Leader: {leader.Name}. {SkillText.LeaderSentence(leader.Leader)}");
-            foreach (var b in Picker.Bonuses)
-            {
-                var square = Picker.Squares[b.Slot];
-                expected.Add($"{square}  {b.Hero.Name}  [{b.Badge}]" + (b.Hero.Id == Picker.Leader ? "  (leader)" : ""));
-                foreach (var line in b.Lines)
-                    expected.Add(SkillText.LineText(line) + (line.AtTheMoment ? "" : line.On ? "  ON" : "  OFF"));
-                foreach (var trigger in b.Triggers) expected.Add(SkillText.LineText(trigger));
-                if (b.Lines.Count == 0 && b.Triggers.Count == 0) expected.Add("Nothing switches on.");
-            }
-            CollectionAssert.AreEqual(expected, View.Lines.Select(l => l.Text.text).ToList());
-            foreach (var line in View.Lines)
-            {
-                Assert.GreaterOrEqual(line.Text.fontSize, 40, "bonus lines at least 40 px (17.1)");
-                if (line.Text.text.EndsWith("  ON")) Assert.AreEqual(TeamSelectView.OnGreen, line.Text.color);
-                if (line.Text.text.EndsWith("  OFF")) Assert.AreEqual(BattleView.MissGrey, line.Text.color);
-            }
-            // 17.2's example: Kal's Damage per Tech ally is OFF in the Greek strike.
-            Assert.IsTrue(View.Lines.Any(l => l.Square == "B5" && l.Text.text.EndsWith("  OFF")));
-        }
-
-        [Test]
-        public void TheList_ScrollsWhenTallerThanItsPanel_AndItsLinesDoNotOverlap()
-        {
-            PlaceGreekStrike();
-            Assert.Greater(View.ListHeightNow, TeamSelectView.ViewportHeight, "five heroes' lines at 40 px are taller than the panel");
-            Assert.IsTrue(View.ListScrolls);
-            Assert.AreSame(View.ListContent, View.Scroll.content);
+            Assert.Greater(View.RowsHeightNow, TeamSelectView.ViewportHeight, "three rows at 40 px are taller than the panel");
+            Assert.IsTrue(View.RowsScroll);
+            Assert.AreSame(View.RowsContent, View.Scroll.content);
             Assert.IsTrue(View.Scroll.vertical);
             Assert.IsFalse(View.Scroll.horizontal);
-            for (int i = 1; i < View.Lines.Count; i++)
-            {
-                var above = View.Lines[i - 1];
-                Assert.GreaterOrEqual(View.Lines[i].Top, above.Top + above.Text.rectTransform.sizeDelta.y, $"line {i} below line {i - 1}");
-            }
-            foreach (var line in View.Lines)
-                Assert.LessOrEqual(line.Text.preferredHeight, line.Text.rectTransform.sizeDelta.y + 0.5f, line.Text.text + ": its wrapped rows fit");
+            for (int i = 1; i < View.Rows.Count; i++)
+                Assert.GreaterOrEqual(View.Rows[i].Top, View.Rows[i - 1].Top + View.Rows[i - 1].Rect.sizeDelta.y, $"row {i} below row {i - 1}");
+            foreach (var row in View.Rows)
+                Assert.LessOrEqual(row.Words.preferredHeight, row.Words.rectTransform.sizeDelta.y + 0.5f, row.Words.text + ": its wrapped lines fit");
+        }
+
+        [Test]
+        public void ATapOnARow_LightsItsHeroes_UntilAnotherTap()
+        {
+            PlaceGreekStrike();
+            var greek = RowOf("greek");
+            View.TapRow(greek);
+            CollectionAssert.AreEquivalent(new[] { "skipjack", "strix", "kal" }, View.Lit);
+            Assert.AreEqual(Color.white, SlotOf("strix").Frame.color, "lit");
+            Assert.IsTrue(SlotOf("strix").Glow.gameObject.activeSelf);
+            Assert.AreNotEqual(Color.white, SlotOf("hori").Frame.color, "not in the row");
+
+            View.TapRow(greek);
+            CollectionAssert.IsEmpty(View.Lit, "the same row again puts them out");
+            View.TapRow(0);
+            CollectionAssert.IsNotEmpty(View.Lit);
+            View.TapElsewhere();
+            CollectionAssert.IsEmpty(View.Lit, "a tap on bare ground");
+            View.TapRow(0);
+            View.TapRoster("ibis");
+            CollectionAssert.IsEmpty(View.Lit, "any other tap");
+            Assert.AreEqual(-1, View.LitRow);
+        }
+
+        [Test]
+        public void NoTeamPower_NoLevels_NoSearchOrSort()
+        {
+            PlaceGreekStrike();
+            var words = View.Root.GetComponentsInChildren<Text>(true).Select(t => t.text.ToLowerInvariant()).ToList();
+            foreach (var banned in new[] { "power", "level", "lv.", "search", "sort", "filter" })
+                Assert.IsFalse(words.Any(w => w.Contains(banned)), banned + " (grill Q2, Q3)");
+        }
+
+        [Test]
+        public void TheFaceIsDrawnInOnePlace_ForTheCardsAndTheSpot()
+        {
+            PlaceGreekStrike();
+            Assert.IsNotNull(SlotOf("skipjack").Content.Find("Face box/Face"), "a slot card's face");
+            Assert.IsNotNull(View.LeaderSpot.Find("Face/Face"), "the leader spot's face");
         }
 
         // ---- the gear on team select -------------------------------------------------------------------------------------
@@ -532,7 +544,7 @@ namespace HeroHQ.Tests
         public void QuitFight_ComesBackToTeamSelect_WithTheSameFiveOnTheSameSquares_AndTheSameLeader()
         {
             var team = PlaceGreekStrike();
-            View.Tags["B5"].CrownButton.onClick.Invoke();   // Kal leads now
+            View.DropOnLeader("kal");   // Kal leads now
             screen.StartFight();
             View.Hide();
             screen.View.ShowFight(Fight.Create(Real(), Picker.ToTeam(), Real().Teams[BattleScreen.EnemyTeam], 1), Real().Board);
@@ -544,7 +556,7 @@ namespace HeroHQ.Tests
             Assert.IsFalse(screen.StartPressed, "waiting for Start fight again");
             CollectionAssert.AreEquivalent(team.Placed, Picker.Placed);
             Assert.AreEqual("kal", Picker.Leader);
-            Assert.AreEqual(1f, View.Tags["B5"].Crown.color.a, 1e-3);
+            Assert.IsNotNull(View.Slots["B5"].Crown);
             Assert.AreEqual("Start fight", View.StartText.text);
         }
 

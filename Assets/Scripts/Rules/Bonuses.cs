@@ -232,8 +232,9 @@ namespace HeroHQ.Rules
         static bool Matches(HeroDef hero, WhoDef who) =>
             who == null || ((who.Trait == null || hero.Traits.Contains(who.Trait)) && (who.Class == null || hero.Class == who.Class));
 
-        /// <summary>A trait or class condition: the trait if one is named, else the class.</summary>
-        internal static bool Has(HeroDef hero, string trait, string cls) =>
+        /// <summary>A trait or class condition: the trait if one is named, else the class. Public so team select's synergy rows
+        /// (P2b-11b) light the same heroes the count counts.</summary>
+        public static bool Has(HeroDef hero, string trait, string cls) =>
             trait != null ? hero.Traits.Contains(trait) : hero.Class == cls;
     }
 }

@@ -110,7 +110,7 @@ namespace HeroHQ.Screens
             View.Settings.QuitTapped = QuitFight;
             View.Settings.CutInChosen = ChooseCutIn;
 
-            TeamSelect = new TeamSelectView { ArtFor = FigureLook };
+            TeamSelect = new TeamSelectView();
             TeamSelect.Build(View.SafeArea, View.Card.Root.transform);
             TeamSelect.StartTapped = StartFight;
             TeamSelect.HeroHeld = HoldTeamHero;
