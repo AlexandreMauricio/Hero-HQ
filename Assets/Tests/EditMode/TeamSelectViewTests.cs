@@ -98,6 +98,7 @@ namespace HeroHQ.Tests
             View.StartButton.onClick.Invoke();
             Assert.IsFalse(screen.StartPressed, "grey: nothing starts");
             Assert.AreEqual("No leader yet", View.LeaderName.text);
+            Assert.IsNotNull(View.LeaderSpot.Find("Face/Empty/Plus"), "an empty spot shows a dark slot with a gold +, not a solid gold square");
             CollectionAssert.IsEmpty(View.Rows);
         }
 

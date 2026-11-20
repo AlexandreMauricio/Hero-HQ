@@ -642,7 +642,8 @@ namespace HeroHQ.Screens
             LeaderHint.gameObject.SetActive(!Picker.LeaderChosen);
             if (leader == null)
             {
-                var plus = BattleView.Label("Crown", spotFace, "+", (int)PlusSize, BattleView.Gold, TextAnchor.MiddleCenter);
+                var empty = BattleView.Panel("Empty", spotFace, BattleView.Body);   // dark inside the gold frame, so the spot reads as a slot
+                var plus = BattleView.Label("Plus", empty.rectTransform, "+", (int)PlusSize, BattleView.Gold, TextAnchor.MiddleCenter);
                 plus.fontStyle = FontStyle.Bold;
                 LeaderName.text = "No leader yet";
                 LeaderName.color = BattleView.MissGrey;
