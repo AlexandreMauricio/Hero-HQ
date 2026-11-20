@@ -48,6 +48,8 @@ namespace HeroHQ.Screens
             public bool Skipped, Now, Diamond, Dimmed;
             public RectTransform Rect;
             public Text Initials;
+            /// <summary>The hero's face crop where they have drawn art (hidden letters), else null (hero-card fast lane, <see cref="HeroFace"/>).</summary>
+            public Image Face;
             public GameObject Strike;
             /// <summary>P2b-03 (17.4): the white outline a hold on one of this hero's entries lights on all of them (a UI Outline effect on the frame, off until asked).</summary>
             public Outline LitOutline;
@@ -288,6 +290,14 @@ namespace HeroHQ.Screens
 
         /// <summary>P2b-09b (03 Architecture 8.11): a hero's id to the picture that hero stands as, or null for the placeholder. Set before <see cref="ShowFight"/>; null = every hero a placeholder.</summary>
         public Func<string, HeroFigure.ArtLook> ArtFor;
+
+        /// <summary>
+        /// Hero-card fast lane (OWNER 2026-11-20; <see cref="HeroFace"/>): a hero and the crop shape wanted to the hero's face
+        /// sprite, or null for the hero's letters. Set by BattleScreen; null = every hero shows letters. Used by the turn bar, the corner and the card.
+        /// </summary>
+        public Func<HeroDef, HeroFace.Shape, Sprite> FaceFor;
+
+        Sprite FaceOf(HeroDef hero, HeroFace.Shape shape) => FaceFor?.Invoke(hero, shape);
 
         Vector2 pressedAt;
 
@@ -658,6 +668,8 @@ namespace HeroHQ.Screens
         public RectTransform Corner { get; private set; }
         public Text CornerText { get; private set; }
         public Text CornerInitials { get; private set; }
+        /// <summary>The acting hero's face crop, on instead of the letters where the hero has drawn art.</summary>
+        public Image CornerFace { get; private set; }
         Image cornerFrame, cornerBadge;
         Fighter actingNow;
         const float CornerWidth = 600, CornerHeight = 200, FaceSize = 160;
@@ -680,6 +692,8 @@ namespace HeroHQ.Screens
             inside.Inset(6);
             CornerInitials = Label("Initials", inside, "", 64, Color.white, TextAnchor.MiddleCenter);
             CornerInitials.fontStyle = FontStyle.Bold;
+            CornerFace = Panel("Face picture", inside, Color.white);
+            CornerFace.gameObject.SetActive(false);
             cornerBadge = Panel("Badge", inside, Blue, Rounded);
             cornerBadge.rectTransform.anchorMin = cornerBadge.rectTransform.anchorMax = new Vector2(0, 1);
             cornerBadge.rectTransform.sizeDelta = new Vector2(28, 28);
@@ -706,6 +720,10 @@ namespace HeroHQ.Screens
             var mine = actingNow.Side == Side.Player;
             var name = actingNow.Hero.Name;
             CornerInitials.text = name.Substring(0, Math.Min(2, name.Length));
+            var face = FaceOf(actingNow.Hero, HeroFace.Shape.Square);
+            CornerFace.sprite = face;
+            CornerFace.gameObject.SetActive(face != null);
+            CornerInitials.gameObject.SetActive(face == null);
             CornerText.text = $"{actingNow.Hero.ShortName}'s turn";
             CornerText.color = mine ? Blue : Red;
             cornerFrame.color = mine ? Blue : Red;
@@ -1022,15 +1040,22 @@ namespace HeroHQ.Screens
             var inside = Panel("Inside", rect, Body).rectTransform;
             inside.Inset(6);
 
+            // A hero with drawn art shows a face crop over the whole square instead of the letters (the NOW tag and the
+            // badge are drawn on top of it); every other hero keeps the two letters.
+            var faceSprite = FaceOf(who.Hero, HeroFace.Shape.Square);
+            Image face = null;
+            if (faceSprite != null) face = Panel("Face picture", inside, Color.white, faceSprite);
             var initials = Label("Initials", inside, Initials(who.Hero.Name),
                                  now ? 56 : 48, Color.white, TextAnchor.MiddleCenter);
             initials.fontStyle = FontStyle.Bold;
+            initials.gameObject.SetActive(face == null);
             if (now)
             {
                 initials.rectTransform.Band(0, 90, left: 0, right: 0);
                 var tag = Label("NOW", inside, "NOW", 32, Gold, TextAnchor.MiddleCenter);
                 tag.fontStyle = FontStyle.Bold;
                 tag.rectTransform.Band(84, 124, left: 0, right: 0);
+                if (face != null) tag.gameObject.AddComponent<Outline>().effectColor = Color.black;   // readable over the picture
             }
 
             // The side's badge in the top-left corner: a circle for yours, a square turned 45 degrees for the rival.
@@ -1046,7 +1071,7 @@ namespace HeroHQ.Screens
             return new BarEntry
             {
                 Who = who, Skipped = turn.Skipped, Now = now, Diamond = !mine, Dimmed = turn.Skipped,
-                Rect = rect, Initials = initials, Strike = strike.gameObject, LitOutline = lit, Hold = hold,
+                Rect = rect, Initials = initials, Face = face, Strike = strike.gameObject, LitOutline = lit, Hold = hold,
             };
         }
 
@@ -1078,7 +1103,7 @@ namespace HeroHQ.Screens
         // ---- holds: what a hold shows (P2b-03) -------------------------------------------------------------------------
 
         /// <summary>Opens the hero card with this content.</summary>
-        public void ShowCard(HeroCard card) => Card.Show(card);
+        public void ShowCard(HeroCard card) => Card.Show(card, FaceOf(card.Hero, HeroFace.Shape.Tall));
 
         /// <summary>
         /// A hold on a turn-bar entry (17.4): every entry of <paramref name="hero"/> lights up and their figure on the

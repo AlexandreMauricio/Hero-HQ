@@ -97,6 +97,7 @@ namespace HeroHQ.Screens
             CutIn.LetteringFont = letteringFont;   // before the view: the result panel's VICTORY / DEFEAT is made in Build
             View = new BattleView();
             View.ArtFor = FigureLook;
+            View.FaceFor = FaceOf;
             View.Build(transform);
             View.HeroTapped = TapHero;
             View.EmptyTapped = TapEmpty;
@@ -110,7 +111,7 @@ namespace HeroHQ.Screens
             View.Settings.QuitTapped = QuitFight;
             View.Settings.CutInChosen = ChooseCutIn;
 
-            TeamSelect = new TeamSelectView();
+            TeamSelect = new TeamSelectView { FaceFor = FaceOf };
             TeamSelect.Build(View.SafeArea, View.Card.Root.transform);
             TeamSelect.StartTapped = StartFight;
             TeamSelect.HeroHeld = HoldTeamHero;
@@ -325,6 +326,16 @@ namespace HeroHQ.Screens
                 dimmed.SetFloat("_Grey", 0.5f);
             }
             return new HeroFigure.ArtLook { Sprite = sprite, Silhouette = silhouette, Dimmed = dimmed };
+        }
+
+        /// <summary>
+        /// The hero's face crop in the shape asked for (hero-card fast lane, <see cref="HeroFace"/>), or null: the hero has no
+        /// drawn art with a crop box, or the cut-in pictures are missing, so the hero keeps their letters.
+        /// </summary>
+        public Sprite FaceOf(HeroDef hero, HeroFace.Shape shape)
+        {
+            var drawing = HeroFace.DrawingOf(hero);
+            return drawing == null ? null : HeroFace.Crop(Art(drawing), drawing, shape);
         }
 
         /// <summary>The picture <paramref name="name"/> names (heroes.json's <c>drawing</c> or <c>behind</c>), or null.</summary>

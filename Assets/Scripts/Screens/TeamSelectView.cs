@@ -129,6 +129,9 @@ namespace HeroHQ.Screens
         public Text Hint { get; private set; }
 
         public RectTransform LeaderPanel { get; private set; }
+        /// <summary>Hero-card fast lane (OWNER 2026-11-20; <see cref="HeroFace"/>): a hero and a shape to the hero's face crop, or null for the letters. Set by BattleScreen.</summary>
+        public Func<HeroDef, HeroFace.Shape, Sprite> FaceFor;
+
         /// <summary>The leader spot: the Squad Leader panel's face frame, a drop target and a tap target (Q7).</summary>
         public RectTransform LeaderSpot { get; private set; }
         public UnityEngine.UI.Button LeaderSpotButton { get; private set; }
@@ -488,12 +491,18 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// <b>The one place team select draws a hero's face</b> (a slot card and the Squad Leader panel's spot): today the
-        /// placeholder of 17.2, a side-coloured panel with the hero's initials as the turn bar shows them. The hero-card fast
-        /// lane (Kal's face crop) swaps this one method so both pick the picture up.
+        /// placeholder of 17.2, a side-coloured panel with the hero's initials as the turn bar shows them; where the hero has
+        /// drawn art (<paramref name="picture"/>, the face crop of <see cref="HeroFace"/>) the picture fills the panel instead of the letters
+        /// (hero-card fast lane, OWNER 2026-11-20).
         /// </summary>
-        public static Image Face(RectTransform parent, HeroDef hero, int letterSize)
+        public static Image Face(RectTransform parent, HeroDef hero, int letterSize, Sprite picture = null)
         {
             var face = BattleView.Panel("Face", parent, BattleView.Blue);
+            if (picture != null)
+            {
+                BattleView.Panel("Picture", face.rectTransform, Color.white, picture);
+                return face;
+            }
             var letters = BattleView.Label("Initials", face.rectTransform, BattleView.Initials(hero.Name), letterSize, Color.white, TextAnchor.MiddleCenter);
             letters.fontStyle = FontStyle.Bold;
             return face;
@@ -560,7 +569,7 @@ namespace HeroHQ.Screens
 
             var faceBox = BattleView.NewRect("Face box", slot.Content);
             faceBox.Band(FrameWidth, FaceHeight, FrameWidth, FrameWidth);
-            Face(faceBox, def, 64);
+            Face(faceBox, def, 64, FaceFor?.Invoke(def, HeroFace.Shape.Square));
 
             var band = BattleView.Panel("Name band", slot.Content, BattleView.Body).rectTransform;
             band.Band(FaceHeight, SlotHeight - FrameWidth, FrameWidth, FrameWidth);
@@ -654,7 +663,7 @@ namespace HeroHQ.Screens
             else
             {
                 var def = data.Heroes[leader];
-                Face(spotFace, def, 72);
+                Face(spotFace, def, 72, FaceFor?.Invoke(def, HeroFace.Shape.Square));
                 LeaderName.text = def.Name;
                 LeaderName.color = Color.white;
                 LeaderTag.gameObject.SetActive(true);

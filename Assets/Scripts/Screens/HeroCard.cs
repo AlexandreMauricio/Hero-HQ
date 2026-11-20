@@ -35,6 +35,12 @@ namespace HeroHQ.Screens
             public string Text { get; }
         }
 
+        /// <summary>What the Leader skill row is called on a hero who is not leading (02 GDD 17.1.1, OWNER 2026-11-20: the row is on every card, and says so when it is not active).</summary>
+        public const string LeaderLabelWhenNot = "Leader skill (when leading)";
+
+        /// <summary>The hero's definition (the card's picture is looked up from it).</summary>
+        public HeroDef Hero { get; private set; }
+
         /// <summary>The full name (the tag on the field says the short one).</summary>
         public string Name { get; private set; }
         public Side Side { get; private set; }
@@ -47,7 +53,7 @@ namespace HeroHQ.Screens
         /// tiles (02 GDD 17.1.1, the concept's order): how long the hero lives and when it acts, then how it hits.
         /// </summary>
         public IReadOnlyList<(string Label, string Value)> Stats { get; private set; }
-        /// <summary>Basic, Special, Ultimate, Passive, then Leader skill if this hero leads.</summary>
+        /// <summary>Basic, Special, Ultimate, Passive, then the Leader skill: on every card, labelled "when leading" if this hero does not lead.</summary>
         public IReadOnlyList<Line> Lines { get; private set; }
         /// <summary>Every effect on the hero in the order it was put on, in words with its turns left; empty when there are none.</summary>
         public IReadOnlyList<string> ActiveEffects { get; private set; }
@@ -63,10 +69,11 @@ namespace HeroHQ.Screens
                 new Line("Ultimate", SkillText.Sentence(hero.Ultimate)),
                 new Line("Passive", SkillText.PassiveSentence(hero.Passive)),
             };
-            if (leader) lines.Add(new Line("Leader skill", SkillText.LeaderSentence(hero.Leader)));
+            lines.Add(new Line(leader ? "Leader skill" : LeaderLabelWhenNot, SkillText.LeaderSentence(hero.Leader)));
 
             return new HeroCard
             {
+                Hero = hero,
                 Name = hero.Name,
                 Side = who.Side,
                 IsLeader = leader,
@@ -173,6 +180,8 @@ namespace HeroHQ.Screens
         /// <summary>The portrait square and the two letters on it (the turn bar's picture, enlarged).</summary>
         public RectTransform Portrait { get; private set; }
         public Text PortraitLetters { get; private set; }
+        /// <summary>The hero's face crop on the portrait (<see cref="HeroFace"/>, the tall shape): on instead of the letters where the hero has drawn art.</summary>
+        public Image PortraitFace { get; private set; }
         /// <summary>The side's badge on the portrait: a round blue one for yours, a red diamond for the rival.</summary>
         public Image SideBadge { get; private set; }
         /// <summary>The eight stat tiles, in the order they are drawn (two rows of four).</summary>
@@ -218,6 +227,8 @@ namespace HeroHQ.Screens
             Place(Portrait, 0, 0, PortraitWidth, HeaderHeight);
             var inside = BattleView.Panel("Inside", Portrait, BattleView.Background).rectTransform;
             inside.Inset(8);
+            PortraitFace = BattleView.Panel("Face", inside, Color.white);
+            PortraitFace.gameObject.SetActive(false);
             PortraitLetters = BattleView.Label("Letters", inside, "", 120, Color.white, TextAnchor.MiddleCenter);
             PortraitLetters.fontStyle = FontStyle.Bold;
             SideBadge = BattleView.SideBadge(inside, true, 44, new Vector2(34, -34));
@@ -291,8 +302,11 @@ namespace HeroHQ.Screens
             rect.anchoredPosition = Vector2.zero;
         }
 
-        /// <summary>Opens the card with this content (drawn fresh each time, on top of everything in the safe area).</summary>
-        public void Show(HeroCard card)
+        /// <summary>
+        /// Opens the card with this content (drawn fresh each time, on top of everything in the safe area).
+        /// <paramref name="face"/>: the hero's face crop where they have drawn art (null: the two letters).
+        /// </summary>
+        public void Show(HeroCard card, Sprite face = null)
         {
             Showing = card;
             var mine = card.Side == Side.Player;
@@ -301,6 +315,9 @@ namespace HeroHQ.Screens
             Portrait.GetComponent<Image>().color = side;
             BattleView.SetSideBadge(SideBadge, mine);
             PortraitLetters.text = BattleView.Initials(card.Name);
+            PortraitFace.sprite = face;
+            PortraitFace.gameObject.SetActive(face != null);
+            PortraitLetters.gameObject.SetActive(face == null);
             Title.text = card.Name;
             LeaderTag.SetActive(card.IsLeader);
             Subtitle.text = string.Join("  ·  ", new[] { card.ClassName }.Concat(card.Traits));
@@ -323,6 +340,8 @@ namespace HeroHQ.Screens
             {
                 var label = BattleView.Label(line.Label, rowsBox, line.Label, (int)TextSize, BattleView.Gold, TextAnchor.UpperLeft);
                 label.fontStyle = FontStyle.Bold;
+                label.horizontalOverflow = HorizontalWrapMode.Wrap;   // "Leader skill (when leading)" takes two or three lines
+                Place(label.rectTransform, 0, 0, LabelWidth - 8, 100);   // the width is what the measuring needs
                 var text = BattleView.Label(line.Label + " text", rowsBox, HeroCard.Marked(line.Text), (int)TextSize, Color.white, TextAnchor.UpperLeft);
                 text.horizontalOverflow = HorizontalWrapMode.Wrap;
                 text.resizeTextForBestFit = true;       // a long sentence shrinks a little, never under 32 px (17.1)
@@ -331,13 +350,13 @@ namespace HeroHQ.Screens
                 Place(text.rectTransform, LabelWidth, 0, Inner - LabelWidth, 100);   // the width is what the measuring needs
                 texts.Add((label, text));
             }
-            var needed = texts.Select(t => HeightAt(t.Sentence, (int)MinTextSize) + RowGap).ToList();
+            var needed = texts.Select(t => Mathf.Max(HeightAt(t.Sentence, (int)MinTextSize), HeightAt(t.Label, (int)TextSize)) + RowGap).ToList();
             var spare = Mathf.Max(0, (InnerHeight - RowsTop - needed.Sum()) / texts.Count);
             var y = 0f;
             for (int i = 0; i < texts.Count; i++)
             {
                 var rowHeight = needed[i] + spare;
-                Place(texts[i].Label.rectTransform, 0, y, LabelWidth, rowHeight);
+                Place(texts[i].Label.rectTransform, 0, y, LabelWidth - 8, rowHeight);
                 Place(texts[i].Sentence.rectTransform, LabelWidth, y, Inner - LabelWidth, rowHeight);
                 rows.Add(texts[i]);
                 y += rowHeight;

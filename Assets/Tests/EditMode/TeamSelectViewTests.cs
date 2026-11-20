@@ -520,6 +520,48 @@ namespace HeroHQ.Tests
             Assert.IsNotNull(View.LeaderSpot.Find("Face/Face"), "the leader spot's face");
         }
 
+        // Hero-card fast lane (OWNER 2026-11-20): Kal's face crop in team select's one Face method; the other seven keep letters.
+        [Test]
+        public void KalsFace_IsHisCrop_OnTheSlotCard_TheOthersShowLetters()
+        {
+            PlaceGreekStrike();   // Kal on B5, Skipjack on B1 (the leader)
+            var kalFace = SlotOf("kal").Content.Find("Face box/Face");
+            Assert.IsNotNull(kalFace.Find("Picture"), "Kal's slot card shows a picture ...");
+            Assert.AreSame(screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Square), kalFace.Find("Picture").GetComponent<Image>().sprite);
+            Assert.IsNull(kalFace.Find("Initials"), "... and no letters");
+            Assert.IsNotNull(SlotOf("skipjack").Content.Find("Face box/Face/Initials"), "another hero keeps letters");
+            Assert.IsNull(SlotOf("skipjack").Content.Find("Face box/Face/Picture"));
+            Assert.IsNotNull(View.LeaderSpot.Find("Face/Face/Initials"), "and so does the leader spot while Skipjack leads");
+        }
+
+        [Test]
+        public void TheLeaderSpot_ShowsKalsFace_WhenKalLeads()
+        {
+            PlaceGreekStrike();
+            View.TapSlot(Picker.SquareOf("kal"));
+            View.TapLeaderSpot();
+            Assert.AreEqual("kal", Picker.Leader, "set-up");
+            Assert.IsNotNull(View.LeaderSpot.Find("Face/Face/Picture"), "Kal's face in the spot");
+            Assert.IsNull(View.LeaderSpot.Find("Face/Face/Initials"));
+        }
+
+        [Test]
+        public void TheFaceMethod_WithAPicture_HasNoLetters_AndWithout_HasThem()
+        {
+            var parent = new GameObject("p", typeof(RectTransform)).GetComponent<RectTransform>();
+            try
+            {
+                var kal = Real().Heroes["kal"];
+                var plain = TeamSelectView.Face(parent, kal, 64);
+                Assert.IsNotNull(plain.transform.Find("Initials"), "no picture given: the letters");
+                var picture = screen.FaceOf(kal, HeroFace.Shape.Square);
+                var drawn = TeamSelectView.Face(parent, kal, 64, picture);
+                Assert.IsNull(drawn.transform.Find("Initials"));
+                Assert.AreSame(picture, drawn.transform.Find("Picture").GetComponent<Image>().sprite);
+            }
+            finally { Object.DestroyImmediate(parent.gameObject); }
+        }
+
         // ---- the gear on team select -------------------------------------------------------------------------------------
 
         [Test]

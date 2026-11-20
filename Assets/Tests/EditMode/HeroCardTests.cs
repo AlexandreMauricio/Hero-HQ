@@ -114,7 +114,7 @@ namespace HeroHQ.Tests
                     || who.DodgeChance != (int)hero.Stats["dodge_chance"]) differs++;
 
                 CollectionAssert.AreEqual(
-                    new[] { "Basic", "Special", "Ultimate", "Passive" }, card.Lines.Select(l => l.Label));
+                    new[] { "Basic", "Special", "Ultimate", "Passive", HeroCard.LeaderLabelWhenNot }, card.Lines.Select(l => l.Label));   // the Leader row is on every card (OWNER 2026-11-20)
                 Assert.AreEqual(SkillText.Sentence(hero.Basic), card.Lines[0].Text);
                 Assert.AreEqual(SkillText.Sentence(hero.Special), card.Lines[1].Text);
                 Assert.AreEqual(SkillText.Sentence(hero.Ultimate), card.Lines[2].Text);
@@ -125,8 +125,8 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheLeaderSkillLine_IsOnlyOnTheLeader()
-        {
+        public void TheLeaderSkillLine_IsOnEveryCard_AndTheLabelSaysWhenTheHeroDoesNotLead()
+        {   // changed on purpose (OWNER 2026-11-20, 02 GDD 17.1.1): it was "only on the leader"; HeroFaceTests checks every hero
             var fight = RealFight();
             var who = fight.Players[0];
             var leading = HeroCard.Of(Real(), who, true);
@@ -137,8 +137,9 @@ namespace HeroHQ.Tests
             Assert.AreEqual(SkillText.LeaderSentence(who.Hero.Leader), leading.Lines.Last().Text);
             Assert.AreEqual(5, leading.Lines.Count);
             Assert.IsFalse(following.IsLeader);
-            Assert.AreEqual(4, following.Lines.Count);
-            Assert.IsFalse(following.Lines.Any(l => l.Label == "Leader skill"));
+            Assert.AreEqual(5, following.Lines.Count);
+            Assert.AreEqual(HeroCard.LeaderLabelWhenNot, following.Lines.Last().Label);
+            Assert.AreEqual(SkillText.LeaderSentence(who.Hero.Leader), following.Lines.Last().Text);
         }
 
         [Test]
