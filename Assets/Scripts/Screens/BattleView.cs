@@ -31,8 +31,8 @@ namespace HeroHQ.Screens
         public static readonly Color Green = new Color32(0x3B, 0xB2, 0x73, 0xFF);
         public static readonly Color LightBlue = new Color32(0x7F, 0xD3, 0xFF, 0xFF);
         internal static readonly Color Grey = new Color32(0x5A, 0x61, 0x70, 0xFF);
-        internal static readonly Color Body = new Color32(0x26, 0x2C, 0x38, 0xFF);
-        internal static readonly Color Track = new Color32(0x10, 0x13, 0x1A, 0xFF);
+        public static readonly Color Body = new Color32(0x26, 0x2C, 0x38, 0xFF);
+        public static readonly Color Track = new Color32(0x10, 0x13, 0x1A, 0xFF);
         internal static readonly Color HealthColor = new Color32(0x8E, 0x9B, 0xB0, 0xFF);
         internal static readonly Color Background = new Color32(0x1E, 0x24, 0x30, 0xFF);   // the camera's clear colour
         /// <summary>17.1: amber is a hit chance below 100 %.</summary>
@@ -1022,7 +1022,7 @@ namespace HeroHQ.Screens
             var inside = Panel("Inside", rect, Body).rectTransform;
             inside.Inset(6);
 
-            var initials = Label("Initials", inside, who.Hero.Name.Substring(0, Math.Min(2, who.Hero.Name.Length)),
+            var initials = Label("Initials", inside, Initials(who.Hero.Name),
                                  now ? 56 : 48, Color.white, TextAnchor.MiddleCenter);
             initials.fontStyle = FontStyle.Bold;
             if (now)
@@ -1034,11 +1034,7 @@ namespace HeroHQ.Screens
             }
 
             // The side's badge in the top-left corner: a circle for yours, a square turned 45 degrees for the rival.
-            var badge = Panel("Badge", inside, mine ? Blue : Red, mine ? Rounded : null);
-            badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = new Vector2(0, 1);
-            badge.rectTransform.sizeDelta = new Vector2(24, 24);
-            badge.rectTransform.anchoredPosition = new Vector2(18, -18);
-            if (!mine) badge.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+            SideBadge(inside, mine, 24, new Vector2(18, -18));
 
             var strike = Panel("Struck through", rect, Color.white);
             strike.rectTransform.anchorMin = strike.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
@@ -1052,6 +1048,31 @@ namespace HeroHQ.Screens
                 Who = who, Skipped = turn.Skipped, Now = now, Diamond = !mine, Dimmed = turn.Skipped,
                 Rect = rect, Initials = initials, Strike = strike.gameObject, LitOutline = lit, Hold = hold,
             };
+        }
+
+        /// <summary>The first two letters of a hero's name: the bar's picture of them (and the hero card's portrait, P2b-03b).</summary>
+        public static string Initials(string name) => name.Substring(0, Math.Min(2, name.Length));
+
+        /// <summary>
+        /// The side's badge, centred <paramref name="at"/> from the top left corner of <paramref name="parent"/>: a circle for
+        /// yours, a square turned 45 degrees for the rival. Shared by the turn bar's entries and the hero card.
+        /// </summary>
+        internal static Image SideBadge(Transform parent, bool mine, float size, Vector2 at)
+        {
+            var badge = Panel("Badge", parent, Blue);
+            badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = new Vector2(0, 1);
+            badge.rectTransform.sizeDelta = new Vector2(size, size);
+            badge.rectTransform.anchoredPosition = at;
+            SetSideBadge(badge, mine);
+            return badge;
+        }
+
+        /// <summary>Turns a badge into yours (blue circle) or the rival's (red diamond).</summary>
+        internal static void SetSideBadge(Image badge, bool mine)
+        {
+            badge.color = mine ? Blue : Red;
+            badge.sprite = mine ? Rounded : null;
+            badge.rectTransform.localRotation = mine ? Quaternion.identity : Quaternion.Euler(0, 0, 45);
         }
 
         // ---- holds: what a hold shows (P2b-03) -------------------------------------------------------------------------

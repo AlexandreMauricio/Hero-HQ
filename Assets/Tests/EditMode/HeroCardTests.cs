@@ -38,6 +38,10 @@ namespace HeroHQ.Tests
                                                  Read("tuning.json"), Read("teams.json"), Read("board.json")));
         }
 
+        // 02 GDD 17.1.1: the top row is "how long it lives and when it acts", the bottom "how it hits".
+        static readonly string[] ConceptOrder =
+            { "Health", "Armor", "Dodge", "Speed", "Damage", "Crit chance", "Crit damage", "Accuracy" };
+
         static Fight RealFight(string players = "greek_strike", string enemies = "enemy_crew") =>
             Fight.Create(Real(), Real().Teams[players], Real().Teams[enemies], 1);
 
@@ -95,15 +99,15 @@ namespace HeroHQ.Tests
                 CollectionAssert.AreEqual(hero.Traits.Select(t => data.Traits[t].Name), card.Traits, $"{hero.Name}: the three traits");
                 Assert.AreEqual(3, card.Traits.Count);
 
-                // the eight stats the fight uses (final, after the leader's and passives' bonuses)
-                CollectionAssert.AreEqual(
-                    new[] { "Health", "Armor", "Damage", "Speed", "Accuracy", "Dodge", "Crit chance", "Crit damage" },
-                    card.Stats.Select(s => s.Label));
+                // the eight stats the fight uses (final, after the leader's and passives' bonuses), in the order of the
+                // card's two rows of tiles: 02 GDD 17.1.1's concept order (changed on purpose in P2b-03b; the labels and
+                // values are as before, only the order moved)
+                CollectionAssert.AreEqual(ConceptOrder, card.Stats.Select(s => s.Label));
                 CollectionAssert.AreEqual(
                     new[]
                     {
-                        who.MaxHealth.ToString(), who.Armor.ToString(), who.Damage.ToString(), who.Speed.ToString(),
-                        who.Accuracy + " %", who.DodgeChance + " %", who.CritChance + " %", who.CritDamage + " %",
+                        who.MaxHealth.ToString(), who.Armor.ToString(), who.DodgeChance + " %", who.Speed.ToString(),
+                        who.Damage.ToString(), who.CritChance + " %", who.CritDamage + " %", who.Accuracy + " %",
                     }, card.Stats.Select(s => s.Value), $"{hero.Name}: stats as the fight uses them");
                 if (who.Damage != (int)hero.Stats["damage"] || who.Armor != (int)hero.Stats["armor"]
                     || who.MaxHealth != (int)hero.Stats["health"] || who.CritChance != (int)hero.Stats["crit_chance"]
@@ -212,6 +216,304 @@ namespace HeroHQ.Tests
             // 17.1: nothing the player reads sits closer than 90 px to the sides or 24 px to the top and bottom of 1920 x 1080.
             Assert.LessOrEqual(HeroCardView.Width, 1920 - 2 * 90);
             Assert.LessOrEqual(HeroCardView.Height, 1080 - 2 * 24);
+        }
+
+        // ---- the re-laid-out card (P2b-03b; 02 GDD 17.1.1, the owner's Strix concept) -------------------------------------------
+
+        // Every fighter of every real team, both sides of a fight each, so all eight heroes are there (as leader or not).
+        static System.Collections.Generic.List<Fighter> EveryRealFighter()
+        {
+            var all = new System.Collections.Generic.List<Fighter>();
+            foreach (var team in Real().Teams.Values)
+            {
+                var fight = Fight.Create(Real(), team, Real().Teams["enemy_crew"], 1);
+                all.AddRange(fight.Players);
+            }
+            return all;
+        }
+
+        // A box in the frame's own coordinates, so the checks don't depend on the canvas scale.
+        Rect InFrame(RectTransform box)
+        {
+            var corners = new Vector3[4];
+            box.GetWorldCorners(corners);
+            var a = View.Card.Frame.InverseTransformPoint(corners[0]);
+            var b = View.Card.Frame.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
+        }
+
+        static float Luminance(Color32 c)
+        {
+            float Lin(byte v) { var s = v / 255f; return s <= 0.03928f ? s / 12.92f : Mathf.Pow((s + 0.055f) / 1.055f, 2.4f); }
+            return 0.2126f * Lin(c.r) + 0.7152f * Lin(c.g) + 0.0722f * Lin(c.b);
+        }
+
+        static float Contrast(Color32 a, Color32 b)
+        {
+            var (hi, lo) = (Luminance(a), Luminance(b));
+            if (hi < lo) (hi, lo) = (lo, hi);
+            return (hi + 0.05f) / (lo + 0.05f);
+        }
+
+        [Test]
+        public void TheEightTiles_AreInTheConceptsOrder_InTwoRowsOfFour_WithTheCardsNumbers()
+        {
+            var fight = RealFight();
+            var card = HeroCard.Of(Real(), fight.Players[0], false);
+            View.ShowCard(card);
+
+            var tiles = View.Card.Tiles;
+            Assert.AreEqual(8, tiles.Count);
+            CollectionAssert.AreEqual(ConceptOrder, tiles.Select(t => t.Label.text));
+            CollectionAssert.AreEqual(card.Stats.Select(s => s.Value), tiles.Select(t => t.Value.text));
+
+            var boxes = tiles.Select(t => InFrame(t.Box)).ToList();
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.AreEqual(boxes[i % 4 + (i / 4) * 4].yMax, boxes[(i / 4) * 4].yMax, 0.01f, $"tile {i} is in its row");
+                if (i % 4 > 0) Assert.Greater(boxes[i].xMin, boxes[i - 1].xMax - 0.01f, $"tile {i} is right of tile {i - 1}");
+                if (i % 4 > 0) Assert.Greater(boxes[i].xMin - boxes[i - 1].xMax, 7.9f, "8 px apart");
+                for (int j = i + 1; j < 8; j++) Assert.IsFalse(boxes[i].Overlaps(boxes[j]), $"tiles {i} and {j} overlap");
+                Assert.That(boxes[i].height, Is.EqualTo(92).Within(0.01f), "the concept's 92 px");
+            }
+            Assert.Less(boxes[4].yMax, boxes[0].yMin, "the second row is under the first");
+        }
+
+        [Test]
+        public void TheTileTexts_AreAtLeast32Px_TheLabelGoldAndTheNumberBoldWhiteAt44()
+        {
+            View.ShowCard(HeroCard.Of(Real(), RealFight().Players[0], true));
+            foreach (var tile in View.Card.Tiles)
+            {
+                Assert.AreEqual(32, tile.Label.fontSize);
+                Assert.AreEqual(BattleView.Gold, tile.Label.color);
+                Assert.AreEqual(44, tile.Value.fontSize);
+                Assert.AreEqual(FontStyle.Bold, tile.Value.fontStyle);
+                Assert.AreEqual(Color.white, tile.Value.color);
+            }
+        }
+
+        [Test]
+        public void MarkingTheWords_AndTakingTheMarksOut_GivesExactlyTodaysText_ForEveryRealHeroAndEffect()
+        {
+            var marks = 0;
+            foreach (var who in EveryRealFighter())
+            {
+                foreach (var leader in new[] { false, true })
+                {
+                    var card = HeroCard.Of(Real(), who, leader);
+                    foreach (var line in card.Lines)
+                    {
+                        var marked = HeroCard.Marked(line.Text);
+                        Assert.AreEqual(line.Text, HeroCard.Unmarked(marked), $"{card.Name}: {line.Label}");
+                        marks += marked.Length - line.Text.Length > 0 ? 1 : 0;
+                    }
+                }
+            }
+            Assert.Greater(marks, 5, "set-up: real sentences do name effects");
+
+            foreach (var kind in Effects.Kinds)
+            {
+                var fight = AtP0();
+                var who = fight.Players[2];
+                Effects.Apply(who, kind, 2, 100);
+                var words = HeroCard.Of(fight.Data, who, false).ActiveEffects.Last();
+                Assert.AreEqual(words, HeroCard.Unmarked(HeroCard.Marked(words)), kind);
+            }
+        }
+
+        [Test]
+        public void EachOfTheTenEffectNames_IsBoldAndInItsKindsColour_BadRedTheRestGreen()
+        {
+            foreach (var kind in Effects.Kinds)
+            {
+                var name = SkillText.Words(kind);
+                var colour = Effects.IsBad(kind) ? HeroCard.BadWord : HeroCard.BuffWord;
+                var hex = ColorUtility.ToHtmlStringRGB(colour);
+                Assert.AreEqual($"<b><color=#{hex}>{name}</color></b>", HeroCard.Marked(name), kind);
+                Assert.AreEqual($"Hit one enemy, then <b><color=#{hex}>{name}</color></b> for 2 turns", HeroCard.Marked($"Hit one enemy, then {name} for 2 turns"), kind);
+            }
+            Assert.AreNotEqual(HeroCard.BuffWord, HeroCard.BadWord);
+            Assert.IsTrue(Effects.IsBad("defense_down") && !Effects.IsBad("offense_up"), "set-up: both kinds exist");
+        }
+
+        [Test]
+        public void StatWordsAndSkillNames_AreNeverMarked_OnlyEffectNamesAre()
+        {
+            var effectNames = Effects.Kinds.Select(SkillText.Words).ToList();
+            foreach (var stat in ConceptOrder)
+                Assert.AreEqual(stat, HeroCard.Marked(stat), "a stat word stays plain");
+            Assert.AreEqual("+20 % Damage for every Tech ally", HeroCard.Marked("+20 % Damage for every Tech ally"));
+            Assert.AreEqual("+5 % Crit chance if it is this hero's first attack", HeroCard.Marked("+5 % Crit chance if it is this hero's first attack"));
+
+            foreach (var who in EveryRealFighter())
+                foreach (var line in HeroCard.Of(Real(), who, true).Lines)
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(HeroCard.Marked(line.Text), "<color=#[0-9A-F]{6}>(.*?)</color>"))
+                        CollectionAssert.Contains(effectNames, m.Groups[1].Value, $"{who.Hero.Name}: '{m.Groups[1].Value}' is coloured but is no effect");
+            foreach (var hero in Real().Heroes.Values)
+                foreach (var skill in new[] { hero.Basic, hero.Special, hero.Ultimate })
+                    Assert.IsFalse(HeroCard.Marked(skill.Name).Contains("<"), $"the skill name '{skill.Name}' is never marked");
+        }
+
+        [Test]
+        public void TheTwoWordColours_ReadOnTheCardBody_AtFourPointFiveToOneOrBetter()
+        {
+            Assert.GreaterOrEqual(Contrast(HeroCard.BuffWord, (Color32)BattleView.Body), 4.5f, "buff green");
+            Assert.GreaterOrEqual(Contrast(HeroCard.BadWord, (Color32)BattleView.Body), 4.5f, "bad red");
+            Assert.GreaterOrEqual(Contrast(HeroCard.BuffWord, (Color32)BattleView.Track), 4.5f, "buff green on the Effects strip");
+            Assert.GreaterOrEqual(Contrast(HeroCard.BadWord, (Color32)BattleView.Track), 4.5f, "bad red on the Effects strip");
+        }
+
+        [Test]
+        public void TheEffectsStrip_SaysNoneOrEveryEffectWithItsTurnsLeft_NamesColoured_InTheHeader()
+        {
+            var fight = AtP0();
+            var who = fight.Players[1];
+            View.ShowCard(HeroCard.Of(fight.Data, who, false));
+            Assert.AreEqual("Effects: none", View.Card.EffectsText.text);
+
+            Effects.Apply(who, "offense_up", 2);
+            Effects.Apply(who, "defense_down", 1);
+            Effects.Apply(who, "barrier", 3, 120);
+            Effects.Apply(who, "stun", 0);
+            var card = HeroCard.Of(fight.Data, who, false);
+            View.ShowCard(card);
+            var text = View.Card.EffectsText.text;
+            Assert.AreEqual("Effects: " + string.Join("   ", card.ActiveEffects), HeroCard.Unmarked(text), "the same words, marked");
+            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BuffWord)}>Offense Up</color>", text);
+            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BadWord)}>Defense Down</color>", text);
+            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BuffWord)}>Barrier</color>", text);
+            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BadWord)}>Stun</color>", text);
+
+            // the strip is in the header: above the skill rows, right of the portrait, and the four effects fit it at the 32 px floor
+            var strip = InFrame(View.Card.EffectsText.rectTransform);
+            var portrait = InFrame(View.Card.Portrait);
+            Assert.Greater(strip.xMin, portrait.xMax, "right of the portrait");
+            Assert.Greater(strip.yMin, InFrame(View.Card.Rows[0].Label.rectTransform).yMax, "above the first skill row");
+            Assert.LessOrEqual(Measure(View.Card.EffectsText, 32), strip.height + 0.5f, "four effects fit the strip at 32 px");
+            Assert.IsTrue(View.Card.Rows.All(r => r.Sentence.supportRichText), "rich text is on");
+            Assert.IsTrue(View.Card.EffectsText.supportRichText);
+        }
+
+        // The height Unity needs to lay this text out at a given size in its box, not shrunk (the card's own best-fit shrinks to 32).
+        static float Measure(UnityEngine.UI.Text text, int size) => HeroCardView.HeightAt(text, size);
+
+        [Test]
+        public void EverySentenceOfEveryRealHero_FitsItsRow_AtTheThirtyTwoPixelFloor_Leader_OrNot()
+        {
+            foreach (var who in EveryRealFighter())
+                foreach (var leader in new[] { false, true })
+                {
+                    View.ShowCard(HeroCard.Of(Real(), who, leader));
+                    foreach (var (label, sentence) in View.Card.Rows)
+                        Assert.LessOrEqual(Measure(sentence, 32), sentence.rectTransform.rect.height + 0.5f,
+                                           $"{who.Hero.Name}{(leader ? " (leader)" : "")}: {label.text} is clipped at 32 px");
+                }
+        }
+
+        [Test]
+        public void TheCard_HasNoCloseButton_NothingOnItCatchesATap_AndStaysTheSizeItWas()
+        {
+            View.ShowCard(HeroCard.Of(Real(), RealFight().Players[0], true));
+            Assert.IsEmpty(View.Card.Root.GetComponentsInChildren<UnityEngine.UI.Selectable>(true), "no button, no control of any kind");
+            Assert.IsEmpty(View.Card.Root.GetComponentsInChildren<UnityEngine.UI.Graphic>(true).Where(g => g.raycastTarget),
+                           "taps and holds pass through the card (it shows only during a hold)");
+            Assert.AreEqual(new Vector2(1500, 980), View.Card.Frame.sizeDelta);
+            Assert.AreEqual(1500f, HeroCardView.Width);
+            Assert.AreEqual(980f, HeroCardView.Height);
+        }
+
+        [Test]
+        public void TheCard_EveryPieceIsInsideTheFrame_AndNoTwoHeaderPiecesOverlap_ForAllRealHeroes_LeaderOrNot()
+        {
+            foreach (var who in EveryRealFighter())
+                foreach (var leader in new[] { false, true })
+                {
+                    View.ShowCard(HeroCard.Of(Real(), who, leader));
+                    var frame = new Rect(View.Card.Frame.rect);
+                    var pieces = new System.Collections.Generic.List<(string, Rect)>
+                    {
+                        ("portrait", InFrame(View.Card.Portrait)),
+                        ("name", InFrame(View.Card.Title.rectTransform)),
+                        ("traits", InFrame(View.Card.Subtitle.rectTransform)),
+                        ("effects", InFrame(View.Card.EffectsText.rectTransform)),
+                    };
+                    if (leader) pieces.Add(("tag", InFrame((RectTransform)View.Card.LeaderTag.transform)));
+                    pieces.AddRange(View.Card.Tiles.Select((t, i) => ($"tile {i}", InFrame(t.Box))));
+                    pieces.AddRange(View.Card.Rows.SelectMany(r => new[] { ("label", InFrame(r.Label.rectTransform)), ("sentence", InFrame(r.Sentence.rectTransform)) }));
+
+                    foreach (var (name, box) in pieces)
+                    {
+                        Assert.GreaterOrEqual(box.xMin, frame.xMin + 8, $"{who.Hero.Name}: {name} runs out on the left");
+                        Assert.LessOrEqual(box.xMax, frame.xMax - 8.01f, $"{who.Hero.Name}: {name} runs out on the right");
+                        Assert.GreaterOrEqual(box.yMin, frame.yMin + 8, $"{who.Hero.Name}: {name} runs out at the bottom");
+                        Assert.LessOrEqual(box.yMax, frame.yMax - 8.01f, $"{who.Hero.Name}: {name} runs out at the top");
+                    }
+                    for (int i = 0; i < pieces.Count; i++)
+                        for (int j = i + 1; j < pieces.Count; j++)
+                        {
+                            // boxes that only touch (a label and its sentence, one row and the next) don't count: shrink each by a pixel
+                            Rect Shrunk(Rect r) => Rect.MinMaxRect(r.xMin + 0.5f, r.yMin + 0.5f, r.xMax - 0.5f, r.yMax - 0.5f);
+                            Assert.IsFalse(Shrunk(pieces[i].Item2).Overlaps(Shrunk(pieces[j].Item2)), $"{who.Hero.Name}: {pieces[i].Item1} overlaps {pieces[j].Item1}");
+                        }
+                }
+        }
+
+        [Test]
+        public void TheFrameAndBadge_SayWhoseHeroItIs_BlueAndRoundForYours_RedAndADiamondForTheRival()
+        {
+            var fight = RealFight();
+            View.ShowCard(HeroCard.Of(Real(), fight.Players[0], false));
+            Assert.AreEqual(BattleView.Blue, View.Card.Frame.GetComponent<UnityEngine.UI.Image>().color);
+            Assert.AreEqual(BattleView.Blue, View.Card.Portrait.GetComponent<UnityEngine.UI.Image>().color);
+            Assert.AreEqual(BattleView.Blue, View.Card.SideBadge.color);
+            Assert.IsNotNull(View.Card.SideBadge.sprite, "a round badge for yours");
+            Assert.AreEqual(Quaternion.identity, View.Card.SideBadge.rectTransform.localRotation);
+
+            View.ShowCard(HeroCard.Of(Real(), fight.Enemies[0], false));
+            Assert.AreEqual(BattleView.Red, View.Card.Frame.GetComponent<UnityEngine.UI.Image>().color);
+            Assert.AreEqual(BattleView.Red, View.Card.Portrait.GetComponent<UnityEngine.UI.Image>().color);
+            Assert.AreEqual(BattleView.Red, View.Card.SideBadge.color);
+            Assert.IsNull(View.Card.SideBadge.sprite, "a plain square, turned: the diamond");
+            Assert.AreEqual(45f, View.Card.SideBadge.rectTransform.localEulerAngles.z, 0.01f);
+            var badge = InFrame(View.Card.SideBadge.rectTransform);
+            var portrait = InFrame(View.Card.Portrait);
+            Assert.IsTrue(portrait.Contains(new Vector2(badge.xMin, badge.yMax)) || portrait.Overlaps(badge), "the badge sits on the portrait's corner");
+
+            View.ShowCard(HeroCard.Of(Real(), fight.Players[0], false));
+            Assert.AreEqual(Quaternion.identity, View.Card.SideBadge.rectTransform.localRotation, "and back to round for yours");
+        }
+
+        [Test]
+        public void ThePortrait_IsTheTurnBarsPicture_TheHerosTwoLetters_NotNewArt()
+        {
+            var fight = RealFight();
+            foreach (var who in fight.Players)
+            {
+                View.ShowCard(HeroCard.Of(Real(), who, false));
+                Assert.AreEqual(who.Hero.Name.Substring(0, 2), View.Card.PortraitLetters.text);
+                Assert.IsEmpty(View.Card.Portrait.GetComponentsInChildren<UnityEngine.UI.RawImage>(true), "a drawn square and letters, no picture file");
+            }
+            // the bar uses the same two letters and the same badge shape
+            var f = AtP0();
+            View.ShowBar(f.PredictTurns(8));
+            Assert.AreEqual(BattleView.Initials(f.Players[0].Hero.Name), View.Bar[0].Initials.text);
+            Assert.AreEqual(View.Bar[0].Initials.text, BattleView.Initials(f.Players[0].Hero.Name));
+        }
+
+        [Test]
+        public void EveryTextOnTheCard_IsAtLeast32Px_AtItsSmallest()
+        {
+            var fight = RealFight();
+            foreach (var who in new[] { fight.Players[0], fight.Enemies[0] })
+            {
+                View.ShowCard(HeroCard.Of(Real(), who, true));
+                foreach (var text in View.Card.Root.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+                {
+                    var smallest = text.resizeTextForBestFit ? text.resizeTextMinSize : text.fontSize;
+                    Assert.GreaterOrEqual(smallest, 32, $"'{text.name}' is smaller than 32 px");
+                }
+            }
         }
 
         // ---- holds on a figure --------------------------------------------------------------------------------------------
