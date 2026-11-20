@@ -448,6 +448,18 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(expected[i].Words, row.Words.text);
                 Assert.GreaterOrEqual(row.Title.fontSize, 40, "17.1");
                 Assert.GreaterOrEqual(row.Words.fontSize, 40, "17.1");
+
+                // 17.12 (OWNER 2026-11-20, "Letter disc"): a 40 px disc with a 32 px letter, clear of the title and the words.
+                var symbol = (RectTransform)row.Rect.Find("Symbol");
+                Assert.AreEqual(new Vector2(40, 40), symbol.sizeDelta, "the tag's disc is 40 px");
+                if (expected[i].Tag != null)
+                {
+                    var letter = symbol.GetComponentInChildren<UnityEngine.UI.Text>();
+                    Assert.AreEqual(32, letter.fontSize, "its letter is 32 px");
+                    Assert.AreEqual(expected[i].Tag.Substring(0, 1).ToUpperInvariant(), letter.text);
+                }
+                Assert.GreaterOrEqual(row.Title.rectTransform.offsetMin.x, symbol.anchoredPosition.x + 40, "the title starts after the disc");
+                Assert.LessOrEqual(-symbol.anchoredPosition.y + 40, 10 + 52, "the disc ends above the words (row padding 10, words from 52 below it)");
                 switch (expected[i].State)
                 {
                     case SynergyState.Active:

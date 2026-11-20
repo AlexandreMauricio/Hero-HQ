@@ -23,10 +23,12 @@ namespace HeroHQ.Screens
     {
         /// <summary>A figure is 330 x scale tall (17.3.1) and its body box 0.38 of that wide.</summary>
         public const float BaseHeight = 330, BodyShare = 0.38f;
-        /// <summary>The plate: one size near and far (OWNER, grill Q2), its bottom 6 px over the head.</summary>
-        public const float PlateWidth = 180, PlateHeight = 114, PlateGap = 6;
-        /// <summary>Plate rows, down from its top (OWNER, grill Q3): Health 0–30, charge 31–38, name 40–74, icons 74–114.</summary>
-        public const float HealthBottom = 30, ChargeTop = 31, ChargeBottom = 38, NameTop = 40, IconsTop = 74;
+        /// <summary>The plate: one size near and far (OWNER, grill Q2), 180 x 120 with its bottom on the head (OWNER 2026-11-20, 17.12: was 114 high and 6 px above the head; the top did not move).</summary>
+        public const float PlateWidth = 180, PlateHeight = 120, PlateGap = 0;
+        /// <summary>Plate rows, down from its top (OWNER, grill Q3; sizes OWNER 2026-11-20): Health 0–36, charge 37–44, name 46–80, icons 80–120.</summary>
+        public const float HealthBottom = 36, ChargeTop = 37, ChargeBottom = 44, NameTop = 46, IconsTop = 80;
+        /// <summary>The text floor on a plate, tag or chip (17.1, 17.12): every text on the plate is this size or more.</summary>
+        public const int TextSize = 32;
         /// <summary>The effect icons (four slots of 40 px, 2 px apart, from the plate's outer end) and the hit chip (156 x 38).</summary>
         public const float IconSize = 40, IconGap = 2, HitChipWidth = 156, HitChipHeight = 38;
         /// <summary>Four slots; with more than four effects the fourth reads "+N" (17.3.1).</summary>
@@ -37,7 +39,7 @@ namespace HeroHQ.Screens
         public const float RingShare = 0.55f, RingFlat = 0.28f, RingLine = 3;
         /// <summary>The glow, aim and acting outlines: 6 px round the figure (17.5, 17.3.1).</summary>
         public const float OutlineWidth = 6;
-        const int MarkSize = 20, DigitSize = 28, MoreSize = 28;
+        const int MarkSize = 20, DigitSize = TextSize, MoreSize = TextSize;
 
         /// <summary>
         /// A picture's size (8.11 F5): 640 x 800 px, the body 700 of the 800 (head top y 60, soles y 760), so on screen the
@@ -165,7 +167,7 @@ namespace HeroHQ.Screens
             HitChip = chip.gameObject;
             HitChip.SetActive(false);
 
-            // ---- the plate over the head (180 x 114, its bottom 6 px over the head) ----
+            // ---- the plate over the head (180 x 120, its bottom on the head) ----
             PlateRoot = Part(who.Hero.Name, layers.Plates, feet);
             var plate = BattleView.NewRect("Plate", PlateRoot);
             At(plate, new Vector2(0, Height + PlateGap), new Vector2(PlateWidth, PlateHeight), new Vector2(0.5f, 0));
@@ -181,7 +183,7 @@ namespace HeroHQ.Screens
             health.Band(3, HealthBottom, left: 3, right: 3);
             HealthFill = BattleView.Panel("Health", health, BattleView.HealthColor).rectTransform;
             BarrierFill = BattleView.Panel("Barrier", health, BattleView.LightBlue).rectTransform;
-            HealthNumber = BattleView.Label("Number", health, "", 26, Color.white, TextAnchor.MiddleCenter);
+            HealthNumber = BattleView.Label("Number", health, "", TextSize, Color.white, TextAnchor.MiddleCenter);
             HealthNumber.fontStyle = FontStyle.Bold;
             HealthNumber.gameObject.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
             HealthRow = health;
@@ -201,12 +203,12 @@ namespace HeroHQ.Screens
             BattleView.Label("Letter", badge.rectTransform, classLetter, 20, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
             ClassBadge = badge;
 
-            Name = BattleView.Label("Name", plate, who.Hero.ShortName, 32, Color.white, mine ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
+            Name = BattleView.Label("Name", plate, who.Hero.ShortName, TextSize, Color.white, mine ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
             Name.fontStyle = FontStyle.Bold;
             Name.rectTransform.Band(NameTop, IconsTop - 3, left: mine ? 40 : 8, right: mine ? 8 : 40);
-            Name.resizeTextForBestFit = true;   // up to 9 characters fit at 32; a longer one shrinks, never below 28
-            Name.resizeTextMinSize = 28;
-            Name.resizeTextMaxSize = 32;
+            Name.resizeTextForBestFit = true;   // 32 px fixed (17.12): up to 9 characters fit; best fit is kept so the floor is the same number
+            Name.resizeTextMinSize = TextSize;
+            Name.resizeTextMaxSize = TextSize;
 
             // The ULT tag hangs off the inner end of the Health row (17.3.1), a gold word, never colour alone.
             var ult = BattleView.Panel("ULT", plate, BattleView.Gold, BattleView.Rounded);
@@ -214,9 +216,9 @@ namespace HeroHQ.Screens
             var ultRect = ult.rectTransform;
             ultRect.anchorMin = ultRect.anchorMax = new Vector2(mine ? 1 : 0, 1);
             ultRect.pivot = new Vector2(mine ? 0 : 1, 1);
-            ultRect.sizeDelta = new Vector2(62, HealthBottom);
+            ultRect.sizeDelta = new Vector2(72, HealthBottom);   // "ULT" at 32 px bold is about 60 px across
             ultRect.anchoredPosition = new Vector2(mine ? 2 : -2, 0);
-            BattleView.Label("Text", ultRect, "ULT", 24, BattleView.Body, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+            BattleView.Label("Text", ultRect, "ULT", TextSize, BattleView.Body, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
             UltTag = ult.gameObject;
 
             // The leader's crown on the plate's top inner corner, half outside (17.3.1). Off unless told.
@@ -366,7 +368,7 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// An empty square (OWNER, grill Q6): the ring's ellipse drawn dashed, 3 px, in the side's colour at about 35 %, with
-        /// the square's name (28 px) in the middle. Its centre is the parent's origin (the square's feet point).
+        /// the square's name (32 px, 17.12) in the middle. Its centre is the parent's origin (the square's feet point).
         /// </summary>
         public static RectTransform DashedRing(RectTransform parent, Color colour, string square, float height)
         {
@@ -392,7 +394,7 @@ namespace HeroHQ.Screens
                 dash.anchoredPosition = (p0 + p1) / 2;
                 dash.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(p1.y - p0.y, p1.x - p0.x) * Mathf.Rad2Deg);
             }
-            var name = BattleView.Label("Name", ring, square, 28, faint, TextAnchor.MiddleCenter);
+            var name = BattleView.Label("Name", ring, square, TextSize, faint, TextAnchor.MiddleCenter);
             name.fontStyle = FontStyle.Bold;
             return ring;
         }

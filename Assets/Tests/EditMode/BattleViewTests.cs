@@ -106,8 +106,8 @@ namespace HeroHQ.Tests
 
                 // The figure's box: 0.38 H wide, feet to head.
                 Near(Rect.MinMaxRect(feet.x - 0.19f * h, feet.y, feet.x + 0.19f * h, feet.y + h), InField(figure.Root), name + " body");
-                // The plate: 180 x 114, centred over the head, its bottom 6 px above it (OWNER grill Q2).
-                Near(Rect.MinMaxRect(feet.x - 90, feet.y + h + 6, feet.x + 90, feet.y + h + 6 + 114),
+                // The plate: 180 x 120, centred over the head, its bottom on the head (OWNER grill Q2; 17.12 2026-11-20).
+                Near(Rect.MinMaxRect(feet.x - 90, feet.y + h, feet.x + 90, feet.y + h + 120),
                      InField((RectTransform)figure.Plate.transform), name + " plate");
                 // The ring: 0.55 H wide, 0.28 as tall as wide, centred on the feet.
                 var ring = new Vector2(0.55f * h, 0.55f * h * 0.28f);
@@ -162,7 +162,7 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(new Vector2(0.55f * h, 0.55f * h * 0.28f), empty.Ring.sizeDelta, "the same ellipse as a ring");
                 var name = empty.Ring.GetComponentsInChildren<UnityEngine.UI.Text>().Single();
                 Assert.AreEqual(empty.Square, name.text, "the square's name in the middle");
-                Assert.AreEqual(28, name.fontSize);
+                Assert.AreEqual(32, name.fontSize, "an empty square's name is 32 px (17.12)");
                 var dashes = empty.Ring.GetComponentsInChildren<UnityEngine.UI.Image>();
                 Assert.Greater(dashes.Length, 6, "dashed: many short pieces, not one line");
                 var side = empty.Side == Side.Player ? BattleView.Blue : BattleView.Red;
@@ -193,7 +193,7 @@ namespace HeroHQ.Tests
                     var name = $"{side} {square}";
                     var grow = 16f;                                           // the widest light round a figure (the hold's ring)
                     yield return (name + " figure", Rect.MinMaxRect(feet.x - 0.19f * h - grow, y - h - grow, feet.x + 0.19f * h + grow, y + grow));
-                    yield return (name + " plate", Rect.MinMaxRect(feet.x - 90, y - h - 6 - 114, feet.x + 90, y - h - 6));
+                    yield return (name + " plate", Rect.MinMaxRect(feet.x - 90, y - h - 120, feet.x + 90, y - h));
                     var ring = new Vector2(0.55f * h, 0.55f * h * 0.28f);
                     yield return (name + " ring", Rect.MinMaxRect(feet.x - ring.x / 2, y - ring.y / 2, feet.x + ring.x / 2, y + ring.y / 2));
                 }
@@ -226,12 +226,12 @@ namespace HeroHQ.Tests
                 }
         }
 
-        // How much of a plate's Health row (its top 30 px) no plate drawn after it covers, sampled every pixel.
+        // How much of a plate's Health row (its top 36 px) no plate drawn after it covers, sampled every pixel.
         static float HealthVisible(Rect plate, IEnumerable<Rect> drawnAfter)
         {
-            var later = drawnAfter.Where(p => p.Overlaps(new Rect(plate.x, plate.y, plate.width, 30))).ToList();
+            var later = drawnAfter.Where(p => p.Overlaps(new Rect(plate.x, plate.y, plate.width, 36))).ToList();
             int seen = 0, all = 0;
-            for (var y = plate.y + 0.5f; y < plate.y + 30; y++)
+            for (var y = plate.y + 0.5f; y < plate.y + 36; y++)
                 for (var x = plate.x + 0.5f; x < plate.xMax; x++)
                 {
                     all++;
@@ -305,13 +305,15 @@ namespace HeroHQ.Tests
                 var plate = InField((RectTransform)figure.Plate.transform);
                 float Top(RectTransform r) => plate.yMax - InField(r).yMax;      // px down from the plate's top
                 float Bottom(RectTransform r) => plate.yMax - InField(r).yMin;
-                Assert.AreEqual(new Vector2(180, 114), plate.size, "one size near and far");
-                Assert.LessOrEqual(Bottom(figure.HealthRow), 30, "Health on top (OWNER grill Q3)");
-                Assert.GreaterOrEqual(Top((RectTransform)figure.ChargeFill.parent), 31);
-                Assert.LessOrEqual(Bottom((RectTransform)figure.ChargeFill.parent), 38);
-                Assert.GreaterOrEqual(Top(figure.Name.rectTransform), 40);
-                Assert.LessOrEqual(Bottom(figure.Name.rectTransform), 74);
-                Assert.AreEqual(32, figure.Name.fontSize, "short name 28–32 px bold");
+                Assert.AreEqual(new Vector2(180, 120), plate.size, "one size near and far (17.12)");
+                Assert.LessOrEqual(Bottom(figure.HealthRow), 36, "Health on top (OWNER grill Q3), rows 0–36");
+                Assert.GreaterOrEqual(Top((RectTransform)figure.ChargeFill.parent), 37);
+                Assert.LessOrEqual(Bottom((RectTransform)figure.ChargeFill.parent), 44);
+                Assert.GreaterOrEqual(Top(figure.Name.rectTransform), 46);
+                Assert.LessOrEqual(Bottom(figure.Name.rectTransform), 80);
+                Assert.AreEqual(32, figure.HealthNumber.fontSize, "the Health number is 32 px (17.12)");
+                Assert.AreEqual(32, figure.Name.fontSize, "short name 32 px bold, fixed (17.12)");
+                Assert.AreEqual(32, figure.Name.resizeTextMinSize, "never shrinks under 32");
                 Assert.AreEqual(FontStyle.Bold, figure.Name.fontStyle);
                 var badge = InField(figure.ClassBadge.rectTransform);
                 Assert.AreEqual(new Vector2(28, 28), badge.size, "class badge 28 px");
@@ -527,7 +529,7 @@ namespace HeroHQ.Tests
         [Test]
         public void EffectIcons_AreFortyPixelsTwoApart_FromThePlatesOuterEnd_UnderTheName()
         {
-            // P2b-09 (17.3.1): the icons moved onto the plate, rows 74–114, four slots from the outer end (left on yours,
+            // P2b-09 (17.3.1): the icons moved onto the plate, rows 80–120 (17.12), four slots from the outer end (left on yours,
             // right on the rival's). Replaces P2b-02's row centred over the box (reading R37).
             var fight = TestFight();
             Show(fight);
@@ -541,7 +543,7 @@ namespace HeroHQ.Tests
             {
                 Assert.AreEqual(40, icon.width, 1e-3, "17.3.1: 40 x 40");
                 Assert.AreEqual(40, icon.height, 1e-3);
-                Assert.AreEqual(plate.yMax - 74, icon.yMax, 1e-3, "the icon row starts 74 px down the plate");
+                Assert.AreEqual(plate.yMax - 80, icon.yMax, 1e-3, "the icon row starts 80 px down the plate");
                 Assert.GreaterOrEqual(icon.yMin, plate.yMin - 1e-3, "inside the plate");
                 Assert.IsFalse(icon.Overlaps(name), "an icon over the name");
             }
@@ -569,6 +571,45 @@ namespace HeroHQ.Tests
             Assert.AreEqual(32, figure.HitText.fontSize, "17.3.1: text 32 px");
             Assert.AreEqual("Hit 85 %", figure.HitText.text);
         }
+
+        // S12's automated part for the field (17.1's floor for plates, tags and chips; 17.12, OWNER 2026-11-20): every text a hero
+        // carries on the board is at least 32 px, whatever it shows. The one exception is the placeholder figure's chest initial
+        // (a stand-in for art, 17.12 "left alone on purpose").
+        [Test]
+        public void S12_EveryPlateTagChipAndEmptySquareText_IsAtLeast32Px()
+        {
+            var fight = TestFight("F1 F3 F5 B2 B4".Split(' '), "F2 F4 B1 B3 B5".Split(' '));
+            Show(fight);
+            foreach (var hero in fight.Players.Concat(fight.Enemies))
+            {
+                var figure = view.Figures[hero];
+                figure.ShowCharge(100);                       // the ULT tag
+                figure.ShowChoosing(true, false, false, 85);  // the hit chip
+                Effects.Apply(hero, "offense_up", 2);
+                Effects.Apply(hero, "defense_up", 2);
+                Effects.Apply(hero, "taunt", 2);
+                Effects.Apply(hero, "ward", 2);
+                Effects.Apply(hero, "counter", 2);
+                figure.ShowEffects(hero.Effects, 0);          // four icons, the fourth "+N", turn digits
+            }
+
+            var texts = view.Field.GetComponentsInChildren<UnityEngine.UI.Text>(true)
+                .Where(t => t.name != "Initial" && !string.IsNullOrEmpty(t.text) && !IsIconMark(t)).ToList();
+            Assert.Greater(texts.Count, 40, "set-up: names, Health numbers, ULT tags, digits, +N, chips and empty squares were all found");
+            foreach (var text in texts)
+            {
+                var smallest = text.resizeTextForBestFit ? text.resizeTextMinSize : text.fontSize;
+                Assert.GreaterOrEqual(smallest, 32, $"{text.transform.parent.parent?.name}/{text.transform.parent.name}/{text.name} \"{text.text}\"");
+            }
+            Assert.IsTrue(texts.Any(t => t.text == "ULT"), "the ULT tag was checked");
+            Assert.IsTrue(texts.Any(t => t.text.StartsWith("+")), "the +N slot was checked");
+            Assert.IsTrue(texts.Any(t => t.name == "Turns" && t.text != ""), "a turn digit was checked");
+            Assert.IsTrue(texts.Any(t => view.Empty.Any(e => e.Square == t.text)), "an empty square's name was checked");
+        }
+
+        // Two 20 px texts are symbols drawn as letters, not words or numbers to read: the short mark inside an effect icon and
+        // the class badge's letter (17.1 calls class icons "pictures, not text"). 17.12 leaves both alone; they are noted in the handoff.
+        static bool IsIconMark(UnityEngine.UI.Text text) => text.fontSize == 20 && (text.name == "Mark" || text.name == "Letter");
 
         [Test]
         public void AKnockedOutHero_TakesTheIconRowWithTheBox()

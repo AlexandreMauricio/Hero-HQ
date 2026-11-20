@@ -47,6 +47,8 @@ namespace HeroHQ.Screens
         public const float GhostWidth = 220, GhostHeight = 64;
         /// <summary>17.1: names, skill text and bonus lines at least 40 px; tags and chips at least 32.</summary>
         public const int LineSize = 40, TagTextSize = 32;
+        /// <summary>A synergy row's tag symbol: a 40 px disc with a 32 px letter (OWNER 2026-11-20, 02 GDD 17.12 question 3).</summary>
+        public const float TagSymbol = 40;
         const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 60;
 
         public static readonly Color OnGreen = new Color32(0x6F, 0xE0, 0x9E, 0xFF);   // ACTIVE words: the green of 17.1, lightened for the dark panel
@@ -708,14 +710,14 @@ namespace HeroHQ.Screens
                 var symbol = BattleView.Panel("Symbol", rect, s.Tag == null && s.State != SynergyState.None ? BattleView.Gold : BattleView.Blue,
                                               s.Tag == null && s.State != SynergyState.None ? BattleView.Spiked : BattleView.Rounded).rectTransform;
                 symbol.anchorMin = symbol.anchorMax = symbol.pivot = new Vector2(0, 1);
-                symbol.sizeDelta = new Vector2(ClassIcon, ClassIcon);
-                symbol.anchoredPosition = new Vector2(RowPad + 4, -(RowPad + 10));
+                symbol.sizeDelta = new Vector2(TagSymbol, TagSymbol);
+                symbol.anchoredPosition = new Vector2(RowPad + 4, -(RowPad + 4));   // centred on the title line (RowPad to RowPad + 48)
                 if (s.Tag != null)
-                    BattleView.Label("Letter", symbol, s.Tag.Substring(0, 1).ToUpperInvariant(), 20, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+                    BattleView.Label("Letter", symbol, s.Tag.Substring(0, 1).ToUpperInvariant(), TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
 
                 var title = BattleView.Label("Title", rect, s.Title, LineSize, Color.white, TextAnchor.MiddleLeft);
                 title.fontStyle = FontStyle.Bold;
-                title.rectTransform.Band(RowPad, RowPad + 48, left: RowPad + 4 + ClassIcon + 12, right: 190);
+                title.rectTransform.Band(RowPad, RowPad + 48, left: RowPad + 4 + TagSymbol + 12, right: 190);
                 var state = BattleView.Label("State", rect, s.State == SynergyState.Active ? "ACTIVE" : s.State == SynergyState.Inactive ? "INACTIVE" : "",
                                              TagTextSize, s.State == SynergyState.Active ? OnGreen : BattleView.MissGrey, TextAnchor.MiddleRight);
                 state.fontStyle = FontStyle.Bold;
@@ -727,11 +729,11 @@ namespace HeroHQ.Screens
                 wr.anchorMin = wr.anchorMax = wr.pivot = new Vector2(0, 1);
                 // Measured a little narrower than drawn: the wrap is worked out at the canvas's scale, so on another screen size
                 // a line can wrap one word earlier; the slack keeps the row tall enough either way.
-                var wordsWidth = RowWidth - (RowPad + 4 + ClassIcon + 12) - Pad;
+                var wordsWidth = RowWidth - (RowPad + 4 + TagSymbol + 12) - Pad;
                 wr.sizeDelta = new Vector2(wordsWidth - MeasureSlack, LineSize);
                 var wordsHeight = Mathf.Max(LineSize, words.preferredHeight);
                 wr.sizeDelta = new Vector2(wordsWidth, wordsHeight);
-                wr.anchoredPosition = new Vector2(RowPad + 4 + ClassIcon + 12, -(RowPad + 52));
+                wr.anchoredPosition = new Vector2(RowPad + 4 + TagSymbol + 12, -(RowPad + 52));
 
                 var height = RowPad + 52 + wordsHeight + RowPad;
                 rect.sizeDelta = new Vector2(RowWidth, height);

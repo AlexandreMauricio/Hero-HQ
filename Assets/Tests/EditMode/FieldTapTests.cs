@@ -28,7 +28,7 @@ namespace HeroHQ.Tests
         [Test]
         public void Step1_AFingerOnAPickableHerosBodyOrPlate_PicksThem()
         {
-            var hero = S(new Rect(0, 100, 80, 200), new Rect(-50, -30, 180, 114));
+            var hero = S(new Rect(0, 100, 80, 200), new Rect(-50, -30, 180, 120));
             var shapes = new[] { hero };
             foreach (var at in new[] { new Vector2(40, 200), new Vector2(120, 0) })   // on the body; on the plate beside the head
             {
@@ -46,10 +46,10 @@ namespace HeroHQ.Tests
             Assert.AreSame(near, Decide(new Vector2(75, 100), new[] { far, near }, far, near).Shape, "the nearer body is on top");
 
             // A far hero's plate over a near hero's body: the plate wins, though its hero is drawn first.
-            var plated = S(FarAway, new Rect(50, 50, 180, 114), bodyOrder: 0, plateOrder: 0);
+            var plated = S(FarAway, new Rect(50, 50, 180, 120), bodyOrder: 0, plateOrder: 0);
             Assert.AreSame(plated, Decide(new Vector2(75, 100), new[] { plated, near }, plated, near).Shape, "plates are over every figure");
 
-            var nearerPlate = S(FarAway, new Rect(60, 60, 180, 114), bodyOrder: 2, plateOrder: 5);
+            var nearerPlate = S(FarAway, new Rect(60, 60, 180, 120), bodyOrder: 2, plateOrder: 5);
             Assert.AreSame(nearerPlate, Decide(new Vector2(75, 100), new[] { plated, nearerPlate }, plated, nearerPlate).Shape,
                            "two plates: the one drawn later");
         }
@@ -80,7 +80,7 @@ namespace HeroHQ.Tests
         {
             // A wide plate's edge is nearer than a narrow body whose middle is nearer.
             var narrow = S(new Rect(300, 0, 20, 200), FarAway);          // its edge 100 px from the finger, its middle 110
-            var wide = S(FarAway, new Rect(-200, 0, 180, 114));          // its edge 220 px away: out of reach
+            var wide = S(FarAway, new Rect(-200, 0, 180, 120));          // its edge 220 px away: out of reach
             var plate = S(FarAway, new Rect(205, 0, 300, 30));           // its left edge 5 px away, its middle 155
             var shapes = new[] { narrow, wide, plate };
             Assert.AreSame(plate, Decide(new Vector2(200, 10), shapes, narrow, wide, plate).Shape, "the edge, not the middle");
