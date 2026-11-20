@@ -28,7 +28,7 @@ Build only what an approved spec asks for. Labels in the vault: **OWNER** (appro
 | `Assets/Scenes/` | `Battle.unity`, **made by `tools/make-scene.sh`, never edited by hand** (change `BattleSceneBuilder` and run it again); `SampleScene` from the template until it's replaced. The build's scene list is unchanged: open `Battle.unity` directly in the editor |
 | `Assets/Art/` | Placeholder art and the cut-in template's pieces |
 | `Assets/Tests/EditMode/` | Automated tests (assembly `HeroHQ.Tests.EditMode`) |
-| `tools/` | `test.sh` (tests), `make-scene.sh` (remakes the Battle scene) |
+| `tools/` | `test.sh` (tests), `make-scene.sh` (remakes the Battle scene), `build-pc.sh` (Windows build into `Builds/PC/`) |
 
 Screen: **landscape only** (Player Settings); UI on a Canvas scaled from **1920 × 1080**, kept inside the phone's safe area; **uGUI**. Test on PC first (Game view set to a landscape phone), Android later.
 
@@ -52,6 +52,16 @@ tools/make-scene.sh
 
 Runs `HeroHQ.Screens.Editor.BattleSceneBuilder.Build` with no window and writes `Assets/Scenes/Battle.unity`: a camera, an EventSystem on the Input System, and one `Battle` object holding `BattleScreen` with the six data files. Exits 0 only if the scene was written. Log: `TestResults/make-scene.log`. In an open editor the same builder is the menu **Hero HQ > Make the Battle scene**. Run it whenever the builder changes, then `tools/test.sh` (`BattleSceneTests` checks the scene file). Commit the scene with the change: each run gives its objects new ids, so the file shows a diff even when nothing else changed.
 
+## Build for PC
+
+The Unity editor must be **closed**.
+
+```bash
+tools/build-pc.sh
+```
+
+Runs `HeroHQ.Screens.Editor.PcBuild.Build` with no window: a Windows 64-bit build of `Battle.unity` (passed straight to the build, so the project's build-scene list is not used) into `Builds/PC/` (git-ignored); run `Builds/PC/HeroHQ.exe`. It opens on team select (03 Architecture 8.4, 8.10). Exits 0 only if the exe is new. Log: `TestResults/build-pc.log`. A build makes Unity re-save `ProjectSettings/ProjectSettings.asset` and the URP files in `Assets/Settings/`; the script puts them back afterwards, so a build changes nothing that is committed. In an open editor the same code is the menu **Hero HQ > Build for PC**; then use `git checkout ProjectSettings Assets/Settings` if they show as changed. Remake the scene first (`tools/make-scene.sh`) if the builder changed.
+
 ## Git
 
-Own repository, **no remote** until the owner says. Commit only when the owner asks. **Standing permission (owner, 2026-11-16):** during phase 1, commit after each finished task of 03 Architecture 4.12 once `tools/test.sh` passes, one commit per task, named after the task (e.g. `P1-01: Rules assembly and data classes`). **Extended (owner, 2026-11-17):** the same during phase 2a, for each finished task of 03 Architecture section 7 (the Lead Gameplay Programmer's 2a task list). **Extended (owner, 2026-11-18):** the same during phase 2b, for each finished task of 03 Architecture section 8 (the Lead Gameplay Programmer's 2b task list). Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, builds or test results (`.gitignore`).
+Own repository; remote `origin` = https://github.com/AlexandreMauricio/Hero-HQ (**OWNER 2026-11-19**: first push of `main` at `802a726`). **Push only when the owner asks.** Commit only when the owner asks. **Standing permission (owner, 2026-11-16):** during phase 1, commit after each finished task of 03 Architecture 4.12 once `tools/test.sh` passes, one commit per task, named after the task (e.g. `P1-01: Rules assembly and data classes`). **Extended (owner, 2026-11-17):** the same during phase 2a, for each finished task of 03 Architecture section 7 (the Lead Gameplay Programmer's 2a task list). **Extended (owner, 2026-11-18):** the same during phase 2b, for each finished task of 03 Architecture section 8 (the Lead Gameplay Programmer's 2b task list). Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, builds or test results (`.gitignore`).
