@@ -68,6 +68,17 @@ namespace HeroHQ.Screens
         /// <summary>The rival is always the crew in the first playable (03 Architecture 8.3 C4); your five come from team select.</summary>
         public const string EnemyTeam = "enemy_crew";
 
+        /// <summary>
+        /// P3-01 (03 Architecture 9.5): how many screen pixels a finger must move before uGUI calls it a drag. A tenth of
+        /// an inch (about 2.5 mm), never under uGUI's own 10 px: 42 px on the S24, still 10 px on a PC monitor. uGUI's
+        /// 10 px alone is 0.6 mm on a phone, so a tap's wobble became a drag, which swallows the tap (Drag.Begin).
+        /// <paramref name="dpi"/> is <c>Screen.dpi</c>, which is 0 when the device doesn't say.
+        /// </summary>
+        public static int DragThreshold(float dpi) => Mathf.Max(10, Mathf.RoundToInt(dpi * 0.1f));
+
+        /// <summary>P3-01 (03 Architecture 9.2, OWNER D2): phones draw at 30 frames a second unless told; the cut-in and the turn bar's slide want 60.</summary>
+        public const int FramesPerSecond = 60;
+
         /// <summary>The six files, loaded by <c>Start</c>. Public to set so a test can start fights without the scene.</summary>
         public GameData Data { get; set; }
         public BattleView View { get; private set; }
@@ -83,6 +94,10 @@ namespace HeroHQ.Screens
 
         void Start()
         {
+            Application.targetFrameRate = FramesPerSecond;
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            if (events != null) events.pixelDragThreshold = DragThreshold(Screen.dpi);
+
             // GameData.Load collects every problem in the files and throws once with the whole list,
             // which Unity shows in the Console.
             Data = GameData.Load(heroes.text, classes.text, traits.text, tuning.text, teams.text, board.text);

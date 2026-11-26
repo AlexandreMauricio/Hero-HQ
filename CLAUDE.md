@@ -28,7 +28,7 @@ Build only what an approved spec asks for. Labels in the vault: **OWNER** (appro
 | `Assets/Scenes/` | `Battle.unity`, **made by `tools/make-scene.sh`, never edited by hand** (change `BattleSceneBuilder` and run it again); `SampleScene` from the template until it's replaced. The build's scene list is unchanged: open `Battle.unity` directly in the editor |
 | `Assets/Art/` | Placeholder art and the cut-in template's pieces |
 | `Assets/Tests/EditMode/` | Automated tests (assembly `HeroHQ.Tests.EditMode`) |
-| `tools/` | `test.sh` (tests), `make-scene.sh` (remakes the Battle scene), `build-pc.sh` (Windows build into `Builds/PC/`) |
+| `tools/` | `test.sh` (tests), `make-scene.sh` (remakes the Battle scene), `build-pc.sh` (Windows build into `Builds/PC/`), `build-android.sh` (Android APK into `Builds/Android/`), `install-android.sh` (puts the APK on the phone over USB) |
 
 Screen: **landscape only** (Player Settings); UI on a Canvas scaled from **1920 × 1080**, kept inside the phone's safe area; **uGUI**. Test on PC first (Game view set to a landscape phone), Android later.
 
@@ -62,6 +62,21 @@ tools/build-pc.sh
 
 Runs `HeroHQ.Screens.Editor.PcBuild.Build` with no window: a Windows 64-bit build of `Battle.unity` (passed straight to the build, so the project's build-scene list is not used) into `Builds/PC/` (git-ignored); run `Builds/PC/HeroHQ.exe`. It opens on team select (03 Architecture 8.4, 8.10). Exits 0 only if the exe is new. Log: `TestResults/build-pc.log`. A build makes Unity re-save `ProjectSettings/ProjectSettings.asset` and the URP files in `Assets/Settings/`; the script puts them back afterwards, so a build changes nothing that is committed. In an open editor the same code is the menu **Hero HQ > Build for PC**; then use `git checkout ProjectSettings Assets/Settings` if they show as changed. Remake the scene first (`tools/make-scene.sh`) if the builder changed.
 
+## Build for Android (the Galaxy S24)
+
+The Unity editor must be **closed**. Android Build Support (SDK, NDK, OpenJDK) is installed inside Unity's own folder; nothing else is needed on the PC (03 Architecture 9.1).
+
+```bash
+tools/build-android.sh
+tools/install-android.sh
+```
+
+`build-android.sh` opens Unity with no window already set to Android (`-buildTarget Android`) and runs `HeroHQ.Screens.Editor.AndroidBuild.Build`: it checks the Android Player Settings (package name `com.herohq.game`, IL2CPP, ARM64; committed in `ProjectSettings.asset`, guarded by `ProjectSetupTests`), then builds `Battle.unity` as an APK into `Builds/Android/HeroHQ.apk` (git-ignored, as is every `*.apk`). Release build, signed with Unity's debug key. Exits 0 only if the APK is new. Log: `TestResults/build-android.log`. Like the PC build, it puts back the settings files a build re-saves. The first build takes long (every asset imported for Android, IL2CPP compiling); later ones are minutes. Menu in an open editor: **Hero HQ > Build for Android**.
+
+`install-android.sh` uses `adb` from Unity's Android SDK (`Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe`) to install the APK on the one phone plugged in by USB (`adb install -r`: replaces the old copy, keeps its saved settings), then the owner taps **HeroHQ**. The phone needs Developer options and USB debugging on and this PC allowed (03 Architecture 9.9). The game's log while it runs: `adb logcat -s Unity`.
+
+Touch: uGUI's Input System module treats a finger as the mouse, so no screen code reads touches directly. `BattleScreen.Start` sets 60 frames a second and the drag threshold from the screen's dpi (`DragThreshold`, 03 Architecture 9.5).
+
 ## Git
 
-Own repository; remote `origin` = https://github.com/AlexandreMauricio/Hero-HQ (**OWNER 2026-11-19**: first push of `main` at `802a726`). **Push only when the owner asks.** Commit only when the owner asks. **Standing permission (owner, 2026-11-16):** during phase 1, commit after each finished task of 03 Architecture 4.12 once `tools/test.sh` passes, one commit per task, named after the task (e.g. `P1-01: Rules assembly and data classes`). **Extended (owner, 2026-11-17):** the same during phase 2a, for each finished task of 03 Architecture section 7 (the Lead Gameplay Programmer's 2a task list). **Extended (owner, 2026-11-18):** the same during phase 2b, for each finished task of 03 Architecture section 8 (the Lead Gameplay Programmer's 2b task list). Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, builds or test results (`.gitignore`).
+Own repository; remote `origin` = https://github.com/AlexandreMauricio/Hero-HQ (**OWNER 2026-11-19**: first push of `main` at `802a726`). **Push only when the owner asks.** Commit only when the owner asks. **Standing permission (owner, 2026-11-16):** during phase 1, commit after each finished task of 03 Architecture 4.12 once `tools/test.sh` passes, one commit per task, named after the task (e.g. `P1-01: Rules assembly and data classes`). **Extended (owner, 2026-11-17):** the same during phase 2a, for each finished task of 03 Architecture section 7 (the Lead Gameplay Programmer's 2a task list). **Extended (owner, 2026-11-18):** the same during phase 2b, for each finished task of 03 Architecture section 8 (the Lead Gameplay Programmer's 2b task list). **Extended (owner, 2026-11-26, "Approve all four"):** the same during phase 3 (*First playable*), for each finished task, named after it (e.g. `P3-01: first Android build`). Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, builds or test results (`.gitignore`).
