@@ -644,7 +644,7 @@ namespace HeroHQ.Screens
                 double? hit = chipped && option.MissChance.TryGetValue(hero, out var miss) ? 100 - miss : (double?)null;
                 pair.Value.ShowChoosing(glow, pickSide == hero.Side && !glow, aimed, hit);
             }
-            View.OrderPlates();   // the aimed heroes' plates come to the front (17.3.1)
+            View.OrderPlates();   // plates stay far to near: an aimed hero's plate doesn't come to the front (17.3.1)
         }
     }
 }

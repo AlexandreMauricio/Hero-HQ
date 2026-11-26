@@ -243,13 +243,30 @@ namespace HeroHQ.Tests
         [TestCaseSource(nameof(Placements))]
         public void Layout_EveryHealthRowAtLeast90PercentVisible_WithPlatesFarToNear(string mine, string theirs)
         {
-            // Plates far to near (17.3.1): a plate is drawn after every plate whose feet are higher on the screen.
-            var plates = Drawn(Real(), mine.Split(' '), theirs.Split(' ')).Where(d => d.what.EndsWith("plate"))
-                         .OrderBy(d => d.rect.yMax).ToList();
-            for (int i = 0; i < plates.Count; i++)
+            // Plates far to near by the feet, as BattleView orders them (17.3.1): a plate is drawn after every plate whose feet
+            // are higher on the screen, whoever is acting. Checked with nobody acting (-1), then with each hero in turn acting,
+            // its plate stepped 30 px toward the middle.
+            var data = Real();
+            var plates = new[] { (squares: mine, side: Side.Player), (squares: theirs, side: Side.Enemy) }
+                .SelectMany(team => team.squares.Split(' ').Select(square =>
+                {
+                    var (feet, h) = Expected(data.Board[square], team.side);
+                    var y = FieldTop - feet.y;                                // feet, down from the screen's top
+                    return (what: $"{team.side} {square}", feet: y,
+                            step: team.side == Side.Player ? HeroFigure.StepPixels : -HeroFigure.StepPixels,
+                            rect: Rect.MinMaxRect(feet.x - 90, y - h - 120, feet.x + 90, y - h));
+                }))
+                .OrderBy(p => p.feet).ToList();
+            for (int acting = -1; acting < plates.Count; acting++)
             {
-                var visible = HealthVisible(plates[i].rect, plates.Skip(i + 1).Select(p => p.rect));
-                Assert.GreaterOrEqual(visible, 0.9f, $"{plates[i].what}: Health row {visible:P0} visible");
+                var drawn = plates.Select((p, i) => i == acting ? new Rect(p.rect.x + p.step, p.rect.y, p.rect.width, p.rect.height) : p.rect)
+                                  .ToList();
+                var who = acting < 0 ? "nobody acting" : plates[acting].what + " acting";
+                for (int i = 0; i < drawn.Count; i++)
+                {
+                    var visible = HealthVisible(drawn[i], drawn.Skip(i + 1));
+                    Assert.GreaterOrEqual(visible, 0.9f, $"{plates[i].what}, {who}: Health row {visible:P0} visible");
+                }
             }
         }
 
@@ -272,26 +289,28 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheActingAndAimedHeroesPlates_AreDrawnLast()
+        public void ThePlatesStayFarToNear_WhileAHeroIsActingAndAnotherIsAimedAt()
         {
             var fight = TestFight();
             Show(fight);
-            var far = view.Figures[fight.Enemies[0]];     // F1: the farthest rival, normally drawn first
+            var far = view.Figures[fight.Enemies[0]];     // F1: the farthest rival, drawn first
             var acting = view.Figures[fight.Players[0]];  // F1 too
-            var last = view.Layers.Plates.childCount - 1;
+            Fighter[] Order() => view.Figures.OrderBy(p => p.Value.PlateRoot.GetSiblingIndex()).Select(p => p.Key).ToArray();
+            var resting = Order();                        // far to near (the test above)
 
             view.ShowActing(fight.Players[0]);
-            Assert.AreEqual(last, acting.PlateRoot.GetSiblingIndex(), "the acting hero's plate comes to the front");
-            Assert.IsTrue(acting.Ring.activeSelf, "with its gold outline");
+            CollectionAssert.AreEqual(resting, Order(), "the acting hero's plate doesn't come to the front");
+            Assert.IsTrue(acting.Ring.activeSelf, "the gold outline tells who acts");
 
             far.ShowChoosing(true, false, true, null);
             view.OrderPlates();
-            Assert.AreEqual(last, Math.Max(far.PlateRoot.GetSiblingIndex(), acting.PlateRoot.GetSiblingIndex()));
-            Assert.Greater(far.PlateRoot.GetSiblingIndex(), last - 2, "the aimed hero's plate is among the last two");
+            Assert.IsTrue(far.AimOutline.activeSelf, "set-up: aimed at");
+            CollectionAssert.AreEqual(resting, Order(), "nor does an aimed hero's");
+            Assert.AreEqual(0, far.PlateRoot.GetSiblingIndex(), "the farthest is still drawn first");
 
             view.ShowActing(null);
             view.ClearChoosing();
-            Assert.AreEqual(0, far.PlateRoot.GetSiblingIndex(), "back to far to near: the farthest first");
+            CollectionAssert.AreEqual(resting, Order());
         }
 
         [Test]

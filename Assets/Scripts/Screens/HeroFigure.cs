@@ -553,7 +553,7 @@ namespace HeroHQ.Screens
         static Mover MoverOf(RectTransform part) =>
             part.TryGetComponent<Mover>(out var mover) ? mover : part.gameObject.AddComponent<Mover>();
 
-        /// <summary>The acting hero: a gold outline, its plate to the front (the view orders plates), and a step 30 px toward the middle while it acts.</summary>
+        /// <summary>The acting hero: a gold outline and a step 30 px toward the middle while it acts. Its plate keeps its place in the drawing order (17.3.1).</summary>
         public void ShowActing(bool acting)
         {
             var on = acting && !KnockedOut;
@@ -565,7 +565,7 @@ namespace HeroHQ.Screens
             foreach (var part in Parts) MoverOf(part).MoveTo(on ? Rest + forward : Rest, StepSeconds);
         }
 
-        /// <summary>This hero is acting now (its plate is drawn last).</summary>
+        /// <summary>This hero is acting now (the gold outline is on).</summary>
         public bool Acting { get; private set; }
 
         /// <summary>A tap on a hero you can't pick: the figure shakes a little and nothing else happens.</summary>
@@ -595,7 +595,7 @@ namespace HeroHQ.Screens
         public Text HitText { get; }
         /// <summary>You can't tap this hero for the armed skill: the figure's colours are halfway to grey.</summary>
         public bool Dimmed { get; private set; }
-        /// <summary>The armed skill will touch this hero (its plate is drawn last).</summary>
+        /// <summary>The armed skill will touch this hero (the aim outline is on).</summary>
         public bool Aimed { get; private set; }
 
         /// <summary>

@@ -246,7 +246,7 @@ namespace HeroHQ.Screens
                     empty.Add(new EmptySquare { Side = side, Square = square, Ring = ring });
                 }
             }
-            // Far to near: the higher feet (higher on screen) are drawn first. Plates the same, then acting and aimed last.
+            // Far to near: the higher feet (higher on screen) are drawn first. Plates the same.
             var farToNear = figures.Values.OrderByDescending(f => f.Rest.y).ToList();
             for (int i = 0; i < farToNear.Count; i++) farToNear[i].Root.SetSiblingIndex(i);
             OrderPlates();
@@ -263,12 +263,12 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// Plates far to near, then the acting hero's plate and the aimed heroes' plates last (17.3.1, OWNER grill Q3), so a
-        /// nearer plate covers the far plate's lower inner corner and the plates you need now are never covered.
+        /// Plates far to near, whoever is acting or aimed at (17.3.1, OWNER 2026-11-26 "Yes, none jump"): a nearer plate
+        /// covers the far plate's lower inner corner, so no plate ever lies over a nearer neighbour's Health row.
         /// </summary>
         public void OrderPlates()
         {
-            var order = figures.Values.OrderBy(f => f.Acting || f.Aimed ? 1 : 0).ThenByDescending(f => f.Rest.y).ToList();
+            var order = figures.Values.OrderByDescending(f => f.Rest.y).ToList();
             for (int i = 0; i < order.Count; i++) order[i].PlateRoot.SetSiblingIndex(i);
         }
 
