@@ -9,11 +9,12 @@ namespace HeroHQ.Rules
     /// </summary>
     public class Effect
     {
-        internal Effect(string kind, int endsAfterTurn, int amount)
+        internal Effect(string kind, int endsAfterTurn, int amount, double hurtCharge = 1)
         {
             Kind = kind;
             EndsAfterTurn = endsAfterTurn;
             Amount = amount;
+            HurtCharge = hurtCharge;
         }
 
         /// <summary>The effect's name as in the data: offense_up, offense_down, defense_up, defense_down, taunt, barrier, ward, counter, stun or momentum.</summary>
@@ -28,6 +29,12 @@ namespace HeroHQ.Rules
 
         /// <summary>Barrier: how much damage it can still soak. Momentum: how many stacks it has. 0 for every other effect.</summary>
         public int Amount { get; internal set; }
+
+        /// <summary>
+        /// While this effect lasts, Health the holder loses to enemy damage charges their ultimate this many times as much
+        /// (the piece's <c>hurt_charge</c>, P3-02: Halvard's Shield Wall). 1 for every other effect.
+        /// </summary>
+        public double HurtCharge { get; internal set; }
 
         internal Effect Copy() => (Effect)MemberwiseClone();
 
@@ -74,8 +81,10 @@ namespace HeroHQ.Rules
         /// <paramref name="turns"/> is how many of the holder's turns it lasts (ignored for Stun and Momentum,
         /// which have no turn count); <paramref name="amount"/> is a Barrier's size in Health, or, for Momentum,
         /// the most stacks it may have (<c>momentum_max</c>): each application adds one stack (P1-14).
+        /// <paramref name="hurtCharge"/>: the charge multiplier the effect carries (P3-02); a reset copy keeps the bigger one
+        /// (reading R52: Shield Wall's Taunt merged with another Taunt keeps its double until the merged Taunt ends).
         /// </summary>
-        public static IReadOnlyList<FightEvent> Apply(Fighter target, string kind, int turns, int amount = 0)
+        public static IReadOnlyList<FightEvent> Apply(Fighter target, string kind, int turns, int amount = 0, double hurtCharge = 1)
         {
             var events = new List<FightEvent>();
             if (target.KnockedOut) return events;
@@ -109,15 +118,16 @@ namespace HeroHQ.Rules
             {
                 // Momentum is the one effect that stacks (02 GDD 7.4): +1 stack each time, up to the most allowed
                 // (`amount`, = momentum_max). It keeps its stacks in `Amount`.
-                if (existing == null) target.EffectList.Add(new Effect(kind, endsAfter, Math.Min(1, amount)));
+                if (existing == null) target.EffectList.Add(new Effect(kind, endsAfter, Math.Min(1, amount), hurtCharge));
                 else existing.Amount = Math.Min(existing.Amount + 1, amount);
             }
             else if (existing == null)
-                target.EffectList.Add(new Effect(kind, endsAfter, amount));
+                target.EffectList.Add(new Effect(kind, endsAfter, amount, hurtCharge));
             else
             {
                 existing.EndsAfterTurn = Math.Max(existing.EndsAfterTurn, endsAfter);
                 existing.Amount = Math.Max(existing.Amount, amount);
+                existing.HurtCharge = Math.Max(existing.HurtCharge, hurtCharge);
             }
             events.Add(new FightEvent(FightEventKind.EffectApplied, target, kind));
             return events;

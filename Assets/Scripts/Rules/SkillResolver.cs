@@ -301,7 +301,7 @@ namespace HeroHQ.Rules
                     // Momentum's number is the most stacks it may have (momentum_max, P1-14)
                     var size = piece.Effect == "barrier" ? Whole(target.MaxHealth * piece.Percent.Value * scale / 100)
                              : piece.Effect == "momentum" ? Whole(fight.Data.Tuning["momentum_max"]) : 0;
-                    return Effects.Apply(target, piece.Effect, piece.Turns ?? 0, size);
+                    return Effects.Apply(target, piece.Effect, piece.Turns ?? 0, size, piece.HurtCharge ?? 1);
 
                 case "clear":
                     return Effects.Clear(target, piece.Count * scale);   // no count stays "all"
@@ -398,7 +398,8 @@ namespace HeroHQ.Rules
         /// One hit (02 GDD 6): the damage number from <see cref="DamageMath.Damage"/>, the Barrier soaks first,
         /// then Health drops (never below 0). At 0 the hero is knocked out at once and loses every effect (02 GDD 2);
         /// otherwise Health lost to an enemy charges the ultimate, + <c>charge_per_hurt</c> per 1 % of max Health
-        /// (02 GDD 4; the Barrier's share is not lost, so it gives none).
+        /// (02 GDD 4; the Barrier's share is not lost, so it gives none), times the biggest <see cref="Effect.HurtCharge"/>
+        /// of the effects the hero holds (P3-02: Shield Wall's Taunt doubles it).
         /// </summary>
         static IEnumerable<FightEvent> Hit(Fight fight, Fighter actor, Fighter target, double power, bool crit, double momentDamage)
         {
@@ -421,7 +422,8 @@ namespace HeroHQ.Rules
             else if (target.Side != actor.Side)
             {
                 var lostPercent = (before - target.Health) * 100.0 / target.MaxHealth;
-                events.AddRange(SetCharge(target, target.Charge + lostPercent * tuning["charge_per_hurt"]));
+                var times = target.Effects.Select(e => e.HurtCharge).DefaultIfEmpty(1).Max();
+                events.AddRange(SetCharge(target, target.Charge + lostPercent * tuning["charge_per_hurt"] * times));
             }
 
             // the first time the hero is left standing below half Health (02 GDD 8): the allies' triggers fire now (P1-14)

@@ -270,6 +270,9 @@ namespace HeroHQ.Rules.Data
                         break;
                     // clear: how many is optional, left out means all (02 GDD 7.1)
                 }
+                // P3-02: a charge multiplier rides on an effect, and never charges less than once
+                if (piece.HurtCharge != null && (piece.Do != "effect" || piece.HurtCharge < 1))
+                    Add(where, field + ".hurt_charge", "only on an effect piece, and 1 or more");
                 Condition(where, field + ".if", piece.If);
             }
 

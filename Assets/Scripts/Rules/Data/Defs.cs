@@ -70,6 +70,11 @@ namespace HeroHQ.Rules.Data
         [JsonProperty("cant_miss")] public bool CantMiss { get; private set; }
         [JsonProperty("always_crits")] public bool AlwaysCrits { get; private set; }
         [JsonProperty("reaches_back_row")] public bool ReachesBackRow { get; private set; }
+        /// <summary>
+        /// Effect pieces only: while the effect this piece puts on lasts, Health its holder loses to enemy damage charges their
+        /// ultimate this many times as much (Halvard's Shield Wall, 02 GDD 4 and 10.4 *Kits grill* round 3 Q4; P3-02). Null = once.
+        /// </summary>
+        [JsonProperty("hurt_charge")] public double? HurtCharge { get; private set; }
         /// <summary>At most one condition; null = always.</summary>
         [JsonProperty("if")] public ConditionDef If { get; private set; }
     }

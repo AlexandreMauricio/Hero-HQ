@@ -56,6 +56,7 @@ namespace HeroHQ.Screens
                 case "effect":
                     text = $"{EffectName(piece)} on {who}";
                     if ((piece.Turns ?? 0) > 0) text += $" for {piece.Turns} turn{(piece.Turns == 1 ? "" : "s")}";
+                    if (piece.HurtCharge != null) text += $" (while it lasts, Health lost charges the ultimate {Num(piece.HurtCharge)} times as much)";
                     break;
                 case "clear":
                     text = piece.Count == null ? $"clear all bad effects from {who}"

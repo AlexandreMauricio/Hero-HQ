@@ -49,7 +49,7 @@
                "block_chance": 0, "block_amount": 0, "crit_chance": 5, "crit_damage": 150, "will": 0, "grit": 0 },
     "basic":    { "name": "Shield Bash", "pieces": [ { "do": "damage", "target": "enemy", "power": 100 } ] },
     "special":  { "name": "Shield Wall", "cooldown": 1, "pieces": [
-                    { "do": "effect", "target": "self", "effect": "taunt", "turns": 1 },
+                    { "do": "effect", "target": "self", "effect": "taunt", "turns": 1, "hurt_charge": 2 },
                     { "do": "effect", "target": "self", "effect": "defense_up", "turns": 1 } ] },
     "ultimate": { "name": "I GAVE MY WORD!", "pieces": [
                     { "do": "effect", "target": "all_allies", "effect": "barrier", "turns": 2, "percent": 25 },
