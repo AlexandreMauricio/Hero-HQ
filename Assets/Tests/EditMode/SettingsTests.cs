@@ -116,6 +116,38 @@ namespace HeroHQ.Tests
             Assert.AreEqual(CutInVersion.Full, third.Clock.Version, "another hero is new");
         }
 
+        // OWNER 2026-11-27 (S24 playtest finding P1, "Yes, hide it"; 02 GDD 17.8): the gear is hidden while a cut-in
+        // shows, and back once it has finished, been skipped or been taken away by Quit fight.
+        [Test]
+        public void TheGear_IsHiddenWhileACutInShows_AndBackOnceItHasGone()
+        {
+            var gear = screen.View.Settings.Gear.gameObject;
+            var fight = RealFight();
+            var playback = new Playback(fight);
+            screen.View.ShowGearUnlessCutIn();
+            Assert.IsTrue(gear.activeSelf, "no cut-in: the gear shows");
+
+            screen.Show(fight, playback, UltimateUsed(Find(fight.Players, "kal")), out var full);
+            screen.View.ShowGearUnlessCutIn();
+            Assert.IsFalse(gear.activeSelf, "a cut-in is playing");
+            full.Step(CutInTiming.FullSeconds + 1);
+            screen.View.ShowGearUnlessCutIn();
+            Assert.IsTrue(gear.activeSelf, "the cut-in finished");
+
+            screen.Show(fight, playback, UltimateUsed(Find(fight.Players, "kal")), out var skipped);
+            screen.View.ShowGearUnlessCutIn();
+            Assert.IsFalse(gear.activeSelf, "the short one is playing");
+            skipped.Tap();
+            skipped.Step(1);
+            screen.View.ShowGearUnlessCutIn();
+            Assert.IsTrue(gear.activeSelf, "the cut-in was skipped");
+
+            screen.Show(fight, playback, UltimateUsed(Find(fight.Players, "strix")), out _);
+            screen.View.ClearShow();
+            screen.View.ShowGearUnlessCutIn();
+            Assert.IsTrue(gear.activeSelf, "Quit fight took the cut-in away");
+        }
+
         [Test]
         public void AlwaysFull_GivesTheFullOne_EveryTime_ForEveryHero_OnEitherSide()
         {

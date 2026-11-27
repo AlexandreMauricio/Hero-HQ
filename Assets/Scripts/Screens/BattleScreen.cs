@@ -143,6 +143,7 @@ namespace HeroHQ.Screens
         {
             // The phone turns between its two landscape sides, which moves the notch: keep the boxes clear of it.
             View?.FitSafeArea();
+            View?.ShowGearUnlessCutIn();
         }
 
         // The loop of 03 Architecture 7.2 (4.3 with the waiting added). A coroutine is a method Unity runs a piece

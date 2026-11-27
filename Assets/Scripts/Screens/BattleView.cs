@@ -755,6 +755,19 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
+        /// OWNER 2026-11-27 (S24 playtest finding P1; 02 GDD 17.8): the gear hides while a cut-in shows, so nothing sits
+        /// on the ultimate's full screen; any tap skips a cut-in, so nothing needs the gear then. Called every frame by
+        /// BattleScreen, so the gear comes back however the cut-in went (finished, skipped, Quit fight).
+        /// </summary>
+        public void ShowGearUnlessCutIn()
+        {
+            if (Settings.Gear == null) return;
+            // A cut-in is the Canvas child named "Cut-in" (CutIn.Show); a finished or cleared one is unparented first (Mover.Remove).
+            bool cutInShowing = Canvas.transform.Find("Cut-in") != null;
+            if (Settings.Gear.gameObject.activeSelf == cutInShowing) Settings.Gear.gameObject.SetActive(!cutInShowing);
+        }
+
+        /// <summary>
         /// Takes away whatever the show has put over the battle: a cut-in that is playing, the off look, the banner
         /// (P2b-05: Quit fight mid-cut-in leaves no cut-in behind).
         /// </summary>
