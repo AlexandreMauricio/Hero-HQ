@@ -39,8 +39,9 @@ namespace HeroHQ.Tests
         public void TheGreekStrike_Is17Point2sWorkedExample()
         {
             // Halvard F2, Hori F4, Skipjack B1, Strix B3, Kal B5; leader Skipjack.
+            // Kits grill round 4 Q1 (OWNER 2026-11-27): Hori's Dodge per Hero ally and Strix's Crit per Outlaw ally are ON here; 02 GDD 17.2's example predates them: two more rows, Hero · Hori and Outlaw · Strix, in square order
             var rows = Synergies.Of(Team("greek_strike"), Real());
-            Assert.AreEqual(3, rows.Count, "leader, Greek · Skipjack, Tech · Kal; Strix's first attack and the triggers are no rows");
+            Assert.AreEqual(5, rows.Count, "leader, Hero · Hori, Greek · Skipjack, Outlaw · Strix, Tech · Kal; Strix's first attack, Halvard's Barrier and the triggers are no rows");
 
             Assert.AreEqual("Leader · Skipjack", rows[0].Title);
             Assert.AreEqual(SkillText.LeaderSentence(Real().Heroes["skipjack"].Leader), rows[0].Words);
@@ -48,16 +49,26 @@ namespace HeroHQ.Tests
             Assert.IsNull(rows[0].Tag);
             CollectionAssert.AreEqual(new[] { "skipjack", "strix", "kal" }, rows[0].Heroes, "the leader and the three Greeks it gives half a meter");
 
-            Assert.AreEqual("Greek · Skipjack", rows[1].Title);
-            Assert.AreEqual("greek", rows[1].Tag);
+            Assert.AreEqual("Hero · Hori", rows[1].Title);
             Assert.AreEqual(SynergyState.Active, rows[1].State);
-            Assert.AreEqual("Dodge Chance +10 % for 2 other Greek allies", rows[1].Words);
-            CollectionAssert.AreEqual(new[] { "skipjack", "strix", "kal" }, rows[1].Heroes);
+            Assert.AreEqual("Dodge Chance +10 % for 2 other Hero allies", rows[1].Words);
+            CollectionAssert.AreEqual(new[] { "halvard", "hori", "skipjack" }, rows[1].Heroes);
 
-            Assert.AreEqual("Tech · Kal & Talos", rows[2].Title);
-            Assert.AreEqual(SynergyState.Inactive, rows[2].State);
-            Assert.AreEqual("Damage +20 % per Tech ally: 0 other Tech allies", rows[2].Words);
-            CollectionAssert.AreEqual(new[] { "kal" }, rows[2].Heroes, "nobody else counts yet");
+            Assert.AreEqual("Greek · Skipjack", rows[2].Title);
+            Assert.AreEqual("greek", rows[2].Tag);
+            Assert.AreEqual(SynergyState.Active, rows[2].State);
+            Assert.AreEqual("Dodge Chance +10 % for 2 other Greek allies", rows[2].Words);
+            CollectionAssert.AreEqual(new[] { "skipjack", "strix", "kal" }, rows[2].Heroes);
+
+            Assert.AreEqual("Outlaw · Strix", rows[3].Title);
+            Assert.AreEqual(SynergyState.Active, rows[3].State);
+            Assert.AreEqual("Crit Chance +5 % for 1 other Outlaw ally", rows[3].Words);
+            CollectionAssert.AreEqual(new[] { "strix", "kal" }, rows[3].Heroes);
+
+            Assert.AreEqual("Tech · Kal & Talos", rows[4].Title);
+            Assert.AreEqual(SynergyState.Inactive, rows[4].State);
+            Assert.AreEqual("Damage +20 % per Tech ally: 0 other Tech allies", rows[4].Words);
+            CollectionAssert.AreEqual(new[] { "kal" }, rows[4].Heroes, "nobody else counts yet");
         }
 
         [Test]

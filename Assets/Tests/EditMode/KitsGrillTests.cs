@@ -239,5 +239,111 @@ namespace HeroHQ.Tests
             Assert.AreEqual(1, fight.Enemies.Count(Effects.IsStunned), "only the chosen enemy");
             Assert.Greater(Of(events, FightEventKind.Damaged).Count, 2, "set-up: the splash hit the neighbours too");
         }
+
+        // ---- P3-04: the five new trait clauses (Kits grill round 4 Q1) --------------------------------------------------
+
+        static TeamDef RealTeam(string id, string leader, params (string square, string hero)[] placed) =>
+            new TeamDef(id, "target", leader, placed.ToDictionary(p => p.square, p => p.hero));
+
+        /// <summary>The Hero squad as the grill places it (round 4 Q5), built here so this task doesn't need teams.json's (P3-05).</summary>
+        static TeamDef HeroSquad() => RealTeam("hero_squad", "halvard",
+            ("F2", "halvard"), ("F4", "hori"), ("B1", "skipjack"), ("B3", "ibis"), ("B5", "doc_nefer"));
+
+        static HeroBonuses BonusesOf(TeamDef team, string hero) =>
+            Bonuses.Preview(Real(), team.Slots, team.Leader).Single(b => b.Hero.Id == hero);
+
+        /// <summary>p0's Ultimate puts a 25 % Barrier on all allies; p0's passive gets <paramref name="bonus"/>; p1 is a Villain (the test data's other side), the rest Heroes. Health 1,000.</summary>
+        static Fight BarrierFight(string bonus) => Duel((id, h) =>
+        {
+            h["stats"]["health"] = 1000;
+            if (id == "p1") h["traits"] = new JArray("villain", "greek", "human");
+            if (id == "p0")
+            {
+                Pieces(h, "ultimate", "{ do: 'effect', target: 'all_allies', effect: 'barrier', turns: 2, percent: 25 }");
+                h["passive"]["bonuses"] = JArray.Parse("[" + bonus + "]");
+            }
+        });
+
+        static int[] BarriersAfterUltimate(Fight fight)
+        {
+            var p0 = UntilP0(fight);
+            p0.Charge = 100;
+            fight.Act(new Choice(Button.Ultimate, null));
+            return fight.Players.Select(f => f.Effects.Single(e => e.Kind == "barrier").Amount).ToArray();
+        }
+
+        [Test]
+        public void BarrierBonus_OnATrait_MakesTheBarrierBiggerOnThoseAlliesOnly_TheHeroIncluded()
+        {
+            var amounts = BarriersAfterUltimate(BarrierFight("{ stat: 'barrier', percent: 20, if: { test: 'target_has', trait: 'hero' } }"));
+            Assert.That(amounts, Is.EqualTo(new[] { 300, 250, 300, 300, 300 }),
+                        "25 % of 1,000 = 250, 20 % bigger on Hero allies (p0 itself is a Hero: 10.6 q. 9); p1 is a Villain");
+        }
+
+        [Test]
+        public void BarrierBonus_WithNoCondition_IsOnEveryBarrierTheHeroGives()
+        {
+            var amounts = BarriersAfterUltimate(BarrierFight("{ stat: 'barrier', percent: 20 }"));
+            Assert.That(amounts, Is.EqualTo(new[] { 300, 300, 300, 300, 300 }));
+        }
+
+        [Test]
+        public void BarrierBonus_IsAMomentLine_ForATraitTest_AndLoads()
+        {
+            var halvard = BonusesOf(HeroSquad(), "halvard");
+            var line = halvard.Lines.Single(l => l.Stat == "barrier");
+            Assert.IsTrue(line.AtTheMoment, "target has a trait: checked when the skill is used (10.6 q. 11)");
+            Assert.AreEqual(20, line.Percent, "Kits grill round 4 Q1: starting value");
+        }
+
+        [Test]
+        public void MomentumAtFightStart_OneStackPerMatchingAlly_NoneWhenNoAllyMatches()
+        {
+            // the test data's sides are Hero and Villain: Villain stands in for Outlaw
+            const string trigger = "[{ when: 'fight_start', pieces: [{ do: 'effect', target: 'self', effect: 'momentum', if: { test: 'per_ally_with', trait: 'villain' } }] }]";
+            var fight = Duel((id, h) =>
+            {
+                if (id == "p1" || id == "p2" || id == "p0") h["traits"] = new JArray("villain", "greek", "human");
+                if (id == "p0" || id == "e0") h["passive"]["triggers"] = JArray.Parse(trigger);
+            });
+            Assert.AreEqual(2, fight.Players[0].Effects.Single(e => e.Kind == "momentum").Amount, "p1 and p2 are Villains; p0 doesn't count itself");
+            Assert.IsFalse(fight.Enemies[0].Effects.Any(e => e.Kind == "momentum"), "no Villain ally: no stack, no empty Momentum");
+        }
+
+        [Test]
+        public void MomentumStacks_SeveralAtOnce_NeverPastTheMost()
+        {
+            var fight = Duel();
+            var p0 = fight.Players[0];
+            Effects.Apply(p0, "momentum", 0, 5, stacks: 3);
+            Assert.AreEqual(3, p0.Effects.Single(e => e.Kind == "momentum").Amount);
+            Effects.Apply(p0, "momentum", 0, 5, stacks: 3);
+            Assert.AreEqual(5, p0.Effects.Single(e => e.Kind == "momentum").Amount, "momentum_max");
+        }
+
+        [Test]
+        public void RealHeroSquad_IbisSpeed_HoriDodge_GrowPerHeroAlly()
+        {
+            var squad = HeroSquad();
+            // Ibis's Hero allies: Halvard, Hori, Skipjack = 3: +9 % of Speed 100
+            Assert.AreEqual(109, BonusesOf(squad, "ibis").Stat("speed"));
+            // Hori's Hero allies: Halvard, Skipjack, Ibis = 3: +15 points on Dodge 10 (10.2: chance bonuses add points)
+            Assert.AreEqual(25, BonusesOf(squad, "hori").Stat("dodge_chance"));
+        }
+
+        [Test]
+        public void RealOutlawSquad_StrixCrit_ThordisMomentum_GrowPerOutlawAlly()
+        {
+            // the Outlaw squad = 10.1's Outlaw burn: Halvard F2, Thordis F4, Strix B1, Kal B3, Doc Nefer B5; leader Thordis
+            var squad = RealTeam("outlaw_squad", "thordis",
+                ("F2", "halvard"), ("F4", "thordis"), ("B1", "strix"), ("B3", "kal"), ("B5", "doc_nefer"));
+            // Strix's Outlaw allies: Thordis, Kal, Doc Nefer = 3: +15 points on Crit 25
+            Assert.AreEqual(40, BonusesOf(squad, "strix").Stat("crit_chance"));
+            // Thordis starts with 3 stacks (Strix, Kal, Doc Nefer); Halvard is a Hero
+            var fight = Fight.Create(Real(), squad, Real().Teams["enemy_crew"], 1);
+            Assert.AreEqual(3, fight.Players.Single(f => f.Hero.Id == "thordis").Effects.Single(e => e.Kind == "momentum").Amount);
+            // the crew's Thordis: Kal and Strix are her Outlaw allies, so 2
+            Assert.AreEqual(2, fight.Enemies.Single(f => f.Hero.Id == "thordis").Effects.Single(e => e.Kind == "momentum").Amount);
+        }
     }
 }

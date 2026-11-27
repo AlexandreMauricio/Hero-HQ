@@ -287,12 +287,12 @@ namespace HeroHQ.Tests
         }
 
         [TestCase("skipjack", "At the start of the fight, every Greek ally: fill their own turn meter by 50 %", "+5 % Dodge Chance for each other ally that is Greek")]
-        [TestCase("strix", "+20 % Crit Chance for every Hunter ally", "+100 % Crit Chance if it is this hero's first attack")]
+        [TestCase("strix", "+20 % Crit Chance for every Hunter ally", "+100 % Crit Chance if it is this hero's first attack; +5 % Crit Chance for each other ally that is Outlaw")]
         [TestCase("kal", "+20 % Damage for every Tech ally", "+20 % Damage for each other ally that is Tech")]
-        [TestCase("halvard", "+15 % Health for every Hero ally; +15 % Armor for every Hero ally", "When an ally falls below half Health: Taunt on itself for 1 turn")]
-        [TestCase("thordis", "+20 % Damage for every Outlaw ally", "Whenever its attack hits: Momentum on itself")]
-        [TestCase("ibis", "+20 % Armor for every Sworn ally; At the start of the fight, every Sworn ally: Ward on themselves for 2 turns", "At the start of the fight: Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns")]
-        [TestCase("hori", "+20 % Damage for every Egyptian ally", "At the start of its turn: Counter on itself for 1 turn")]
+        [TestCase("halvard", "+15 % Health for every Hero ally; +15 % Armor for every Hero ally", "+20 % Barrier if it is Hero; When an ally falls below half Health: Taunt on itself for 1 turn")]
+        [TestCase("thordis", "+20 % Damage for every Outlaw ally", "Whenever its attack hits: Momentum on itself; At the start of the fight: Momentum on itself for each other ally that is Outlaw")]
+        [TestCase("ibis", "+20 % Armor for every Sworn ally; At the start of the fight, every Sworn ally: Ward on themselves for 2 turns", "+3 % Speed for each other ally that is Hero; At the start of the fight: Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns")]
+        [TestCase("hori", "+20 % Damage for every Egyptian ally", "+5 % Dodge Chance for each other ally that is Hero; At the start of its turn: Counter on itself for 1 turn")]
         [TestCase("doc_nefer", "At the start of its turn, every ally: heal themselves for 3 % of max Health", "+20 % Healing if it is Outlaw")]
         public void TheEightRealHeroes_LeaderSkillAndPassive_ReadAsTheirKitIdeaDoes(string hero, string leader, string passive)
         {

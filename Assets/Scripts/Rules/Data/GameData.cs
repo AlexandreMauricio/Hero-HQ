@@ -116,11 +116,12 @@ namespace HeroHQ.Rules.Data
                 "health", "armor", "damage", "speed", "accuracy", "dodge_chance",
                 "block_chance", "block_amount", "crit_chance", "crit_damage", "will", "grit",
             };
-            // Stats a bonus may change: the eight that are on (02 GDD 5) except Crit Damage (no rule yet), plus healing.
+            // Stats a bonus may change: the eight that are on (02 GDD 5) except Crit Damage (no rule yet), plus healing and
+            // the size of the Barriers the hero gives (P3-04: Halvard's Hero clause, 02 GDD 10.4 Kits grill round 4 Q1).
             static readonly string[] BonusStats =
-                { "health", "armor", "damage", "speed", "accuracy", "dodge_chance", "crit_chance", "healing" };
+                { "health", "armor", "damage", "speed", "accuracy", "dodge_chance", "crit_chance", "healing", "barrier" };
             // The ones that may depend on the moment a skill is used (03 Architecture 4.6).
-            static readonly string[] MomentBonusStats = { "accuracy", "crit_chance", "damage", "healing" };
+            static readonly string[] MomentBonusStats = { "accuracy", "crit_chance", "damage", "healing", "barrier" };
             static readonly string[] PieceKinds = { "damage", "heal", "effect", "clear", "meter" };
             static readonly string[] Targets =
             {
@@ -327,7 +328,7 @@ namespace HeroHQ.Rules.Data
                     // else the turn bar could change in the middle of a fight and stop being exact (02 GDD 3)
                     Add(where, field + ".if", "a Speed bonus may only have a trait or class count condition");
                 else if (!In(CountTests, bonus.If.Test) && !In(MomentBonusStats, bonus.Stat))
-                    Add(where, field + ".if", $"a bonus on '{bonus.Stat}' can't depend on the moment (only Accuracy, Crit Chance, Damage and healing can)");
+                    Add(where, field + ".if", $"a bonus on '{bonus.Stat}' can't depend on the moment (only Accuracy, Crit Chance, Damage, healing and barrier can)");
             }
 
             void Trigger(string where, string field, TriggerDef trigger)

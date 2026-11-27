@@ -81,10 +81,13 @@ namespace HeroHQ.Rules
         /// <paramref name="turns"/> is how many of the holder's turns it lasts (ignored for Stun and Momentum,
         /// which have no turn count); <paramref name="amount"/> is a Barrier's size in Health, or, for Momentum,
         /// the most stacks it may have (<c>momentum_max</c>): each application adds one stack (P1-14).
+        /// <paramref name="stacks"/>: Momentum only, how many stacks this one application adds (P3-04: Thordis's fight-start
+        /// stack per Outlaw ally), still never past the most.
         /// <paramref name="hurtCharge"/>: the charge multiplier the effect carries (P3-02); a reset copy keeps the bigger one
         /// (reading R52: Shield Wall's Taunt merged with another Taunt keeps its double until the merged Taunt ends).
         /// </summary>
-        public static IReadOnlyList<FightEvent> Apply(Fighter target, string kind, int turns, int amount = 0, double hurtCharge = 1)
+        public static IReadOnlyList<FightEvent> Apply(Fighter target, string kind, int turns, int amount = 0, double hurtCharge = 1,
+                                                      int stacks = 1)
         {
             var events = new List<FightEvent>();
             if (target.KnockedOut) return events;
@@ -118,8 +121,8 @@ namespace HeroHQ.Rules
             {
                 // Momentum is the one effect that stacks (02 GDD 7.4): +1 stack each time, up to the most allowed
                 // (`amount`, = momentum_max). It keeps its stacks in `Amount`.
-                if (existing == null) target.EffectList.Add(new Effect(kind, endsAfter, Math.Min(1, amount), hurtCharge));
-                else existing.Amount = Math.Min(existing.Amount + 1, amount);
+                if (existing == null) target.EffectList.Add(new Effect(kind, endsAfter, Math.Min(stacks, amount), hurtCharge));
+                else existing.Amount = Math.Min(existing.Amount + stacks, amount);
             }
             else if (existing == null)
                 target.EffectList.Add(new Effect(kind, endsAfter, amount, hurtCharge));

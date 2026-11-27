@@ -174,7 +174,8 @@ namespace HeroHQ.Rules
                     var crit = Contact(fight, actor, skill, target, rolled, events);
                     if (crit == null) continue;                   // missed: nothing this skill does reaches them
                     events.AddRange(Do(fight, actor, piece, target, scale, crit.Value,
-                                       Moment(fight, actor, target, "damage"), Moment(fight, actor, target, "healing")));
+                                       Moment(fight, actor, target, "damage"), Moment(fight, actor, target, "healing"),
+                                       Moment(fight, actor, target, "barrier")));
                 }
             }
 
@@ -241,7 +242,7 @@ namespace HeroHQ.Rules
                     if (target.KnockedOut) continue;
                     var scale = Scale(fight, owner, piece.If, target);
                     if (scale == 0) continue;
-                    events.AddRange(Do(fight, owner, piece, target, scale, crit: false, momentDamage: 0, momentHealing: 0));
+                    events.AddRange(Do(fight, owner, piece, target, scale, crit: false, momentDamage: 0, momentHealing: 0, momentBarrier: 0));
                 }
             }
             return events;
@@ -276,11 +277,11 @@ namespace HeroHQ.Rules
         /// <summary>
         /// One piece on one target that it has reached (02 GDD 7.1). <paramref name="scale"/> multiplies the
         /// piece's number (1 unless a <c>per_ally_with</c> condition counts more allies, reading R8).
-        /// <paramref name="momentDamage"/> and <paramref name="momentHealing"/> are the actor's moment bonuses that
-        /// hold for this target (4.6), 0 for a triggered piece.
+        /// <paramref name="momentDamage"/>, <paramref name="momentHealing"/> and <paramref name="momentBarrier"/> are the
+        /// actor's moment bonuses that hold for this target (4.6), 0 for a triggered piece.
         /// </summary>
         static IReadOnlyList<FightEvent> Do(Fight fight, Fighter actor, PieceDef piece, Fighter target, int scale, bool crit,
-                                            double momentDamage, double momentHealing)
+                                            double momentDamage, double momentHealing, double momentBarrier)
         {
             switch (piece.Do)
             {
@@ -297,11 +298,15 @@ namespace HeroHQ.Rules
                     return new[] { new FightEvent(FightEventKind.Healed, target) { Amount = healed } };
 
                 case "effect":
-                    // a Barrier holds percent of the holder's max Health, halves up (reading R9)
-                    // Momentum's number is the most stacks it may have (momentum_max, P1-14)
-                    var size = piece.Effect == "barrier" ? Whole(target.MaxHealth * piece.Percent.Value * scale / 100)
+                    // a Barrier holds percent of the holder's max Health, halves up (reading R9), made bigger by the giver's
+                    // fixed and moment Barrier bonuses, added (P3-04, as heals are in 02 GDD 6)
+                    // Momentum's number is the most stacks it may have (momentum_max, P1-14); a "for each ally" count adds
+                    // that many stacks at once (P3-04)
+                    var size = piece.Effect == "barrier"
+                                   ? Whole(target.MaxHealth * piece.Percent.Value * scale / 100 * (1 + (actor.BarrierBonus + momentBarrier) / 100))
                              : piece.Effect == "momentum" ? Whole(fight.Data.Tuning["momentum_max"]) : 0;
-                    return Effects.Apply(target, piece.Effect, piece.Turns ?? 0, size, piece.HurtCharge ?? 1);
+                    return Effects.Apply(target, piece.Effect, piece.Turns ?? 0, size, piece.HurtCharge ?? 1,
+                                         stacks: piece.Effect == "momentum" ? scale : 1);
 
                 case "clear":
                     return Effects.Clear(target, piece.Count * scale);   // no count stays "all"

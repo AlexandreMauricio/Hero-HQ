@@ -148,6 +148,9 @@ namespace HeroHQ.Rules
 
         /// <summary>The fixed % added to every heal the hero gives (02 GDD 6, 10.2).</summary>
         public double HealingBonus => Total("healing");
+
+        /// <summary>The fixed % added to the size of every Barrier the hero gives (P3-04), like <see cref="HealingBonus"/>.</summary>
+        public double BarrierBonus => Total("barrier");
     }
 
     /// <summary>

@@ -226,11 +226,12 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(count > 0, slot.Glow.gameObject.activeSelf, hero + ": glow");
                 Assert.AreEqual(count > 0, slot.Frame.color == BattleView.Green, hero + ": green frame, else plain");
             }
+            // Kits grill round 4 Q1 (OWNER 2026-11-27): Hori's Dodge per Hero ally and Strix's Crit per Outlaw ally are ON here; 02 GDD 17.2's example predates them
             Expect("skipjack", 2);
-            Expect("strix", 1);
+            Expect("strix", 2);
             Expect("kal", 1);
             Expect("halvard", 0);
-            Expect("hori", 0);
+            Expect("hori", 1);
             Assert.AreEqual("INACTIVE", View.Rows[RowOf("tech")].State.text);
 
             View.Drop("thordis", "F2");   // Halvard goes back to the roster

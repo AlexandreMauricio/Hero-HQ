@@ -158,6 +158,7 @@ namespace HeroHQ.Rules
                 CritDamage = b.Stat("crit_damage"),
                 DamageBonus = b.DamageBonus,
                 HealingBonus = b.HealingBonus,
+                BarrierBonus = b.BarrierBonus,
                 MomentBonuses = b.Lines.Where(l => l.AtTheMoment).ToList(),
             }).ToList();
         }

@@ -270,11 +270,12 @@ namespace HeroHQ.Tests
         [Test]
         public void Badges_AreTheGddsWorkedExample_OnTheGreekStrike()
         {
-            // 02 GDD 17.2: Skipjack 2, Strix 1, Kal 1, Halvard 0, Hori 0 (in square order: Halvard, Hori, Skipjack, Strix, Kal)
+            // 02 GDD 17.2: Skipjack 2, Strix 1, Kal 1, Halvard 0, Hori 0 (in square order: Halvard, Hori, Skipjack, Strix, Kal).
+            // Kits grill round 4 Q1 (OWNER 2026-11-27): Hori's Dodge per Hero ally and Strix's Crit per Outlaw ally are ON here; 02 GDD 17.2's example predates them: Hori 1, Strix 2. Halvard's Barrier clause waits for the moment, so it isn't counted.
             var team = Real().Teams["greek_strike"];
             var preview = Bonuses.Preview(Real(), team.Slots, team.Leader);
             Assert.That(preview.Select(b => (b.Hero.Id, b.Badge)),
-                Is.EqualTo(new[] { ("halvard", 0), ("hori", 0), ("skipjack", 2), ("strix", 1), ("kal", 1) }));
+                Is.EqualTo(new[] { ("halvard", 0), ("hori", 1), ("skipjack", 2), ("strix", 2), ("kal", 1) }));
         }
 
         [Test]
@@ -286,11 +287,12 @@ namespace HeroHQ.Tests
             Assert.That(kal.Lines.Single().On, Is.False, "Kal's Damage per Tech ally: no other Tech ally, OFF, not counted");
             Assert.That(kal.Triggers.Select(t => t.Source), Is.EqualTo(new[] { BonusSource.Leader }), "only Skipjack's half meter");
             var strix = preview.Single(b => b.Hero.Id == "strix");
-            Assert.That(strix.Lines.Single().AtTheMoment, Is.True, "Strix's first-attack crit waits for the moment: listed, not counted");
-            Assert.That(strix.Badge, Is.EqualTo(1));
+            Assert.That(strix.Lines[0].AtTheMoment, Is.True, "Strix's first-attack crit waits for the moment: listed, not counted");
+            Assert.That((strix.Lines[1].On, strix.Lines[1].Allies), Is.EqualTo((true, 1)), "her Crit per Outlaw ally (Kal), counted (P3-04)");
+            Assert.That(strix.Badge, Is.EqualTo(2), "the leader's half meter and the Outlaw line");
             var hori = preview.Single(b => b.Hero.Id == "hori");
             Assert.That(hori.Triggers.Select(t => (t.Source, t.When)), Is.EqualTo(new[] { (BonusSource.Passive, "turn_start") }), "Hori's Counter is listed");
-            Assert.That(hori.Badge, Is.EqualTo(0), "a passive's own trigger never counts");
+            Assert.That(hori.Badge, Is.EqualTo(1), "a passive's own trigger never counts; his Dodge per Hero ally (Halvard, Skipjack) does (P3-04)");
         }
 
         [Test]

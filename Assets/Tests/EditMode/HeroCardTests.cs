@@ -119,7 +119,9 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(SkillText.Sentence(hero.Special), card.Lines[1].Text);
                 Assert.AreEqual(SkillText.Sentence(hero.Ultimate), card.Lines[2].Text);
                 Assert.AreEqual(SkillText.PassiveSentence(hero.Passive), card.Lines[3].Text);
-                Assert.IsEmpty(card.ActiveEffects, "a fight's first moment: no effects");
+                // a fight's first moment: only what fight start put on (P3-04: Thordis's Momentum per Outlaw ally)
+                Assert.AreEqual(who.Effects.Count, card.ActiveEffects.Count, $"{hero.Name}: one line per effect the fighter holds");
+                Assert.IsTrue(who.Effects.All(e => e.Kind == "momentum" || e.Kind == "ward"), $"{hero.Name}: fight start gives only Momentum or Ward");
             }
             Assert.Greater(differs, 0, "set-up: some heroes carry bonuses, so the card shows final numbers, not the data's");
         }

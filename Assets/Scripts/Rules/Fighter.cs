@@ -77,6 +77,9 @@ namespace HeroHQ.Rules
         /// <summary>The fixed % from leader and passive bonuses added to every heal the hero gives (02 GDD 6, 10.2).</summary>
         public double HealingBonus { get; set; }
 
+        /// <summary>The fixed % from leader and passive bonuses added to the size of every Barrier the hero gives (P3-04).</summary>
+        public double BarrierBonus { get; set; }
+
         /// <summary>
         /// The leader and passive bonuses this hero receives that wait for the moment (03 Architecture 4.6:
         /// first attack, target has a trait, class or effect, target hasn't acted). Checked each time one of the

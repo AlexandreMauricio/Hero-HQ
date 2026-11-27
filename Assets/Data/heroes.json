@@ -27,7 +27,8 @@
                     { "do": "damage", "target": "enemy", "power": 380, "reaches_back_row": true },
                     { "do": "damage", "target": "enemy", "power": 200, "if": { "test": "target_has_effect", "effect": "defense_down" } } ] },
     "leader":   { "bonuses": [ { "stat": "crit_chance", "percent": 20, "who": { "class": "hunter" } } ] },
-    "passive":  { "bonuses": [ { "stat": "crit_chance", "percent": 100, "if": { "test": "first_attack" } } ] },
+    "passive":  { "bonuses": [ { "stat": "crit_chance", "percent": 100, "if": { "test": "first_attack" } },
+                               { "stat": "crit_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "outlaw" } } ] },
     "cutin":    { "shout": "FROM ABOVE." }
   },
   {
@@ -57,7 +58,8 @@
     "leader":   { "bonuses": [
                     { "stat": "health", "percent": 15, "who": { "trait": "hero" } },
                     { "stat": "armor", "percent": 15, "who": { "trait": "hero" } } ] },
-    "passive":  { "triggers": [ { "when": "ally_below_half", "pieces": [ { "do": "effect", "target": "self", "effect": "taunt", "turns": 1 } ] } ] },
+    "passive":  { "bonuses": [ { "stat": "barrier", "percent": 20, "if": { "test": "target_has", "trait": "hero" } } ],
+                  "triggers": [ { "when": "ally_below_half", "pieces": [ { "do": "effect", "target": "self", "effect": "taunt", "turns": 1 } ] } ] },
     "cutin":    { "shout": "I GAVE MY WORD!" }
   },
   {
@@ -72,7 +74,9 @@
                     { "do": "damage", "target": "enemy", "power": 230 },
                     { "do": "effect", "target": "enemy", "effect": "stun" } ] },
     "leader":   { "bonuses": [ { "stat": "damage", "percent": 20, "who": { "trait": "outlaw" } } ] },
-    "passive":  { "triggers": [ { "when": "attack_hits", "pieces": [ { "do": "effect", "target": "self", "effect": "momentum" } ] } ] },
+    "passive":  { "triggers": [ { "when": "attack_hits", "pieces": [ { "do": "effect", "target": "self", "effect": "momentum" } ] },
+                                { "when": "fight_start", "pieces": [ { "do": "effect", "target": "self", "effect": "momentum",
+                                                                       "if": { "test": "per_ally_with", "trait": "outlaw" } } ] } ] },
     "cutin":    { "shout": "STORM'S COMING!" }
   },
   {
@@ -91,7 +95,8 @@
     "leader":   { "bonuses": [ { "stat": "armor", "percent": 20, "who": { "trait": "sworn" } } ],
                   "triggers": [ { "when": "fight_start", "who": { "trait": "sworn" },
                                   "pieces": [ { "do": "effect", "target": "self", "effect": "ward", "turns": 2 } ] } ] },
-    "passive":  { "triggers": [ { "when": "fight_start", "pieces": [
+    "passive":  { "bonuses": [ { "stat": "speed", "percent": 3, "if": { "test": "per_ally_with", "trait": "hero" } } ],
+                  "triggers": [ { "when": "fight_start", "pieces": [
                     { "do": "effect", "target": "self", "effect": "ward", "turns": 2 },
                     { "do": "effect", "target": "most_hurt_ally", "effect": "ward", "turns": 2 } ] } ] },
     "cutin":    { "shout": "BY THE WORD OF THOTH!" }
@@ -106,7 +111,8 @@
     "ultimate": { "name": "EYE OF HORUS!", "pieces": [
                     { "do": "damage", "target": "enemy", "power": 70, "hits": 6, "cant_miss": true } ] },
     "leader":   { "bonuses": [ { "stat": "damage", "percent": 20, "who": { "trait": "egyptian" } } ] },
-    "passive":  { "triggers": [ { "when": "turn_start", "pieces": [ { "do": "effect", "target": "self", "effect": "counter", "turns": 1 } ] } ] },
+    "passive":  { "bonuses": [ { "stat": "dodge_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "hero" } } ],
+                  "triggers": [ { "when": "turn_start", "pieces": [ { "do": "effect", "target": "self", "effect": "counter", "turns": 1 } ] } ] },
     "cutin":    { "shout": "EYE OF HORUS!" }
   },
   {
