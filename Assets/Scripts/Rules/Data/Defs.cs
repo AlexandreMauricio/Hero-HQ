@@ -28,7 +28,9 @@ namespace HeroHQ.Rules.Data
         /// <summary>Ids of traits in traits.json (one side, one pantheon, one origin).</summary>
         [JsonProperty("traits")] public IReadOnlyList<string> Traits { get; private set; }
         /// <summary>Stat name → value, for the twelve attributes. A stat left out is not in the list.</summary>
-        [JsonProperty("stats")] public IReadOnlyDictionary<string, double> Stats { get; private set; }
+        [JsonIgnore] public IReadOnlyDictionary<string, double> Stats { get; private set; }
+        // The file fills a plain Dictionary: the phone build's JSON reader can't fill an IReadOnlyDictionary (P3-01, JsonOnPhoneTests).
+        [JsonProperty("stats")] Dictionary<string, double> StatsInFile { set => Stats = value; }
         [JsonProperty("basic")] public SkillDef Basic { get; private set; }
         [JsonProperty("special")] public SkillDef Special { get; private set; }
         [JsonProperty("ultimate")] public SkillDef Ultimate { get; private set; }
@@ -196,7 +198,9 @@ namespace HeroHQ.Rules.Data
         /// <summary>Hero id of the named leader.</summary>
         [JsonProperty("leader")] public string Leader { get; private set; }
         /// <summary>Square (F1–F5, B1–B5) → hero id: the five heroes and where each stands (02 GDD 2 *The board*, Q3).</summary>
-        [JsonProperty("placed")] public IReadOnlyDictionary<string, string> Placed { get; private set; }
+        [JsonIgnore] public IReadOnlyDictionary<string, string> Placed { get; private set; }
+        // The file fills a plain Dictionary: the phone build's JSON reader can't fill an IReadOnlyDictionary (P3-01, JsonOnPhoneTests).
+        [JsonProperty("placed")] Dictionary<string, string> PlacedInFile { set => Placed = value; }
 
         /// <summary>
         /// The placed squares in square order (F1 → F5, then B1 → B5; Q9). Unknown square names are left out (the loader
