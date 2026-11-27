@@ -231,7 +231,7 @@ namespace HeroHQ.Tests
             var fill = skipjack.Leader.Triggers.Single();
             Assert.AreEqual("fight_start", fill.When);
             Assert.AreEqual("greek", fill.Who.Trait);
-            Assert.AreEqual(50, fill.Pieces.Single().Percent);
+            Assert.AreEqual(60, fill.Pieces.Single().Percent, "50 until 02 GDD 10.8 (OWNER 2026-11-27)");
         }
 
         [Test]
@@ -300,13 +300,13 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void GreekStrike_TheThreeGreeksStartHalfFull_TheOthersEmpty()
+        public void GreekStrike_TheThreeGreeksStartSixtyPercentFull_TheOthersEmpty()
         {
             var fight = Fight.Create(data, data.Teams["greek_strike"], data.Teams["enemy_crew"], 1);
             var meters = fight.Players.ToDictionary(f => f.Hero.Id, f => f.Meter);
-            Assert.AreEqual(new[] { 0, 0, 500, 500, 500 },
+            Assert.AreEqual(new[] { 0, 0, 600, 600, 600 },
                 new[] { meters["halvard"], meters["hori"], meters["skipjack"], meters["strix"], meters["kal"] },
-                "Skipjack's leader skill (02 GDD 10.4): Greek allies fill 50 % of 1,000");
+                "Skipjack's leader skill (02 GDD 10.8): Greek allies fill 60 % of 1,000");
             Assert.IsTrue(fight.Enemies.All(f => f.Meter == 0), "the crew's leader (Thordis) fills nobody");
         }
     }

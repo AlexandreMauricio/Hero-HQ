@@ -11,7 +11,7 @@
                     { "do": "damage", "target": "enemy", "power": 450, "always_crits": true, "reaches_back_row": true } ] },
     "leader":   { "triggers": [
                     { "when": "fight_start", "who": { "trait": "greek" },
-                      "pieces": [ { "do": "meter", "target": "self", "percent": 50 } ] } ] },
+                      "pieces": [ { "do": "meter", "target": "self", "percent": 60 } ] } ] },
     "passive":  { "bonuses": [ { "stat": "dodge_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "greek" } } ] },
     "cutin":    { "shout": "SPECIAL DELIVERY!" }
   },

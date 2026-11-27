@@ -286,7 +286,7 @@ namespace HeroHQ.Tests
                 SkillText.LeaderSentence(Bonus("{ 'name': 'Crew', 'bonuses': [ { 'stat': 'damage', 'percent': 10 } ] }")));
         }
 
-        [TestCase("skipjack", "At the start of the fight, every Greek ally: fill their own turn meter by 50 %", "+5 % Dodge Chance for each other ally that is Greek")]
+        [TestCase("skipjack", "At the start of the fight, every Greek ally: fill their own turn meter by 60 %", "+5 % Dodge Chance for each other ally that is Greek")]
         [TestCase("strix", "+20 % Crit Chance for every Hunter ally", "+100 % Crit Chance if it is this hero's first attack; +5 % Crit Chance for each other ally that is Outlaw")]
         [TestCase("kal", "+20 % Damage for every Tech ally", "+20 % Damage for each other ally that is Tech")]
         [TestCase("halvard", "+15 % Health for every Hero ally; +15 % Armor for every Hero ally", "+20 % Barrier if it is Hero; When an ally falls below half Health: Taunt on itself for 1 turn")]
@@ -335,10 +335,10 @@ namespace HeroHQ.Tests
         static readonly (string, string)[] GreekStrike = { ("F2", "halvard"), ("F4", "hori"), ("B1", "skipjack"), ("B3", "strix"), ("B5", "kal") };
 
         [Test]
-        public void TheList_SaysTheLeadersHalfMeter_AndASkipjackDodgeThatIsOn()
+        public void TheList_SaysTheLeadersMeterFill_AndASkipjackDodgeThatIsOn()
         {
             var skipjack = ListFor("skipjack", "skipjack", GreekStrike);
-            Assert.AreEqual("Leader: At the start of the fight: fill its own turn meter by 50 %", SkillText.LineText(skipjack.Triggers.Single(t => t.Source == BonusSource.Leader)));
+            Assert.AreEqual("Leader: At the start of the fight: fill its own turn meter by 60 %", SkillText.LineText(skipjack.Triggers.Single(t => t.Source == BonusSource.Leader)));
             Assert.AreEqual("Passive: +5 % Dodge Chance for each other ally that is Greek (have 2: +10 %)", SkillText.LineText(skipjack.Lines.Single()));
         }
 
@@ -385,7 +385,7 @@ namespace HeroHQ.Tests
         public void TheCardsLeaderAndPassiveSentences_AreUnchangedByTheSharedPieces()
         {
             // P2b-03's words, still: the trigger code is shared with the list now
-            Assert.AreEqual("At the start of the fight, every Greek ally: fill their own turn meter by 50 %", SkillText.LeaderSentence(data.Heroes["skipjack"].Leader));
+            Assert.AreEqual("At the start of the fight, every Greek ally: fill their own turn meter by 60 %", SkillText.LeaderSentence(data.Heroes["skipjack"].Leader));
             StringAssert.Contains("When an ally falls below half Health: Taunt on itself for 1 turn", SkillText.PassiveSentence(data.Heroes["halvard"].Passive));
             StringAssert.Contains("Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns", SkillText.PassiveSentence(data.Heroes["ibis"].Passive));
         }
