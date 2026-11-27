@@ -85,7 +85,7 @@ namespace HeroHQ.Tests
         [Test]
         public void EveryCountedRow_AgreesWithTheBonusLineItCameFrom()
         {
-            foreach (var id in new[] { "greek_strike", "healing_wall", "outlaw_burn" })
+            foreach (var id in new[] { "greek_strike", "hero_squad", "outlaw_burn" })
             {
                 var p = Team(id);
                 var rows = Synergies.Of(p, Real());
@@ -105,7 +105,7 @@ namespace HeroHQ.Tests
         [Test]
         public void IbisOnTheTeam_HasAWardRow_WithNoTag_LightingHerAndTheNamedAlly()
         {
-            var p = Team("healing_wall");   // Ibis on B2; the first other ally in square order is Halvard on F1
+            var p = Team("hero_squad");     // Ibis on B3; the first other ally in square order is Halvard on F2
             var ward = Synergies.Of(p, Real()).Single(r => r.Title == "Ibis");
             Assert.AreEqual(SynergyState.None, ward.State);
             StringAssert.Contains("Halvard", ward.Words);

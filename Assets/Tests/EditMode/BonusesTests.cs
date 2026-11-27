@@ -267,6 +267,9 @@ namespace HeroHQ.Tests
         static TeamDef RealTeam(string leader, params (string square, string hero)[] placed) =>
             new TeamDef("test", "target", leader, placed.ToDictionary(p => p.square, p => p.hero));
 
+        /// <summary>The old Healing wall (02 GDD 10.1, history since the Kits grill): Halvard F1, Hori F3, Thordis F5, Ibis B2, Doc Nefer B4; Doc Nefer leads.</summary>
+        static TeamDef HealingWall() => RealTeam("doc_nefer", ("F1", "halvard"), ("F3", "hori"), ("F5", "thordis"), ("B2", "ibis"), ("B4", "doc_nefer"));
+
         [Test]
         public void Badges_AreTheGddsWorkedExample_OnTheGreekStrike()
         {
@@ -312,13 +315,13 @@ namespace HeroHQ.Tests
                 .Triggers.Single(t => t.Source == BonusSource.Passive && t.When == "fight_start").Named;
 
             // the Healing wall: Halvard F1, Hori F3, Thordis F5, Ibis B2, Doc Nefer B4: the first other ally is Halvard
-            Assert.That(Named(Real().Teams["healing_wall"]).Id, Is.EqualTo("halvard"));
+            Assert.That(Named(HealingWall()).Id, Is.EqualTo("halvard"));
             // Doc Nefer on F1, Halvard behind: now it is Doc Nefer (02 GDD 17.2's example)
             Assert.That(Named(RealTeam("doc_nefer", ("F1", "doc_nefer"), ("F3", "hori"), ("F5", "thordis"), ("B2", "ibis"), ("B4", "halvard"))).Id, Is.EqualTo("doc_nefer"));
             // Ibis herself on F1: she is never her own ally; the next square's hero
             Assert.That(Named(RealTeam("ibis", ("F1", "ibis"), ("F3", "hori"), ("F5", "thordis"), ("B2", "halvard"), ("B4", "doc_nefer"))).Id, Is.EqualTo("hori"));
             // only a "most hurt ally" piece at fight start names anybody: Hori's Counter trigger has no name
-            var hori = Bonuses.Preview(Real(), Real().Teams["healing_wall"].Slots, "doc_nefer").Single(b => b.Hero.Id == "hori");
+            var hori = Bonuses.Preview(Real(), HealingWall().Slots, "doc_nefer").Single(b => b.Hero.Id == "hori");
             Assert.That(hori.Triggers.Select(t => t.Named), Is.All.Null);
         }
 
@@ -361,7 +364,7 @@ namespace HeroHQ.Tests
         public void ThePreviewsTriggers_AreEveryTriggerOfTheLeaderForThatHeroAndOfTheHerosPassive_LeaderFirst()
         {
             // Doc Nefer leads: her turn-start heal goes to every ally (who: everyone), so each hero lists it as a Leader line, then their own passive's
-            var team = Real().Teams["healing_wall"];
+            var team = HealingWall();
             foreach (var b in Bonuses.Preview(Real(), team.Slots, team.Leader))
             {
                 var leaders = b.Triggers.Where(t => t.Source == BonusSource.Leader).ToList();

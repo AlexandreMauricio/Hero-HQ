@@ -194,10 +194,10 @@ namespace HeroHQ.Tests
                                  Read("teams.json"), Read("board.json"));
         }
 
-        /// <summary>The Healing wall against the crew (2-3), at Ibis's first turn, with the AI's choice ready to read.</summary>
+        /// <summary>The Hero squad against the crew (2-3), at Ibis's first turn, with the AI's choice ready to read.</summary>
         static Fight AtIbis(GameData data)
         {
-            var fight = Fight.Create(data, data.Teams["healing_wall"], data.Teams["enemy_crew"], 1);
+            var fight = Fight.Create(data, data.Teams["hero_squad"], data.Teams["enemy_crew"], 1);
             for (var i = 0; i < 100; i++)
             {
                 fight.AdvanceToChoice();
@@ -220,6 +220,8 @@ namespace HeroHQ.Tests
             var strix = fight.Enemies.Single(e => e.Hero.Id == "strix");
             Assert.AreEqual(Row.Back, strix.Row);
             Assert.IsTrue(Targeting.Covered(fight, strix), "set-up: Kal still stands in front of Strix");
+            // set-up: nobody taunts (in the Hero squad's fight the crew's Halvard may hold one by now; Taunt has its own test below)
+            foreach (var e in fight.Enemies) Effects.UseUp(e, "taunt");
             foreach (var e in fight.Enemies) e.Meter = 0;
             strix.Meter = 990;
             Assert.AreEqual(strix, fight.PredictTurns(8).First(t => t.Who.Side == Side.Enemy).Who, "set-up: Strix acts next");

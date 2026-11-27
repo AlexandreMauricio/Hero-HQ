@@ -79,7 +79,7 @@ namespace HeroHQ.Tests
         // 02 GDD 2 Q12: 3-2 → F1, F3, F5 + B2, B4; 2-3 → F2, F4 + B1, B3, B5.
         [TestCase("enemy_crew", "F2 F4 B1 B3 B5")]
         [TestCase("greek_strike", "F2 F4 B1 B3 B5")]
-        [TestCase("healing_wall", "F1 F3 F5 B2 B4")]
+        [TestCase("hero_squad", "F2 F4 B1 B3 B5")]
         [TestCase("outlaw_burn", "F2 F4 B1 B3 B5")]
         public void TheRealTeams_StandOnTheSquaresOfQ12(string id, string squares)
         {
@@ -91,7 +91,7 @@ namespace HeroHQ.Tests
         // 3-2: slot 3 ← 0, 1 and slot 4 ← 1, 2; 2-3: slot 2 ← 0, slot 3 ← 0, 1, slot 4 ← 1).
         [TestCase("enemy_crew", "-|-|0|0,1|1")]
         [TestCase("greek_strike", "-|-|0|0,1|1")]
-        [TestCase("healing_wall", "-|-|-|0,1|1,2")]
+        [TestCase("hero_squad", "-|-|0|0,1|1")]
         [TestCase("outlaw_burn", "-|-|0|0,1|1")]
         public void OnQ12sSquares_EveryBackHero_HasTheCoveringHeroesOfTheOldLaneMap(string id, string oldMap)
         {
@@ -271,10 +271,13 @@ namespace HeroHQ.Tests
         }
 
         [TestCase("greek_strike", "skipjack", "F2 F4 B1 B3 B5", "halvard,hori,skipjack,strix,kal")]
-        [TestCase("healing_wall", "doc_nefer", "F1 F3 F5 B2 B4", "halvard,hori,thordis,ibis,doc_nefer")]
+        [TestCase("hero_squad", "halvard", "F2 F4 B1 B3 B5", "halvard,hori,skipjack,ibis,doc_nefer")]
         [TestCase("outlaw_burn", "thordis", "F2 F4 B1 B3 B5", "halvard,thordis,strix,kal,doc_nefer")]
         public void TheThreeTargetTeams_AreAsDesigned(string id, string leader, string squares, string slots)
         {
+            // the three trait squads (02 GDD 10.4 Kits grill round 2 Q1, round 4 Q5): the Hero squad replaced the Healing wall
+            Assert.That(data.Teams.Values.Where(t => t.Kind == "target").Select(t => t.Id),
+                        Is.EquivalentTo(new[] { "greek_strike", "hero_squad", "outlaw_burn" }));
             var team = data.Teams[id];
             Assert.AreEqual("target", team.Kind);
             Assert.AreEqual(leader, team.Leader);
@@ -285,7 +288,7 @@ namespace HeroHQ.Tests
         // ---- the real kits actually run (not balance: that is P1-18's report) ----------------------------------
 
         [TestCase("greek_strike")]
-        [TestCase("healing_wall")]
+        [TestCase("hero_squad")]
         [TestCase("outlaw_burn")]
         public void EachTargetTeam_FightsTheCrewToAWinner_WithinTheTurnLimit(string team)
         {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,7 +18,7 @@ namespace HeroHQ.Tests
     public class FightReportTests
     {
         const int Seeds = 20;
-        static readonly string[] TargetTeams = { "greek_strike", "healing_wall", "outlaw_burn" };
+        static readonly string[] TargetTeams = { "greek_strike", "hero_squad", "outlaw_burn" };
 
         static GameData data;
         [OneTimeSetUp]
@@ -231,10 +232,55 @@ namespace HeroHQ.Tests
             }
         }
 
+        // ---- the leader check (02 GDD 10.4 Kits grill round 2 Q5): each squad under its own leader against the same five
+        // under another leader, both sides of the screen, and each version against the crew ----------------------------
+
+        static List<FightReport.LeaderResult> LeadersAll() =>
+            TargetTeams.Select(t => FightReport.LeaderCheck(data, t, "enemy_crew", Seeds)).ToList();
+
+        [Test]
+        public void LeaderCheck_EachSquad_TriesEveryOtherHeroOfItsFiveAsLeader_NeverItsOwnTwice()
+        {
+            foreach (var r in LeadersAll())
+            {
+                Assert.AreEqual(r.Squad.Leader, r.Own.Leader, r.Squad.Id);
+                Assert.That(r.Others.Select(o => o.Leader), Is.EquivalentTo(r.Squad.Slots.Where(id => id != r.Squad.Leader)), r.Squad.Id);
+                foreach (var o in r.Others.Append(r.Own))
+                {
+                    Assert.AreEqual(Seeds, o.Seeds);
+                    Assert.That(o.CrewWins, Is.InRange(0, Seeds));
+                    Assert.That(o.CrewStanding, Is.InRange(0.0, 5.0));
+                    Assert.Greater(o.CrewTurns, 0);
+                }
+                foreach (var o in r.Others)
+                {
+                    Assert.That(o.OwnWinsYourSide + o.OtherWinsYourSide, Is.LessThanOrEqualTo(Seeds), "a fight has one winner or none");
+                    Assert.That(o.OwnWinsEnemySide + o.OtherWinsEnemySide, Is.LessThanOrEqualTo(Seeds));
+                }
+            }
+        }
+
+        [Test]
+        public void LeaderCheck_TheSameFiveOnTheSameSquares_OnlyTheLeaderChanges()
+        {
+            var squad = data.Teams["hero_squad"];
+            var led = FightReport.LedBy(squad, "ibis", "enemy");
+            Assert.AreEqual("ibis", led.Leader);
+            Assert.AreEqual("enemy", led.Kind);
+            Assert.AreEqual(squad.Squares, led.Squares);
+            Assert.AreEqual(squad.Slots, led.Slots);
+        }
+
+        [Test]
+        public void LeaderCheck_TheSameRunTwice_GivesTheSameText()
+        {
+            Assert.AreEqual(FightReport.LeaderMarkdown(LeadersAll()), FightReport.LeaderMarkdown(LeadersAll()));
+        }
+
         [Test]
         public void TheReport_IsWrittenToTestResults()
         {
-            var text = FightReport.Markdown(RunAll());
+            var text = FightReport.Markdown(RunAll()) + Environment.NewLine + FightReport.LeaderMarkdown(LeadersAll());
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FightReport.Path));
             File.WriteAllText(FightReport.Path, text);
             Assert.IsTrue(File.Exists(FightReport.Path));

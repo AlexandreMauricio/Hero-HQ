@@ -15,7 +15,7 @@ namespace HeroHQ.Tests
     // already at its end-of-action Health, so the screen must never read it mid-playback.
     public class PlaybackTests
     {
-        static readonly string[] TargetTeams = { "greek_strike", "healing_wall", "outlaw_burn" };
+        static readonly string[] TargetTeams = { "greek_strike", "hero_squad", "outlaw_burn" };
         const int Seeds = 20;
 
         static Fight Little() => TestFights.NewFight(

@@ -190,5 +190,106 @@ namespace HeroHQ.Tests
         }
 
         static string Names(GameData data, TeamDef team) => string.Join(", ", team.Slots.Select(id => data.Heroes[id].Name));
+
+        // ---- the leader check (02 GDD 10.4 Kits grill round 2 Q5, OWNER 2026-11-27) -----------------------------------
+        // Each squad under its own leader against the same five on the same squares under another leader: does the leader
+        // the squad was built around make a difference the owner can see? Played both ways round (your side wins every speed
+        // tie, 02 GDD 3), and each version also against the crew.
+
+        /// <summary>One leader for one squad: that version against the crew and, for another leader, against the own-leader version.</summary>
+        public sealed class LeaderRow
+        {
+            public string Leader;
+            public int Seeds;
+            /// <summary>This version against the crew: wins, average turns, average heroes of yours standing at the end.</summary>
+            public int CrewWins;
+            public double CrewTurns;
+            public double CrewStanding;
+            /// <summary>Own leader on your side, this leader on the enemy side: who won (the rest had no winner).</summary>
+            public int OwnWinsYourSide, OtherWinsYourSide;
+            /// <summary>The other way round: this leader on your side, the own leader on the enemy side.</summary>
+            public int OwnWinsEnemySide, OtherWinsEnemySide;
+        }
+
+        public sealed class LeaderResult
+        {
+            public GameData Data;
+            public TeamDef Squad;
+            public LeaderRow Own;
+            public List<LeaderRow> Others = new List<LeaderRow>();
+        }
+
+        /// <summary>The same five on the same squares with another leader (a team as team select would hand it to the fight).</summary>
+        public static TeamDef LedBy(TeamDef squad, string leader, string kind) =>
+            new TeamDef(squad.Id + "_led_by_" + leader, kind, leader, squad.Placed);
+
+        public static LeaderResult LeaderCheck(GameData data, string squad, string enemy, int seeds)
+        {
+            var own = data.Teams[squad];
+            var crew = data.Teams[enemy];
+            var result = new LeaderResult { Data = data, Squad = own, Own = AgainstCrew(data, own, crew, own.Leader, seeds) };
+            foreach (var leader in own.Slots.Where(id => id != own.Leader))
+            {
+                var row = AgainstCrew(data, LedBy(own, leader, "target"), crew, leader, seeds);
+                for (var seed = 1; seed <= seeds; seed++)
+                {
+                    var ownFirst = TestFights.Play(data, LedBy(own, own.Leader, "target"), LedBy(own, leader, "enemy"), seed).Fight.Outcome;
+                    if (ownFirst == Outcome.Won) row.OwnWinsYourSide++;
+                    if (ownFirst == Outcome.Lost) row.OtherWinsYourSide++;
+                    var otherFirst = TestFights.Play(data, LedBy(own, leader, "target"), LedBy(own, own.Leader, "enemy"), seed).Fight.Outcome;
+                    if (otherFirst == Outcome.Lost) row.OwnWinsEnemySide++;
+                    if (otherFirst == Outcome.Won) row.OtherWinsEnemySide++;
+                }
+                result.Others.Add(row);
+            }
+            return result;
+        }
+
+        static LeaderRow AgainstCrew(GameData data, TeamDef team, TeamDef crew, string leader, int seeds)
+        {
+            var row = new LeaderRow { Leader = leader, Seeds = seeds };
+            var turns = 0;
+            var standing = 0;
+            for (var seed = 1; seed <= seeds; seed++)
+            {
+                var played = TestFights.Play(data, team, crew, seed);
+                if (played.Fight.Outcome == Outcome.Won) row.CrewWins++;
+                turns += played.Turns;
+                standing += played.Fight.Players.Count(f => !f.KnockedOut);
+            }
+            row.CrewTurns = (double)turns / seeds;
+            row.CrewStanding = (double)standing / seeds;
+            return row;
+        }
+
+        /// <summary>The leader check as Markdown: one table per squad, its own leader first.</summary>
+        public static string LeaderMarkdown(IEnumerable<LeaderResult> results)
+        {
+            var list = results.ToList();
+            var text = new StringBuilder();
+            text.AppendLine("# Leader check (02 GDD 10.4 Kits grill round 2 Q5)");
+            text.AppendLine();
+            text.AppendLine($"Each squad keeps its five on the same squares and only the leader changes. **Against the crew:** seeds 1–{list[0].Own.Seeds}. " +
+                            "**Own leader against this leader:** the two versions fight each other on the same seeds, the own-leader version " +
+                            "first on your side (it wins every speed tie), then on the enemy side; the numbers are own-leader wins · this leader's wins " +
+                            "(the rest had no winner). The enemy AI chooses for both sides. It reports; it does not judge balance.");
+            foreach (var r in list)
+            {
+                var own = r.Data.Heroes[r.Squad.Leader].Name;
+                text.AppendLine();
+                text.AppendLine($"## {r.Squad.Id} (own leader {own})");
+                text.AppendLine();
+                text.AppendLine($"| Leader | Against the crew: wins | Turns per fight | Your heroes standing at the end | {own} leads, on your side | {own} leads, on the enemy side |");
+                text.AppendLine("|---|---|---|---|---|---|");
+                foreach (var row in new[] { r.Own }.Concat(r.Others))
+                {
+                    var name = r.Data.Heroes[row.Leader].Name + (row == r.Own ? " (own)" : "");
+                    var mirror = row == r.Own ? "| – | – |"
+                        : $"| {row.OwnWinsYourSide} · {row.OtherWinsYourSide} | {row.OwnWinsEnemySide} · {row.OtherWinsEnemySide} |";
+                    text.AppendLine($"| {name} | {row.CrewWins} of {row.Seeds} | {One(row.CrewTurns)} | {One(row.CrewStanding)} {mirror}");
+                }
+            }
+            return text.ToString();
+        }
     }
 }
