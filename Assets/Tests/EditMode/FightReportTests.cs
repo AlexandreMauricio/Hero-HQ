@@ -10,14 +10,17 @@ using UnityEngine;
 namespace HeroHQ.Tests
 {
     // P1-18 (03 Architecture 4.10, 02 GDD 11 test 17): the fight report. Each of the three target teams fights the
-    // enemy crew on the REAL data, 20 seeds, EnemyAI choosing for both sides; the numbers are counted from the fight's
-    // own event list and written to TestResults/fight-report.md for the owner. It REPORTS, it does not judge balance:
+    // enemy crew on the REAL data, EnemyAI choosing for both sides; the numbers are counted from the fight's own event
+    // list and written to TestResults/fight-report.md for the owner: the WRITTEN report on 1,000 seeds (02 GDD 10.8
+    // question 4, OWNER 2026-11-27), every other check here on 20. It REPORTS, it does not judge balance:
     // these tests fail only when the data won't load, a fight crashes, the counting is wrong, or the same run gives
     // a different report twice. Run alone with `tools/test.sh FightReport`.
     [Category("FightReport")]
     public class FightReportTests
     {
         const int Seeds = 20;
+        /// <summary>Fights per matchup in the written report only: 20 are too few to tell 0.1 apart (02 GDD 10.8).</summary>
+        const int ReportSeeds = 1000;
         static readonly string[] TargetTeams = { "greek_strike", "hero_squad", "outlaw_burn" };
 
         static GameData data;
@@ -182,7 +185,8 @@ namespace HeroHQ.Tests
 
         // ---- the report on the real data --------------------------------------------------------------------------
 
-        static List<FightReport.TeamResult> RunAll() => TargetTeams.Select(t => FightReport.Run(data, t, "enemy_crew", Seeds)).ToList();
+        static List<FightReport.TeamResult> RunAll(int seeds = Seeds) =>
+            TargetTeams.Select(t => FightReport.Run(data, t, "enemy_crew", seeds)).ToList();
 
         [Test]
         public void ThreeTeams_TwentySeedsEach_OnTheRealData_EveryFightIsRecorded()
@@ -235,8 +239,8 @@ namespace HeroHQ.Tests
         // ---- the leader check (02 GDD 10.4 Kits grill round 2 Q5): each squad under its own leader against the same five
         // under another leader, both sides of the screen, and each version against the crew ----------------------------
 
-        static List<FightReport.LeaderResult> LeadersAll() =>
-            TargetTeams.Select(t => FightReport.LeaderCheck(data, t, "enemy_crew", Seeds)).ToList();
+        static List<FightReport.LeaderResult> LeadersAll(int seeds = Seeds) =>
+            TargetTeams.Select(t => FightReport.LeaderCheck(data, t, "enemy_crew", seeds)).ToList();
 
         [Test]
         public void LeaderCheck_EachSquad_TriesEveryOtherHeroOfItsFiveAsLeader_NeverItsOwnTwice()
@@ -280,7 +284,9 @@ namespace HeroHQ.Tests
         [Test]
         public void TheReport_IsWrittenToTestResults()
         {
-            var text = FightReport.Markdown(RunAll()) + Environment.NewLine + FightReport.LeaderMarkdown(LeadersAll());
+            var text = FightReport.Markdown(RunAll(ReportSeeds)) + Environment.NewLine + FightReport.LeaderMarkdown(LeadersAll(ReportSeeds));
+            StringAssert.Contains("greek_strike vs enemy_crew (1000 fights)", text);
+            StringAssert.Contains("**Against the crew:** seeds 1–1000.", text);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FightReport.Path));
             File.WriteAllText(FightReport.Path, text);
             Assert.IsTrue(File.Exists(FightReport.Path));
