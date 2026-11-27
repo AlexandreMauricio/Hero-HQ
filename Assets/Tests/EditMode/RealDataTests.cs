@@ -235,10 +235,10 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void CooldownsAreOneExceptHaulIn_ReachesTheBackRowOnlyWhereTheGDDSays()
+        public void CooldownsAreAllOne_ReachesTheBackRowOnlyWhereTheGDDSays()
         {
-            Assert.AreEqual(7, data.Heroes.Values.Count(h => h.Special.Cooldown == 1));
-            Assert.AreEqual(2, data.Heroes["thordis"].Special.Cooldown, "Haul In stuns, so every other turn (10.4)");
+            // Haul In was cooldown 2 while it stunned; Kits grill round 3 Q5 (OWNER 2026-11-27): cooldown 1, no Stun (P3-03)
+            Assert.AreEqual(8, data.Heroes.Values.Count(h => h.Special.Cooldown == 1));
 
             var reaching = data.Heroes.Values
                 .SelectMany(h => new[] { (h.Id, "basic", h.Basic), (h.Id, "special", h.Special), (h.Id, "ultimate", h.Ultimate) })

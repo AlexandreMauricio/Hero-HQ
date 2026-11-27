@@ -208,7 +208,8 @@ namespace HeroHQ.Tests
         [TestCase("strix", "ultimate", "FROM ABOVE.: 380 % damage to one enemy (reaches the back row), then 200 % more if it has Defense Down")]
         [TestCase("kal", "special", "Overheat: 70 % damage to one enemy and their neighbours, then Offense Up on self for 1 turn")]
         [TestCase("halvard", "ultimate", "I GAVE MY WORD!: Barrier (25 % of max Health) on all allies for 2 turns, then Taunt on self for 1 turn")]
-        [TestCase("thordis", "special", "Haul In: 130 % damage to one enemy (reaches the back row), then Stun on that enemy")]
+        [TestCase("thordis", "special", "Haul In: 130 % damage to one enemy (reaches the back row)")]
+        [TestCase("thordis", "ultimate", "STORM'S COMING!: 120 % damage to one enemy and their neighbours, then 230 % damage to that enemy, then Stun on that enemy")]
         [TestCase("ibis", "special", "Threshold: 60 % damage to one enemy (reaches the back row), then drain the turn meter of that enemy by 50 %")]
         [TestCase("doc_nefer", "ultimate", "NOT ON MY TABLE!: heal all allies for 30 % of max Health, then clear all bad effects from all allies")]
         public void SomeRealSkills_ReadAsTheirKitIdeaDoes(string hero, string button, string expected)

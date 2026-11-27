@@ -65,12 +65,12 @@
     "stats": { "health": 4200, "armor": 350, "damage": 445, "speed": 85, "accuracy": 10, "dodge_chance": 0,
                "block_chance": 0, "block_amount": 0, "crit_chance": 10, "crit_damage": 150, "will": 0, "grit": 0 },
     "basic":    { "name": "Anchor Swing", "pieces": [ { "do": "damage", "target": "enemy", "power": 110 } ] },
-    "special":  { "name": "Haul In", "cooldown": 2, "pieces": [
-                    { "do": "damage", "target": "enemy", "power": 130, "reaches_back_row": true },
-                    { "do": "effect", "target": "enemy", "effect": "stun" } ] },
+    "special":  { "name": "Haul In", "cooldown": 1, "pieces": [
+                    { "do": "damage", "target": "enemy", "power": 130, "reaches_back_row": true } ] },
     "ultimate": { "name": "STORM'S COMING!", "pieces": [
                     { "do": "damage", "target": "enemy_and_neighbours", "power": 120 },
-                    { "do": "damage", "target": "enemy", "power": 230 } ] },
+                    { "do": "damage", "target": "enemy", "power": 230 },
+                    { "do": "effect", "target": "enemy", "effect": "stun" } ] },
     "leader":   { "bonuses": [ { "stat": "damage", "percent": 20, "who": { "trait": "outlaw" } } ] },
     "passive":  { "triggers": [ { "when": "attack_hits", "pieces": [ { "do": "effect", "target": "self", "effect": "momentum" } ] } ] },
     "cutin":    { "shout": "STORM'S COMING!" }

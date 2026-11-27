@@ -186,5 +186,58 @@ namespace HeroHQ.Tests
                             "then Defense Up on self for 1 turn",
                             SkillText.Sentence(Real().Heroes["halvard"].Special));
         }
+
+        // ---- P3-03: Thordis's Haul In to cooldown 1 without Stun; STORM'S COMING! stuns (Kits grill round 3 Q5) ----------
+
+        [Test]
+        public void RealThordis_HaulIn_Cooldown1_NoStun_StillReachesTheBackRow()
+        {
+            var haulIn = Real().Heroes["thordis"].Special;
+            Assert.AreEqual(1, haulIn.Cooldown);
+            Assert.IsFalse(haulIn.Pieces.Any(p => p.Effect == "stun"));
+            Assert.IsTrue(haulIn.Pieces.Single().ReachesBackRow);
+            Assert.AreEqual(130, haulIn.Pieces.Single().Power, "no number change (OWNER: starting values)");
+        }
+
+        [Test]
+        public void RealThordis_StormsComing_StunsTheChosenEnemyLast_DamageAsBefore()
+        {
+            var storm = Real().Heroes["thordis"].Ultimate;
+            Assert.That(storm.Pieces.Select(p => (p.Do, p.Target, p.Power, p.Effect)), Is.EqualTo(new (string, string, double?, string)[]
+            {
+                ("damage", "enemy_and_neighbours", 120, null),
+                ("damage", "enemy", 230, null),
+                ("effect", "enemy", null, "stun"),
+            }));
+        }
+
+        [Test]
+        public void StunOnlyOnSpecialsAndUltimates_TheOnlyRealStunIsStormsComing()
+        {
+            var stuns = Real().Heroes.Values
+                .SelectMany(h => new[] { (h.Id, "basic", h.Basic), (h.Id, "special", h.Special), (h.Id, "ultimate", h.Ultimate) })
+                .Where(s => s.Item3.Pieces.Any(p => p.Effect == "stun"))
+                .Select(s => $"{s.Item1}.{s.Item2}");
+            Assert.That(stuns, Is.EqualTo(new[] { "thordis.ultimate" }));
+        }
+
+        [Test]
+        public void AStormLikeUltimate_StunsOnlyTheChosenEnemy_NotItsNeighbours()
+        {
+            var fight = Duel((id, h) =>
+            {
+                if (id == "p0") Pieces(h, "ultimate",
+                    "{ do: 'damage', target: 'enemy_and_neighbours', power: 120 }",
+                    "{ do: 'damage', target: 'enemy', power: 230 }",
+                    "{ do: 'effect', target: 'enemy', effect: 'stun' }");
+            });
+            var p0 = UntilP0(fight);
+            p0.Charge = 100;
+            var chosen = fight.Enemies[1];                           // F3: its neighbours are B2 and B4 (02 GDD 2 Q7)
+            var events = fight.Act(new Choice(Button.Ultimate, chosen));
+            Assert.IsTrue(Effects.IsStunned(chosen));
+            Assert.AreEqual(1, fight.Enemies.Count(Effects.IsStunned), "only the chosen enemy");
+            Assert.Greater(Of(events, FightEventKind.Damaged).Count, 2, "set-up: the splash hit the neighbours too");
+        }
     }
 }
