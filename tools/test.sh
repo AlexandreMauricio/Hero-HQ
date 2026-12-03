@@ -17,6 +17,10 @@ ARGS=(-batchmode -projectPath "$(pwd -W 2>/dev/null || pwd)" -runTests -testPlat
 CODE=$?
 if [ ! -f TestResults/editmode.xml ]; then
   echo "No results file: Unity did not run the tests (exit $CODE). See TestResults/editmode.log"
+  if [ -f TestResults/editmode.log ]; then
+    echo "--- last 30 lines of the Unity log (a licence or start-up problem shows here) ---"
+    tail -n 30 TestResults/editmode.log
+  fi
   exit 1
 fi
 # The first <test-run> line holds the totals.
