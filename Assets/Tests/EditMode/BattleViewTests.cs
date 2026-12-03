@@ -116,7 +116,7 @@ namespace HeroHQ.Tests
                 Close(new Vector2(feet.x, feet.y + 0.48f * h), InField((RectTransform)figure.Shield.transform).center, name + " shield");
                 Close(new Vector2(feet.x, feet.y + 0.22f * h), InField((RectTransform)figure.HitChip.transform).center, name + " chip");
                 Assert.AreEqual(hero.Hero.ShortName, figure.Name.text, name + ": the plate says the short name (P2b-02)");
-                Assert.IsTrue(figure.Shadow.activeSelf && !figure.EmptySlot.activeSelf, name + ": a standing hero has a solid ring");
+                Assert.IsTrue(figure.Shadow.activeSelf, name + ": a standing hero has a solid ring");
             }
         }
 
@@ -147,37 +147,25 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void EmptySquares_AreDashedRingsWithTheirNames_OnBothSides_AndAKnockoutLeavesOne()
+        public void EmptySquares_AreNotDrawnInAFight_NotEvenTheGapAKnockoutLeaves()
         {
+            // OWNER 2026-12-03 ("A yes", 02 GDD 17.3.1 *Empty squares*): heroes never move, so no dashed ring or square name.
             var fight = TestFight("F1 F3 F5 B2 B4".Split(' '), "F2 F4 B1 B3 B5".Split(' '));
             Show(fight);
-
-            CollectionAssert.AreEquivalent(new[] { "F2", "F4", "B1", "B3", "B5" }, view.Empty.Where(e => e.Side == Side.Player).Select(e => e.Square));
-            CollectionAssert.AreEquivalent(new[] { "F1", "F3", "F5", "B2", "B4" }, view.Empty.Where(e => e.Side == Side.Enemy).Select(e => e.Square));
-            foreach (var empty in view.Empty)
-            {
-                var (feet, h) = Expected(fight.Data.Board[empty.Square], empty.Side);
-                Assert.AreSame(view.Layers.Rings, empty.Ring.parent.parent, "on the ground, under every figure");
-                Close(feet, InField(empty.Ring).center, $"{empty.Side} {empty.Square}: where the square stands");
-                Assert.AreEqual(new Vector2(0.55f * h, 0.55f * h * 0.28f), empty.Ring.sizeDelta, "the same ellipse as a ring");
-                var name = empty.Ring.GetComponentsInChildren<UnityEngine.UI.Text>().Single();
-                Assert.AreEqual(empty.Square, name.text, "the square's name in the middle");
-                Assert.AreEqual(32, name.fontSize, "an empty square's name is 32 px (17.12)");
-                var dashes = empty.Ring.GetComponentsInChildren<UnityEngine.UI.Image>();
-                Assert.Greater(dashes.Length, 6, "dashed: many short pieces, not one line");
-                var side = empty.Side == Side.Player ? BattleView.Blue : BattleView.Red;
-                foreach (var dash in dashes)
-                {
-                    Assert.AreEqual(3, dash.rectTransform.sizeDelta.y, 1e-3, "3 px");
-                    Assert.AreEqual(new Color(side.r, side.g, side.b, 0.35f), dash.color, "the side's colour at about 35 %");
-                }
-            }
+            AssertNoEmptySquares("a fight begins");
+            Assert.AreEqual(fight.Players.Count + fight.Enemies.Count, view.Layers.Rings.childCount, "the ground holds one ring per hero, nothing else");
 
             var falls = view.Figures[fight.Players[0]];
             falls.ShowKnockedOut();
-            Assert.IsTrue(falls.EmptySlot.activeSelf, "a knockout leaves a dashed ring");
-            Assert.IsFalse(falls.Shadow.activeSelf || falls.Plate.activeSelf || falls.Box.activeSelf, "and nothing else");
-            Assert.AreEqual(fight.Players[0].Square, falls.EmptySlot.GetComponentInChildren<UnityEngine.UI.Text>().text);
+            Assert.IsFalse(falls.Shadow.activeSelf || falls.Plate.activeSelf || falls.Box.activeSelf, "a knockout leaves nothing");
+            AssertNoEmptySquares("after a knockout");
+        }
+
+        void AssertNoEmptySquares(string when)
+        {
+            var names = new HashSet<string>(Board.Squares);
+            var shown = view.Field.GetComponentsInChildren<UnityEngine.UI.Text>().Where(t => names.Contains(t.text)).Select(t => t.text);
+            CollectionAssert.IsEmpty(shown, when + ": no square name on the field");
         }
 
         // S11's automated part (02 GDD 11; 17.3.1's "Checked"): every figure (with its 16 px hold ring), plate and ring of a
@@ -427,7 +415,6 @@ namespace HeroHQ.Tests
                     var down = playback.Health(hero) == 0;
                     Assert.AreEqual(down, figure.KnockedOut, $"{hero}: knocked out exactly when the shown Health is 0 (R22)");
                     Assert.AreEqual(!down, figure.Box.activeSelf, $"{hero}: the box goes when the hero falls");
-                    Assert.AreEqual(down, figure.EmptySlot.activeSelf, $"{hero}: a fallen hero leaves a dashed ring (17.3.1, P2b-09)");
                     if (down) { knockedOut.Add(hero); continue; }
                     Assert.AreEqual(playback.Health(hero).ToString(), figure.HealthNumber.text, $"{hero}: Health from Playback");
                     Assert.AreEqual(playback.Charge(hero) / 100, figure.ChargeFill.anchorMax.x, 1e-4, $"{hero}: charge from Playback");
@@ -595,7 +582,7 @@ namespace HeroHQ.Tests
         // carries on the board is at least 32 px, whatever it shows. The one exception is the placeholder figure's chest initial
         // (a stand-in for art, 17.12 "left alone on purpose").
         [Test]
-        public void S12_EveryPlateTagChipAndEmptySquareText_IsAtLeast32Px()
+        public void S12_EveryPlateTagAndChipText_IsAtLeast32Px()
         {
             var fight = TestFight("F1 F3 F5 B2 B4".Split(' '), "F2 F4 B1 B3 B5".Split(' '));
             Show(fight);
@@ -614,7 +601,7 @@ namespace HeroHQ.Tests
 
             var texts = view.Field.GetComponentsInChildren<UnityEngine.UI.Text>(true)
                 .Where(t => t.name != "Initial" && !string.IsNullOrEmpty(t.text) && !IsIconMark(t)).ToList();
-            Assert.Greater(texts.Count, 40, "set-up: names, Health numbers, ULT tags, digits, +N, chips and empty squares were all found");
+            Assert.Greater(texts.Count, 40, "set-up: names, Health numbers, ULT tags, digits, +N and chips were all found");
             foreach (var text in texts)
             {
                 var smallest = text.resizeTextForBestFit ? text.resizeTextMinSize : text.fontSize;
@@ -623,7 +610,6 @@ namespace HeroHQ.Tests
             Assert.IsTrue(texts.Any(t => t.text == "ULT"), "the ULT tag was checked");
             Assert.IsTrue(texts.Any(t => t.text.StartsWith("+")), "the +N slot was checked");
             Assert.IsTrue(texts.Any(t => t.name == "Turns" && t.text != ""), "a turn digit was checked");
-            Assert.IsTrue(texts.Any(t => view.Empty.Any(e => e.Square == t.text)), "an empty square's name was checked");
         }
 
         // Two 20 px texts are symbols drawn as letters, not words or numbers to read: the short mark inside an effect icon and
@@ -846,7 +832,6 @@ namespace HeroHQ.Tests
             var hold = view.ShowEvent(Event(FightEventKind.KnockedOut, hero), playback, Beat);
             Assert.AreEqual(Beat, hold);
             Assert.IsFalse(figure.Box.activeSelf, "the box goes on the knockout beat");
-            Assert.IsTrue(figure.EmptySlot.activeSelf, "its slot stays");
         }
 
         [Test]
@@ -1200,13 +1185,12 @@ namespace HeroHQ.Tests
             figure.ShowKnockedOut();
             Finish(view.Field);
             Assert.AreEqual(figure.Rest, figure.Root.anchoredPosition);
-            Assert.IsTrue(figure.EmptySlot.activeSelf);
         }
 
         // ---- a knockout greys and slides off (17.6) ----
 
         [Test]
-        public void AKnockout_SlidesAGreyCopyOfTheBoxOffTowardItsOwnEdge_InItsOwnBeat_AndLeavesTheEmptySquare()
+        public void AKnockout_SlidesAGreyCopyOfTheBoxOffTowardItsOwnEdge_InItsOwnBeat_AndLeavesAGap()
         {
             var fight = TestFight();
             Show(fight);
@@ -1229,7 +1213,6 @@ namespace HeroHQ.Tests
                 Assert.Less(copy.GetComponent<CanvasGroup>().alpha, 1, "fading");
                 mover.Advance(HeroFigure.FallSeconds);
                 Assert.IsTrue(figure.Root.Find("Falling box") == null, "gone after its beat");
-                Assert.IsTrue(figure.EmptySlot.activeSelf, "the square stays");
                 Assert.IsFalse(figure.Box.activeSelf);
                 Assert.AreEqual(figure.Rest, figure.Root.anchoredPosition, "nobody moves into it");
             }

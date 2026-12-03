@@ -18,7 +18,7 @@ namespace HeroHQ.Screens
     // P2b-05: the gear in the top strip and the settings panel (SettingsPanel); ClearShow takes a cut-in and banner away.
     // P2b-06: the end part is ResultPanel (VICTORY or DEFEAT in the cut-in's lettering, then the turns, your heroes standing and Play again).
     // P2b-09: the board of 02 GDD 17.3.1 (option 5): each hero a standing figure, a ground ring and a plate, in four drawing
-    // layers; empty squares as dashed rings; one tap catcher over the field, and FieldTap decides which hero a finger means.
+    // layers; empty squares not drawn (OWNER 2026-12-03); one tap catcher over the field, and FieldTap decides which hero a finger means.
     public class BattleView
     {
         const float ReferenceWidth = 1920, ReferenceHeight = 1080;
@@ -196,18 +196,6 @@ namespace HeroHQ.Screens
         /// <summary>The four drawing layers of the board (17.3.1's order), remade for every fight.</summary>
         public HeroFigure.Layers Layers { get; private set; }
 
-        /// <summary>One empty square as drawn: a dashed ring with its name (17.3.1, OWNER grill Q6).</summary>
-        public sealed class EmptySquare
-        {
-            public Side Side;
-            public string Square;
-            public RectTransform Ring;
-        }
-
-        readonly List<EmptySquare> empty = new List<EmptySquare>();
-        /// <summary>The squares no hero stood on when the fight began, both sides (a knockout's ring is on its figure: <see cref="HeroFigure.EmptySlot"/>).</summary>
-        public IReadOnlyList<EmptySquare> Empty => empty;
-
         /// <summary>
         /// Where a square's feet are drawn, as a place in the board's layers: board.json's <c>at</c> and <c>scale</c> on your
         /// side (x to the left of the middle), <c>rival_at</c> and <c>rival_scale</c> on the rival's (to the right); y down
@@ -223,8 +211,8 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// A new fight: the old board, bar and end text go; each hero stands as figure, ring and plate on their square
-        /// (<see cref="Place"/>), yours on the left facing right, the rival's mirrored; every square nobody stands on shows
-        /// its dashed ring. Figures and plates are drawn far to near (17.3.1).
+        /// (<see cref="Place"/>), yours on the left facing right, the rival's mirrored; a square nobody stands on shows
+        /// nothing (OWNER 2026-12-03). Figures and plates are drawn far to near (17.3.1).
         /// </summary>
         public void ShowFight(Fight fight, IReadOnlyDictionary<string, BoardSquareDef> board)
         {
@@ -233,7 +221,6 @@ namespace HeroHQ.Screens
             // The lists go first: a box destroyed while held calls HoldEnded, which walks them (P2b-03).
             figures.Clear();
             bar.Clear();
-            empty.Clear();
             Clear(Field);
             Clear(BarRow);
             Result.Hide();
@@ -249,18 +236,6 @@ namespace HeroHQ.Screens
                     var figure = new HeroFigure(hero, Layers, feet, scale, ArtFor?.Invoke(hero.Hero.Id));
                     figure.ShowShield(Targeting.Covered(fight, hero));
                     figures[hero] = figure;
-                }
-                if (team.Count == 0) continue;
-                var side = team[0].Side;
-                foreach (var square in Board.Squares.Where(s => team.All(h => h.Square != s)))
-                {
-                    var (feet, scale) = Place(board[square], side);
-                    var holder = NewRect("Empty " + square, Layers.Rings);
-                    holder.anchorMin = holder.anchorMax = new Vector2(0.5f, 1);
-                    holder.sizeDelta = Vector2.zero;
-                    holder.anchoredPosition = feet;
-                    var ring = HeroFigure.DashedRing(holder, side == Side.Player ? Blue : Red, square, HeroFigure.BaseHeight * scale);
-                    empty.Add(new EmptySquare { Side = side, Square = square, Ring = ring });
                 }
             }
             // Far to near: the higher feet (higher on screen) are drawn first. Plates the same.

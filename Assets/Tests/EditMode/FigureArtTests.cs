@@ -320,7 +320,6 @@ namespace HeroHQ.Tests
             figure.ShowKnockedOut();
             Assert.IsFalse(figure.Box.activeSelf, "the picture goes at once");
             Assert.IsFalse(figure.Plate.activeSelf || figure.Shadow.activeSelf);
-            Assert.IsTrue(figure.EmptySlot.activeSelf, "the square shows its dashed ring");
             var copy = figure.Root.Find("Falling box");
             Assert.IsNotNull(copy, "a grey copy slides off");
             Assert.IsNotNull(copy.GetComponent<Image>().sprite);

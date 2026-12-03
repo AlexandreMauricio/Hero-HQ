@@ -109,11 +109,9 @@ namespace HeroHQ.Screens
             side = mine ? BattleView.Blue : BattleView.Red;
             Rest = feet;
 
-            // ---- the ring on the ground, and the dashed ring a knockout leaves ----
+            // ---- the ring on the ground (a knockout leaves nothing: OWNER 2026-12-03) ----
             Ground = Part(who.Hero.Name, layers.Rings, feet);
             Shadow = GroundRing("Shadow", Ground, side, Height).gameObject;
-            EmptySlot = DashedRing(Ground, side, who.Square, Height).gameObject;
-            EmptySlot.SetActive(false);
 
             // ---- the figure: its box is the body (0.38 H by H), standing on the feet ----
             Root = Part(who.Hero.Name, layers.Bodies, feet);
@@ -372,39 +370,6 @@ namespace HeroHQ.Screens
             return line.rectTransform;
         }
 
-        /// <summary>
-        /// An empty square (OWNER, grill Q6): the ring's ellipse drawn dashed, 3 px, in the side's colour at about 35 %, with
-        /// the square's name (32 px, 17.12) in the middle. Its centre is the parent's origin (the square's feet point).
-        /// </summary>
-        public static RectTransform DashedRing(RectTransform parent, Color colour, string square, float height)
-        {
-            const int Dashes = 28;
-            const float Strength = 0.35f;
-            var faint = new Color(colour.r, colour.g, colour.b, Strength);
-            var size = RingSize(height);
-            var ring = BattleView.NewRect("Empty square " + square, parent);
-            ring.anchorMin = ring.anchorMax = new Vector2(0.5f, 0.5f);
-            ring.sizeDelta = size;
-            ring.anchoredPosition = Vector2.zero;
-            float a = size.x / 2 - RingLine / 2, b = size.y / 2 - RingLine / 2;
-            for (int i = 0; i < Dashes; i++)
-            {
-                if (i % 2 == 1) continue;   // every other piece is a gap
-                var t0 = i * 2 * Mathf.PI / Dashes;
-                var t1 = (i + 1) * 2 * Mathf.PI / Dashes;
-                var p0 = new Vector2(a * Mathf.Cos(t0), b * Mathf.Sin(t0));
-                var p1 = new Vector2(a * Mathf.Cos(t1), b * Mathf.Sin(t1));
-                var dash = BattleView.Panel("Dash", ring, faint).rectTransform;
-                dash.anchorMin = dash.anchorMax = new Vector2(0.5f, 0.5f);
-                dash.sizeDelta = new Vector2((p1 - p0).magnitude, RingLine);
-                dash.anchoredPosition = (p0 + p1) / 2;
-                dash.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(p1.y - p0.y, p1.x - p0.x) * Mathf.Rad2Deg);
-            }
-            var name = BattleView.Label("Name", ring, square, TextSize, faint, TextAnchor.MiddleCenter);
-            name.fontStyle = FontStyle.Bold;
-            return ring;
-        }
-
         // ---- what it shows -----------------------------------------------------------------------------------------------
 
         public Fighter Who { get; }
@@ -425,8 +390,6 @@ namespace HeroHQ.Screens
         public RectTransform HealthRow { get; }
         /// <summary>The solid ring under a standing hero.</summary>
         public GameObject Shadow { get; }
-        /// <summary>The dashed ring with the square's name, which a knockout leaves (17.3.1, OWNER grill Q6); off while the hero stands.</summary>
-        public GameObject EmptySlot { get; }
         /// <summary>The gold outline of the acting hero (17.3.1).</summary>
         public GameObject Ring { get; }
         /// <summary>The figure itself (the placeholder's pieces, or the picture). Hidden when the hero falls.</summary>
@@ -638,8 +601,8 @@ namespace HeroHQ.Screens
         public void ShowShield(bool covered) => Shield.SetActive(covered && !KnockedOut);
 
         /// <summary>
-        /// The hero fell: the figure slides off, the plate and the ring go, and the square shows its dashed ring with its
-        /// name; nobody moves into it (02 GDD 2, 17.3.1, 17.6).
+        /// The hero fell: the figure slides off, the plate and the ring go, and the square shows nothing (OWNER 2026-12-03);
+        /// nobody moves into it (02 GDD 2, 17.3.1, 17.6).
         /// </summary>
         public void ShowKnockedOut()
         {
@@ -648,7 +611,6 @@ namespace HeroHQ.Screens
             Box.SetActive(false);
             Plate.SetActive(false);
             Shadow.SetActive(false);
-            EmptySlot.SetActive(true);
             if (stepped)
             {
                 stepped = false;
