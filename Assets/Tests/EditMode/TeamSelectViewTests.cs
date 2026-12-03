@@ -192,7 +192,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void APlacedCard_HasItsClassIcon_TheXIn72Px_TheGreenCount_TheShieldWhenCovered_AndTheCrownOnTheLeaderOnly()
+        public void APlacedCard_HasItsClassIcon_TheXIn72Px_TheBonusStrip_TheShieldUnderTheIcon_AndTheCrownOnTheLeaderOnly()
         {
             PlaceGreekStrike();
             var badges = Picker.Bonuses.ToDictionary(b => b.Hero.Id, b => b.Badge);
@@ -202,9 +202,26 @@ namespace HeroHQ.Tests
                 var hero = Real().Heroes[slot.Hero];
                 Assert.AreEqual(hero.Class.Substring(0, 1).ToUpperInvariant(), slot.ClassLetter.text);
                 Assert.AreEqual(new Vector2(TeamSelectView.MarkTouch, TeamSelectView.MarkTouch), ((RectTransform)slot.RemoveButton.transform).sizeDelta);
-                Assert.AreEqual(badges[slot.Hero].ToString(), slot.Count.text);
-                Assert.AreEqual(badges[slot.Hero] > 0, slot.CountBack.color == BattleView.Green, square + ": green above 0, grey at 0");
+                // T1 (OWNER 2026-11-28): a green "BONUS n" strip across the bottom of the face, nothing at 0
+                if (badges[slot.Hero] > 0)
+                {
+                    Assert.AreEqual("BONUS " + badges[slot.Hero], slot.Count.text, square);
+                    Assert.AreEqual(BattleView.Green, slot.CountBack.color, square);
+                    var strip = slot.CountBack.rectTransform;
+                    Assert.AreEqual(new Vector2(TeamSelectView.StripWidth, TeamSelectView.StripHeight), strip.sizeDelta, square + ": 150 x 36");
+                    Assert.AreEqual(-TeamSelectView.FaceHeight, strip.anchoredPosition.y, 0.01f, square + ": on the face's bottom edge");
+                    Assert.AreEqual(TeamSelectView.TagTextSize, slot.Count.fontSize);
+                }
+                else Assert.IsTrue(slot.Count == null && slot.CountBack == null, square + ": no strip and no 0");
                 Assert.AreEqual(Picker.IsShielded(square), slot.Shield != null, square + ": shield");
+                if (slot.Shield != null)
+                {
+                    var shield = (RectTransform)slot.Shield.transform;
+                    Assert.AreEqual(new Vector2(TeamSelectView.ShieldWidth, TeamSelectView.ShieldHeight), shield.sizeDelta, square + ": 32 x 38");
+                    Assert.Less(-shield.anchoredPosition.y + TeamSelectView.ShieldHeight, TeamSelectView.FaceHeight - TeamSelectView.StripHeight,
+                                square + ": under the class icon, clear of the strip");
+                    Assert.GreaterOrEqual(-shield.anchoredPosition.y, TeamSelectView.FrameWidth + 4 + TeamSelectView.ClassIcon, square + ": below the icon");
+                }
                 Assert.AreEqual(slot.Hero == Picker.Leader, slot.Crown != null, square + ": crown");
                 if (slot.Crown != null) Assert.IsNull(slot.Crown.GetComponent<UnityEngine.UI.Button>(), "a marker, not a button");
             }
@@ -216,15 +233,16 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheGlow_Is17Point2sWorkedExample_AndThordisOnHalvardsSquareLightsKal()
+        public void TheBonusStrip_Is17Point2sWorkedExample_AndThordisOnHalvardsSquareMakesKalBonus2()
         {
             PlaceGreekStrike();
             void Expect(string hero, int count)
             {
                 var slot = SlotOf(hero);
-                Assert.AreEqual(count.ToString(), slot.Count.text, hero);
-                Assert.AreEqual(count > 0, slot.Glow.gameObject.activeSelf, hero + ": glow");
-                Assert.AreEqual(count > 0, slot.Frame.color == BattleView.Green, hero + ": green frame, else plain");
+                Assert.AreEqual(count > 0 ? "BONUS " + count : null, slot.Count?.text, hero);
+                Assert.IsFalse(slot.Glow.gameObject.activeSelf, hero + ": no glow at rest (T1)");
+                Assert.AreEqual((Color)new Color32(0x5A, 0x61, 0x70, 0xFF), slot.Frame.color, hero + ": the plain grey frame at rest (T1)");
+                Assert.AreNotEqual(BattleView.Green, slot.Frame.color, hero + ": no green frame (T1)");
             }
             // Kits grill round 4 Q1 (OWNER 2026-11-27): Hori's Dodge per Hero ally and Strix's Crit per Outlaw ally are ON here; 02 GDD 17.2's example predates them
             Expect("skipjack", 2);

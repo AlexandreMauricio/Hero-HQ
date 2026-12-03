@@ -19,7 +19,7 @@ namespace HeroHQ.Screens
     /// labels, then the hint bar. Right column: the <b>Squad Leader</b> panel, whose face frame is the <b>leader spot</b>
     /// (drop a placed card there, or tap a placed card and then the spot: that hero leads and stays on their square), the
     /// <b>Team synergies</b> rows (they scroll; a tap on one lights its heroes), and <b>Start fight</b>. A card whose hero gets
-    /// a bonus ON wears a green frame and glow with its green count.
+    /// a bonus ON wears a green "BONUS n" strip (T1, OWNER 2026-11-28).
     ///
     /// Sizes are 17.2's PROPOSAL, judged on screen. Press-and-hold on any card opens the hero card and places nothing.
     /// </summary>
@@ -39,8 +39,10 @@ namespace HeroHQ.Screens
         public const float HintTop = 964 - Top, HintHeight = 76;
         /// <summary>A card's frame, its glow's halo, and how far a lifted card rises.</summary>
         public const float FrameWidth = 4, Halo = 10, Lift = 10;
-        /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the green count, the crown, the "+".</summary>
-        public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CountSize = 36, CrownSize = 44, PlusSize = 64;
+        /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the crown, the "+".</summary>
+        public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CrownSize = 44, PlusSize = 64;
+        /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
+        public const float StripWidth = 150, StripHeight = 36, ShieldWidth = 32, ShieldHeight = 38;
         /// <summary>The right column: Squad Leader panel y 178–458 (face frame 160 = the leader spot), synergies 466–868, Start 884.</summary>
         public const float LeaderHeight = 280, PanelHeader = 56, SpotSize = 160, SynergyTop = 466 - Top, SynergyHeight = 868 - 466;
         public const float StartTop = 884 - Top, StartWidth = 560, StartHeight = 156;
@@ -52,7 +54,6 @@ namespace HeroHQ.Screens
         const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 60;
 
         public static readonly Color OnGreen = new Color32(0x6F, 0xE0, 0x9E, 0xFF);   // ACTIVE words: the green of 17.1, lightened for the dark panel
-        static readonly Color GlowGreen = new Color(BattleView.Green.r, BattleView.Green.g, BattleView.Green.b, 0.45f);
         static readonly Color LitWhite = new Color(1, 1, 1, 0.6f);
 
         // ---- what is built ----------------------------------------------------------------------------------------------
@@ -255,7 +256,7 @@ namespace HeroHQ.Screens
                 var index = Rules.Board.Squares.ToList().IndexOf(square) % 5;
                 var rect = Box(square, Left, index * (SlotWidth + SlotGap), front ? FrontTop : BackTop, SlotWidth, SlotHeight);
 
-                var glow = BattleView.Panel("Glow", rect, GlowGreen, BattleView.Rounded);
+                var glow = BattleView.Panel("Glow", rect, LitWhite, BattleView.Rounded);
                 glow.type = Image.Type.Sliced;
                 glow.rectTransform.Inset(-Halo);
                 var frame = rect.gameObject.AddComponent<Image>();
@@ -564,9 +565,10 @@ namespace HeroHQ.Screens
             var count = badges.TryGetValue(hero, out var c) ? c : 0;
             var held = Picker.Held == hero;
             var isLit = lit.Contains(hero);
-            slot.Frame.color = held ? BattleView.Gold : isLit ? Color.white : count > 0 ? BattleView.Green : BattleView.Grey;
-            slot.Glow.gameObject.SetActive(isLit || count > 0);
-            slot.Glow.color = isLit ? LitWhite : GlowGreen;
+            // T1 (OWNER 2026-11-28): no green frame or glow at rest; a card lights only for a tapped row (white) or when picked up (gold).
+            slot.Frame.color = held ? BattleView.Gold : isLit ? Color.white : BattleView.Grey;
+            slot.Glow.gameObject.SetActive(isLit);
+            slot.Glow.color = LitWhite;
             if (held) slot.Rect.anchoredPosition += new Vector2(0, Lift);   // a placed card lifted by a tap rises a little
 
             var faceBox = BattleView.NewRect("Face box", slot.Content);
@@ -593,22 +595,26 @@ namespace HeroHQ.Screens
             mark.anchoredPosition = new Vector2(MarkTouch / 2 - MarkSize / 2 - FrameWidth - 2, MarkTouch / 2 - MarkSize / 2 - FrameWidth - 2);
             BattleView.Label("x", mark, "x", TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
 
-            // The shield bottom-left over the face (covered back heroes only), the green count bottom-right over the face.
+            // The shield under the class icon (covered back heroes only); the green "BONUS n" strip across the face's bottom, none at 0 (T1).
             if (Picker.IsShielded(slot.Square))
             {
                 var shield = BattleView.Panel("Shield", slot.Content, BattleView.ShieldColor, BattleView.ShieldShape).rectTransform;
                 shield.anchorMin = shield.anchorMax = shield.pivot = new Vector2(0, 1);
-                shield.sizeDelta = new Vector2(HeroFigure.ShieldWidth, HeroFigure.ShieldHeight);
-                shield.anchoredPosition = new Vector2(FrameWidth + 4, -(FaceHeight - 4 - HeroFigure.ShieldHeight));
+                shield.sizeDelta = new Vector2(ShieldWidth, ShieldHeight);
+                shield.anchoredPosition = new Vector2(FrameWidth + 4, -(FrameWidth + 4 + ClassIcon + 4));
                 slot.Shield = shield.gameObject;
             }
-            slot.CountBack = BattleView.Panel("Count", slot.Content, count > 0 ? BattleView.Green : BattleView.Grey, BattleView.Rounded);
-            var countRect = slot.CountBack.rectTransform;
-            countRect.anchorMin = countRect.anchorMax = countRect.pivot = new Vector2(1, 1);
-            countRect.sizeDelta = new Vector2(CountSize, CountSize);
-            countRect.anchoredPosition = new Vector2(-(FrameWidth + 4), -(FaceHeight - 4 - CountSize));
-            slot.Count = BattleView.Label("Number", countRect, count.ToString(), TagTextSize, Color.white, TextAnchor.MiddleCenter);
-            slot.Count.fontStyle = FontStyle.Bold;
+            if (count > 0)
+            {
+                slot.CountBack = BattleView.Panel("Bonus strip", slot.Content, BattleView.Green);
+                var strip = slot.CountBack.rectTransform;
+                strip.anchorMin = strip.anchorMax = new Vector2(0, 1);
+                strip.pivot = Vector2.zero;
+                strip.sizeDelta = new Vector2(StripWidth, StripHeight);
+                strip.anchoredPosition = new Vector2(FrameWidth, -FaceHeight);
+                slot.Count = BattleView.Label("Bonus", strip, "BONUS " + count, TagTextSize, Color.white, TextAnchor.MiddleCenter);
+                slot.Count.fontStyle = FontStyle.Bold;
+            }
 
             // The gold crown on the top edge, centred: the leader's marker, not a button (Q7).
             if (Picker.Leader == hero)
