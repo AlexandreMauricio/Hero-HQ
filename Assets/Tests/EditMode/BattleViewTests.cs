@@ -53,12 +53,12 @@ namespace HeroHQ.Tests
         // to the left, y from the screen's top; the rival's on the right; the field's top is y 170 (reading R45).
         const float FieldTop = 170;
 
-        static (Vector2 feet, float height) Expected(BoardSquareDef square, Side side)
+        static (Vector2 feet, float height) Expected(BoardSquareDef square, Side side, float spread = 1)
         {
             var mine = side == Side.Player;
             var at = mine ? square.At : square.RivalAt;
             var scale = mine ? square.Scale : square.RivalScale;
-            return (new Vector2((float)at[0] * (mine ? -1 : 1), -((float)at[1] - FieldTop)), 330 * (float)scale);
+            return (new Vector2((float)at[0] * (mine ? -1 : 1) * spread, -((float)at[1] - FieldTop)), 330 * (float)scale);
         }
 
         // A box's corners in the field's own space (x from the middle, y up from the field's top), whatever the canvas scale.
@@ -95,7 +95,7 @@ namespace HeroHQ.Tests
             foreach (var hero in fight.Players.Concat(fight.Enemies))
             {
                 var figure = view.Figures[hero];
-                var (feet, h) = Expected(fight.Data.Board[hero.Square], hero.Side);
+                var (feet, h) = Expected(fight.Data.Board[hero.Square], hero.Side, view.SpreadNow);
                 var name = $"{hero} on {hero.Square}";
                 Assert.AreSame(view.Layers.Bodies, figure.Root.parent, name + ": the figure in the figures layer");
                 Assert.AreSame(view.Layers.Rings, figure.Ground.parent, name + ": the ring in the rings layer");
@@ -170,13 +170,13 @@ namespace HeroHQ.Tests
 
         // S11's automated part (02 GDD 11; 17.3.1's "Checked"): every figure (with its 16 px hold ring), plate and ring of a
         // placement, at 1920, 2340 (Galaxy S24) and 2400 x 1080, from the board's numbers alone. Places are measured from the
-        // middle and the height is kept, so a wider screen only adds margin at the sides.
-        static IEnumerable<(string what, Rect rect)> Drawn(GameData data, IEnumerable<string> mine, IEnumerable<string> theirs)
+        // middle and the height is kept; on a wider screen the lines spread sideways (17.13).
+        static IEnumerable<(string what, Rect rect)> Drawn(GameData data, IEnumerable<string> mine, IEnumerable<string> theirs, float spread)
         {
             foreach (var (squares, side) in new[] { (mine, Side.Player), (theirs, Side.Enemy) })
                 foreach (var square in squares)
                 {
-                    var (feet, h) = Expected(data.Board[square], side);
+                    var (feet, h) = Expected(data.Board[square], side, spread);
                     var y = FieldTop - feet.y;                                // feet, down from the screen's top
                     var name = $"{side} {square}";
                     var grow = 16f;                                           // the widest light round a figure (the hold's ring)
@@ -201,7 +201,7 @@ namespace HeroHQ.Tests
         public void Layout_EverythingInsideTheSafeArea_ClearOfTheBarGearBannerAndBottomBand(string mine, string theirs)
         {
             foreach (var width in new[] { 1920f, 2340f, 2400f })
-                foreach (var (what, r) in Drawn(Real(), mine.Split(' '), theirs.Split(' ')))
+                foreach (var (what, r) in Drawn(Real(), mine.Split(' '), theirs.Split(' '), BattleView.Spread(width)))
                 {
                     var screenRect = new Rect(r.x + width / 2, r.y, r.width, r.height);
                     var at = $"{what} at {width} x 1080: {screenRect}";
@@ -235,10 +235,13 @@ namespace HeroHQ.Tests
             // are higher on the screen, whoever is acting. Checked with nobody acting (-1), then with each hero in turn acting,
             // its plate stepped 30 px toward the middle.
             var data = Real();
+            foreach (var width in new[] { 1920f, 2340f, 2400f })
+            {
+            var spread = BattleView.Spread(width);
             var plates = new[] { (squares: mine, side: Side.Player), (squares: theirs, side: Side.Enemy) }
                 .SelectMany(team => team.squares.Split(' ').Select(square =>
                 {
-                    var (feet, h) = Expected(data.Board[square], team.side);
+                    var (feet, h) = Expected(data.Board[square], team.side, spread);
                     var y = FieldTop - feet.y;                                // feet, down from the screen's top
                     return (what: $"{team.side} {square}", feet: y,
                             step: team.side == Side.Player ? HeroFigure.StepPixels : -HeroFigure.StepPixels,
@@ -253,8 +256,30 @@ namespace HeroHQ.Tests
                 for (int i = 0; i < drawn.Count; i++)
                 {
                     var visible = HealthVisible(drawn[i], drawn.Skip(i + 1));
-                    Assert.GreaterOrEqual(visible, 0.9f, $"{plates[i].what}, {who}: Health row {visible:P0} visible");
+                    Assert.GreaterOrEqual(visible, 0.9f, $"{plates[i].what}, {who} at {width}: Health row {visible:P0} visible");
                 }
+            }
+            }
+        }
+
+        [TestCase(1920f, 1f), TestCase(1440f, 1f), TestCase(2340f, 1.21875f), TestCase(2400f, 1.25f), TestCase(2800f, 1.25f)]
+        public void Spread_IsHalfTheWidthOver960_KeptBetween1And125(float width, float spread)
+        {
+            // 02 GDD 17.13 (OWNER 2026-12-03, "Spread the lines").
+            Assert.AreEqual(spread, BattleView.Spread(width), 1e-5f);
+        }
+
+        [Test]
+        public void Spread_MultipliesOnlyX_HeightsAndScalesStay()
+        {
+            var square = Real().Board["B1"];
+            foreach (var side in new[] { Side.Player, Side.Enemy })
+            {
+                var (flat, s1) = BattleView.Place(square, side);
+                var (wide, s2) = BattleView.Place(square, side, 1.25f);
+                Assert.AreEqual(flat.x * 1.25f, wide.x, 1e-3f);
+                Assert.AreEqual(flat.y, wide.y);
+                Assert.AreEqual(s1, s2);
             }
         }
 

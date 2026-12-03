@@ -201,13 +201,22 @@ namespace HeroHQ.Screens
         /// side (x to the left of the middle), <c>rival_at</c> and <c>rival_scale</c> on the rival's (to the right); y down
         /// from the screen's top becomes "down from the field's top" (17.3.1, 8.2 B4).
         /// </summary>
-        public static (Vector2 feet, float scale) Place(BoardSquareDef square, Side side)
+        public static (Vector2 feet, float scale) Place(BoardSquareDef square, Side side, float spread = 1)
         {
             var mine = side == Side.Player;
             var at = mine ? square.At : square.RivalAt;
-            var x = (float)at[0] * (mine ? -1 : 1);
+            var x = (float)at[0] * (mine ? -1 : 1) * spread;
             return (new Vector2(x, -((float)at[1] - FieldTop)), (float)(mine ? square.Scale : square.RivalScale));
         }
+
+        /// <summary>
+        /// How far the lines spread sideways on a wide screen (02 GDD 17.13, OWNER 2026-12-03): every square's x is multiplied
+        /// by half the canvas width ÷ 960, kept between 1.0 and 1.25. 16:9 and narrower stay at 1.
+        /// </summary>
+        public static float Spread(float canvasWidth) => Mathf.Clamp(canvasWidth / 2 / 960f, 1f, 1.25f);
+
+        /// <summary>The spread used by the fight on show (from the canvas width when it began).</summary>
+        public float SpreadNow { get; private set; } = 1;
 
         /// <summary>
         /// A new fight: the old board, bar and end text go; each hero stands as figure, ring and plate on their square
@@ -228,11 +237,12 @@ namespace HeroHQ.Screens
             {
                 Rings = Layer("Rings"), Bodies = Layer("Figures"), Marks = Layer("Shields and hit chips"), Plates = Layer("Plates"),
             };
+            SpreadNow = Spread(((RectTransform)Canvas.transform).rect.width);
             foreach (var team in new[] { fight.Players, fight.Enemies })
             {
                 foreach (var hero in team)
                 {
-                    var (feet, scale) = Place(board[hero.Square], hero.Side);
+                    var (feet, scale) = Place(board[hero.Square], hero.Side, SpreadNow);
                     var figure = new HeroFigure(hero, Layers, feet, scale, ArtFor?.Invoke(hero.Hero.Id));
                     figure.ShowShield(Targeting.Covered(fight, hero));
                     figures[hero] = figure;
