@@ -49,7 +49,11 @@ namespace HeroHQ.Screens
         /// <summary>The rival's picture is the same one flipped, each colour at 85 % of its brightness (OWNER, 01 Vision *Battle figures*).</summary>
         public const float RivalBrightness = 0.85f;
         /// <summary>How far the rim round a picture reaches: glow, aim and acting 6 px (17.5); the hold's spot and the enemy's aim a little more, as the placeholder's frames do.</summary>
-        public const float SpotRim = 12, TargetRim = 9;
+        public const float SpotRim = 15, TargetRim = 9;
+        /// <summary>02 GDD 17.3.1 (OWNER 2026-11-28): a 3 px dark navy edge outside the white aim lights, and <i>may pick</i> solid pale
+        /// (was white at 55 %), so both read on the pale painted floor. Starting values.</summary>
+        public const float EdgeWidth = 3;
+        public static readonly Color EdgeNavy = new Color32(0x0A, 0x10, 0x22, 0xFF), MayPickPale = new Color32(0xD0, 0xD6, 0xE2, 0xFF);
 
         /// <summary>
         /// What a hero with a picture is drawn with (8.11): the sprite (Single, pivot at the feet point) and the two looks of
@@ -121,20 +125,22 @@ namespace HeroHQ.Screens
             if (art == null)
             {
                 SpotRing = Frame("Spot ring", Root, BattleView.LightBlue, 16, OutlineWidth);
+                AimEdge = Frame("Aim edge", Root, EdgeNavy, OutlineWidth + EdgeWidth, EdgeWidth);
                 TargetRing = Frame("Target ring", Root, BattleView.Red, 11, OutlineWidth);
                 AimOutline = Frame("Aim outline", Root, Color.white, OutlineWidth, OutlineWidth);
-                Glow = Frame("Glow", Root, new Color(1, 1, 1, 0.55f), OutlineWidth, OutlineWidth);
+                Glow = Frame("Glow", Root, MayPickPale, OutlineWidth, OutlineWidth);
                 Ring = Frame("Acting ring", Root, BattleView.Gold, OutlineWidth, OutlineWidth);
             }
             else
             {
                 SpotRing = Rim("Spot ring", BattleView.LightBlue, SpotRim);
+                AimEdge = Rim("Aim edge", EdgeNavy, OutlineWidth + EdgeWidth);
                 TargetRing = Rim("Target ring", BattleView.Red, TargetRim);
                 AimOutline = Rim("Aim outline", Color.white, OutlineWidth);
-                Glow = Rim("Glow", new Color(1, 1, 1, 0.55f), OutlineWidth);
+                Glow = Rim("Glow", MayPickPale, OutlineWidth);
                 Ring = Rim("Acting ring", BattleView.Gold, OutlineWidth);
             }
-            foreach (var light in new[] { SpotRing, TargetRing, AimOutline, Glow, Ring }) light.SetActive(false);
+            foreach (var light in new[] { SpotRing, AimEdge, TargetRing, AimOutline, Glow, Ring }) light.SetActive(false);
 
             if (art == null)
             {
@@ -588,6 +594,8 @@ namespace HeroHQ.Screens
         public GameObject Glow { get; }
         /// <summary>The armed skill will touch this hero.</summary>
         public GameObject AimOutline { get; }
+        /// <summary>The navy edge behind <see cref="Glow"/> and <see cref="AimOutline"/>, on when either is (17.3.1).</summary>
+        public GameObject AimEdge { get; }
         /// <summary>A back hero still covered (02 GDD 2): a 40 px shield on the waist, both sides, all fight long.</summary>
         public GameObject Shield { get; }
         /// <summary>The amber "Hit N %" chip on the legs (17.5).</summary>
@@ -608,6 +616,7 @@ namespace HeroHQ.Screens
             var standing = !KnockedOut;
             Glow.SetActive(glow && standing);
             AimOutline.SetActive(aimed && standing);
+            AimEdge.SetActive((glow || aimed) && standing);
             Aimed = aimed && standing;
             Dimmed = dim && standing;
             foreach (var (image, colour) in painted)

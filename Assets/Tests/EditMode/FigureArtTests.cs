@@ -222,7 +222,8 @@ namespace HeroHQ.Tests
 
             foreach (var (name, light, colour, distance) in new[]
             {
-                ("Glow", figure.Glow, new Color(1, 1, 1, 0.55f), HeroFigure.OutlineWidth),
+                ("Glow", figure.Glow, HeroFigure.MayPickPale, HeroFigure.OutlineWidth),
+                ("Aim edge", figure.AimEdge, HeroFigure.EdgeNavy, HeroFigure.OutlineWidth + HeroFigure.EdgeWidth),
                 ("Aim outline", figure.AimOutline, Color.white, HeroFigure.OutlineWidth),
                 ("Acting ring", figure.Ring, BattleView.Gold, HeroFigure.OutlineWidth),
                 ("Spot ring", figure.SpotRing, BattleView.LightBlue, HeroFigure.SpotRim),
@@ -244,12 +245,38 @@ namespace HeroHQ.Tests
             }
 
             figure.ShowChoosing(glow: true, dim: false, aimed: true, hitChance: null);
-            Assert.IsTrue(figure.Glow.activeSelf && figure.AimOutline.activeSelf);
+            Assert.IsTrue(figure.Glow.activeSelf && figure.AimOutline.activeSelf && figure.AimEdge.activeSelf);
             figure.ShowActing(true);
             Assert.IsTrue(figure.Ring.activeSelf);
             figure.ShowChoosing(false, false, false, null);
             figure.ShowActing(false);
             Assert.IsFalse(figure.Glow.activeSelf || figure.AimOutline.activeSelf || figure.Ring.activeSelf);
+            Assert.IsFalse(figure.AimEdge.activeSelf);
+        }
+
+        [Test]
+        public void TheAimEdge_IsOnExactlyWhenEitherAimLightIs_BehindTheWhite_AndOffOnAFallenHero()
+        {
+            // 02 GDD 17.3.1 (OWNER 2026-11-28): a 3 px navy #0a1022 edge outside the white; may pick solid pale; held ring 15 px.
+            Assert.AreEqual((Color)new Color32(0x0A, 0x10, 0x22, 0xFF), HeroFigure.EdgeNavy);
+            Assert.AreEqual((Color)new Color32(0xD0, 0xD6, 0xE2, 0xFF), HeroFigure.MayPickPale);
+            Assert.AreEqual(3f, HeroFigure.EdgeWidth);
+            Assert.AreEqual(15f, HeroFigure.SpotRim, "the held ring: 6 px of it still shows outside the 9 px edge");
+            var fight = Show();
+            var figure = screen.View.Figures[Kal(fight.Enemies)];
+            foreach (var (glow, aimed) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                figure.ShowChoosing(glow, false, aimed, null);
+                Assert.AreEqual(glow || aimed, figure.AimEdge.activeSelf, $"glow {glow}, aimed {aimed}");
+            }
+            int At(GameObject g) => g.transform.GetSiblingIndex();
+            Assert.Less(At(figure.SpotRing), At(figure.AimEdge), "the held ring shows outside the edge");
+            Assert.Less(At(figure.AimEdge), At(figure.Glow));
+            Assert.Less(At(figure.AimEdge), At(figure.AimOutline));
+            Assert.Less(At(figure.AimEdge), At(figure.Ring));
+            figure.ShowKnockedOut();
+            figure.ShowChoosing(true, false, true, null);
+            Assert.IsFalse(figure.AimEdge.activeSelf, "off on a fallen hero");
         }
 
         [Test]
