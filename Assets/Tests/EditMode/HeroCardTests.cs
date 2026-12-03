@@ -614,7 +614,7 @@ namespace HeroHQ.Tests
         // ---- holds on the turn-bar entries (17.4) ----------------------------------------------------------------------------
 
         [Test]
-        public void AHold_OnABarEntry_OpensThatHerosCard_LightsEveryEntryOfTheirs_AndRingsTheirFigure()
+        public void AHold_OnABarEntry_LightsEveryEntryOfTheirs_AndRingsTheirFigure_ButOpensNoCard()   // finding H1, option A
         {
             var fight = AtP0();
             View.ShowBar(fight.PredictTurns(8));
@@ -623,8 +623,7 @@ namespace HeroHQ.Tests
             Assert.GreaterOrEqual(entries.Count, 2, "set-up: the fastest hero has more than one entry in eight (a double turn)");
 
             HoldFor(entries[1].Hold);
-            Assert.IsTrue(View.Card.Visible);
-            Assert.AreEqual("P0", View.Card.Title.text);
+            Assert.IsFalse(View.Card.Visible, "the card would hide the ring (finding H1)");
             foreach (var entry in View.Bar) Assert.AreEqual(entry.Who == hero, entry.Lit, $"entry of {entry.Who}");
             foreach (var pair in View.Figures) Assert.AreEqual(pair.Key == hero, pair.Value.SpotRing.activeSelf, $"{pair.Key}'s ring");
 
@@ -648,15 +647,15 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBarRedrawnMidHold_ClosesTheCard_ItsFingerUpWillNeverCome()
+        public void TheBarRedrawnMidHold_PutsTheRingOut_ItsFingerUpWillNeverCome()
         {
             var fight = AtP0();
             View.ShowBar(fight.PredictTurns(8));
             HoldFor(View.Bar[2].Hold);
-            Assert.IsTrue(View.Card.Visible);
+            Assert.IsTrue(View.Figures.Values.Any(f => f.SpotRing.activeSelf));
 
             View.ShowBar(fight.PredictTurns(8));   // the entry under the finger is destroyed
-            Assert.IsFalse(View.Card.Visible, "a card never stays open with nothing holding it");
+            Assert.IsFalse(View.Figures.Values.Any(f => f.SpotRing.activeSelf), "a ring never stays on with nothing holding it");
             Assert.IsFalse(View.Bar.Any(b => b.Lit));
         }
 

@@ -461,17 +461,18 @@ namespace HeroHQ.Screens
         public Fighter CardOf { get; private set; }
 
         /// <summary>
-        /// A hold on a hero's figure, or on one of their turn-bar entries (<paramref name="fromBar"/>): their card opens;
-        /// from the bar, every entry of theirs lights and their figure gets the bright ring (17.4). Public so a test can hold.
+        /// A hold on a hero's figure: their card opens. A hold on one of their turn-bar entries (<paramref name="fromBar"/>):
+        /// every entry of theirs lights and their figure gets the bright ring, and no card opens, so nothing hides the ring
+        /// (17.4, finding H1 option A). Public so a test can hold.
         /// </summary>
         public void HoldHero(Fighter hero, bool fromBar)
         {
+            if (fromBar) { View.ShowSpot(hero); return; }
             var data = View.Fight?.Data ?? Data;
             if (data == null) return;
             var leader = hero.Hero.Id == (hero.Side == Side.Player ? PlayerLeaderId : EnemyLeaderId);
             CardOf = hero;
             View.ShowCard(HeroCard.Of(data, hero, leader));
-            if (fromBar) View.ShowSpot(hero);
         }
 
         /// <summary>
