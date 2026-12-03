@@ -58,6 +58,11 @@ namespace HeroHQ.Screens
         }
 
         public Canvas Canvas { get; private set; }
+        /// <summary>Look pass D2 (03 Architecture 11.2): the painted background, the Canvas's first child, outside the safe
+        /// area, catching no tap. Off (the camera's clear colour shows) until a picture is given.</summary>
+        public Image Backdrop { get; private set; }
+        /// <summary>The picture the fight and its result stand on (set by BattleScreen); none = the clear colour.</summary>
+        public Sprite BattleBackdrop;
         public RectTransform SafeArea { get; private set; }
         public RectTransform TopStrip { get; private set; }
         public RectTransform Banner { get; private set; }
@@ -122,6 +127,17 @@ namespace HeroHQ.Screens
             scaler.referenceResolution = new Vector2(ReferenceWidth, ReferenceHeight);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 1;
+
+            // D2: 2400 x 1080 centred, grown to cover the whole screen past 20:9 (the sides are cut on a narrower one).
+            var background = NewRect("Background", Canvas.transform);
+            background.anchorMin = background.anchorMax = new Vector2(0.5f, 0.5f);
+            background.sizeDelta = new Vector2(2400, 1080);
+            var cover = background.gameObject.AddComponent<AspectRatioFitter>();
+            cover.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            cover.aspectRatio = 2400f / 1080f;
+            Backdrop = background.gameObject.AddComponent<Image>();
+            Backdrop.raycastTarget = false;
+            Backdrop.enabled = false;
 
             SafeArea = NewRect("Safe area", Canvas.transform);
             SafeArea.anchorMin = Vector2.zero;
@@ -213,6 +229,7 @@ namespace HeroHQ.Screens
         public void ShowFight(Fight fight, IReadOnlyDictionary<string, BoardSquareDef> board)
         {
             Fight = fight;
+            ShowBackground(BattleBackdrop);
             // The lists go first: a box destroyed while held calls HoldEnded, which walks them (P2b-03).
             figures.Clear();
             bar.Clear();
@@ -780,6 +797,13 @@ namespace HeroHQ.Screens
             }
             Clear(Banner);
             Result.Hide();
+        }
+
+        /// <summary>D2: draws this picture behind everything, or nothing (the clear colour) when it is missing.</summary>
+        public void ShowBackground(Sprite picture)
+        {
+            Backdrop.sprite = picture;
+            Backdrop.enabled = picture != null;
         }
 
         /// <summary>The info strip's words: the armed skill's sentence, a reason, or nothing.</summary>

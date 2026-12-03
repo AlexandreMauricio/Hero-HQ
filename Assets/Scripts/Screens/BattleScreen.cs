@@ -40,6 +40,11 @@ namespace HeroHQ.Screens
         [Tooltip("The FigureLook shader the figures' rims and dimming use (set by BattleSceneBuilder; the scene refers to it so a build carries it).")]
         public Shader figureShader;
 
+        [Tooltip("The two painted backgrounds in Assets/Art/Backgrounds (set by BattleSceneBuilder; 03 Architecture 11.2). Missing = the clear colour.")]
+        public Sprite[] backgroundArt;
+        public const string BattleBackground = "bg_skyport_battle";
+        public const string TeamBackground = "bg_skyport_team";
+
         [Tooltip("The font of the cut-in shout, the name line, RIVAL, VICTORY and DEFEAT: Bangers (set by BattleSceneBuilder; 03 Architecture 8.5). Empty = Unity's built-in font.")]
         public Font letteringFont;
 
@@ -114,6 +119,7 @@ namespace HeroHQ.Screens
             View.ArtFor = FigureLook;
             View.FaceFor = FaceOf;
             View.Build(transform);
+            View.BattleBackdrop = Background(BattleBackground);
             View.HeroTapped = TapHero;
             View.EmptyTapped = TapEmpty;
             View.ButtonTapped = TapButton;
@@ -228,7 +234,10 @@ namespace HeroHQ.Screens
             View.HideButtons(slide: false);
             View.ShowActing(null);
             TeamSelect.Show(Picker, Data);
+            View.ShowBackground(Background(TeamBackground));
         }
+
+        Sprite Background(string name) => backgroundArt?.FirstOrDefault(s => s != null && s.name == name);
 
         /// <summary>Start fight with five placed: the loop makes the fight from <see cref="TeamPicker.ToTeam"/>.</summary>
         public void StartFight()

@@ -180,7 +180,7 @@ namespace HeroHQ.Screens
             root.Inset(0);
             Root = root.gameObject;
             var back = Root.AddComponent<Image>();
-            back.color = BattleView.Background;
+            back.color = Color.clear;   // D2 (03 Architecture 11.2): the painted team background shows through; still catches taps
             back.raycastTarget = true;   // nothing of the battle under it takes a tap
             var backButton = Root.AddComponent<UnityEngine.UI.Button>();   // a tap on bare ground clears a lit row ("until you tap elsewhere")
             backButton.targetGraphic = back;

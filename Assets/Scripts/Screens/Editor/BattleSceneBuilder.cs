@@ -18,6 +18,8 @@ namespace HeroHQ.Screens.Editor
         public const string CutInArtFolder = "Assets/Art/CutIns";
         /// <summary>The battle figures (03 Architecture 8.11), named by hero id, and the shader that draws their rims and dimming.</summary>
         public const string FigureArtFolder = "Assets/Art/Figures";
+        /// <summary>The two painted backgrounds (03 Architecture 11.2), battle and team select.</summary>
+        public const string BackgroundArtFolder = "Assets/Art/Backgrounds";
         public const string FigureShaderPath = "Assets/Art/Shaders/FigureLook.shader";
         /// <summary>The cut-in lettering's font, Bangers (OFL; its licence sits beside it).</summary>
         public const string LetteringFontPath = "Assets/Art/Fonts/Bangers-Regular.ttf";
@@ -60,6 +62,7 @@ namespace HeroHQ.Screens.Editor
             screen.letteringFont = LetteringFont();
             screen.figureArt = FigureArt();
             screen.figureShader = FigureShader();
+            screen.backgroundArt = BackgroundArt();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new IOException($"Could not save {ScenePath}");
@@ -86,6 +89,18 @@ namespace HeroHQ.Screens.Editor
             if (!Directory.Exists(FigureArtFolder)) return new Sprite[0];
             var paths = Directory.GetFiles(FigureArtFolder, "*.png").Select(p => p.Replace('\\', '/')).OrderBy(p => p).ToArray();
             return paths.Select(path =>
+            {
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (sprite == null) throw new InvalidDataException($"{path} did not import as a sprite");
+                return sprite;
+            }).ToArray();
+        }
+
+        // The backgrounds, as sprites, so a build carries them (as the figures, 8.11 F5).
+        public static Sprite[] BackgroundArt()
+        {
+            if (!Directory.Exists(BackgroundArtFolder)) return new Sprite[0];
+            return Directory.GetFiles(BackgroundArtFolder, "*.png").Select(p => p.Replace('\\', '/')).OrderBy(p => p).Select(path =>
             {
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 if (sprite == null) throw new InvalidDataException($"{path} did not import as a sprite");
