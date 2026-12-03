@@ -281,7 +281,8 @@ namespace HeroHQ.Tests
             Assert.AreEqual(FightReport.LeaderMarkdown(LeadersAll()), FightReport.LeaderMarkdown(LeadersAll()));
         }
 
-        [Test]
+        // 1,000 fights per team (P3-06, OWNER 02 GDD 10.8 q. 4) run close to Unity's 180 s default; 15 minutes leaves room.
+        [Test, Timeout(900000)]
         public void TheReport_IsWrittenToTestResults()
         {
             var text = FightReport.Markdown(RunAll(ReportSeeds)) + Environment.NewLine + FightReport.LeaderMarkdown(LeadersAll(ReportSeeds));
