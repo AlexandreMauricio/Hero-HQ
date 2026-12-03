@@ -77,6 +77,16 @@ tools/install-android.sh
 
 Touch: uGUI's Input System module treats a finger as the mouse, so no screen code reads touches directly. `BattleScreen.Start` sets 60 frames a second and the drag threshold from the screen's dpi (`DragThreshold`, 03 Architecture 9.5).
 
+## Computer use in Unity
+
+When a session drives the Unity editor by screen (computer use):
+
+- Close Unity Hub and Chrome first, so they don't steal focus or cover the editor.
+- The first click on the Unity window only focuses it; click again to act.
+- Never press alt+F4 (it can close the editor without saving, or the wrong window).
+- Only one session runs Unity at a time (editor, `tools/test.sh` or a build): check that no other session is using it.
+- Phone checks: run the APK in BlueStacks first (install with `adb`), then on the owner's S24.
+
 ## Git
 
 Own repository; remote `origin` = https://github.com/AlexandreMauricio/Hero-HQ (**OWNER 2026-11-19**: first push of `main` at `802a726`). **Push only when the owner asks.** Commit only when the owner asks. **Standing permission (owner, 2026-11-16):** during phase 1, commit after each finished task of 03 Architecture 4.12 once `tools/test.sh` passes, one commit per task, named after the task (e.g. `P1-01: Rules assembly and data classes`). **Extended (owner, 2026-11-17):** the same during phase 2a, for each finished task of 03 Architecture section 7 (the Lead Gameplay Programmer's 2a task list). **Extended (owner, 2026-11-18):** the same during phase 2b, for each finished task of 03 Architecture section 8 (the Lead Gameplay Programmer's 2b task list). **Extended (owner, 2026-11-26, "Approve all four"):** the same during phase 3 (*First playable*), for each finished task, named after it (e.g. `P3-01: first Android build`). Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, builds or test results (`.gitignore`).
