@@ -230,6 +230,7 @@ namespace HeroHQ.Screens
             CardOf = null;
             View.HideHold();
             View.ClearShow();
+            View.ClearFight();   // B1: team select is see-through (D2), so no figures, plates or turn bar stay behind it
             View.Result.Hide();
             View.HideButtons(slide: false);
             View.ShowActing(null);

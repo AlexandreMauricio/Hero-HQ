@@ -770,6 +770,18 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
+        /// Team select (bug B1): the fight's figures, rings, plates and turn bar go, so nothing of it shows through team
+        /// select's see-through back. The lists go first, as in <see cref="ShowFight"/>.
+        /// </summary>
+        public void ClearFight()
+        {
+            figures.Clear();
+            bar.Clear();
+            Clear(Field);
+            Clear(BarRow);
+        }
+
+        /// <summary>
         /// Takes away whatever the show has put over the battle: a cut-in that is playing, the off look, the banner
         /// (P2b-05: Quit fight mid-cut-in leaves no cut-in behind).
         /// </summary>

@@ -635,6 +635,24 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void QuitFight_TakesTheFightAway_NoFiguresPlatesOrTurnBarBehindTeamSelect()
+        {
+            PlaceGreekStrike();
+            screen.StartFight();
+            View.Hide();
+            var fight = Fight.Create(Real(), Picker.ToTeam(), Real().Teams[BattleScreen.EnemyTeam], 1);
+            screen.View.ShowFight(fight, Real().Board);
+            screen.View.ShowBar(fight.PredictTurns(8));
+            Assert.Greater(screen.View.Field.childCount, 0, "set-up: the fight is drawn");
+            Assert.Greater(screen.View.BarRow.childCount, 0, "set-up: the turn bar is drawn");
+
+            screen.QuitFight();
+
+            Assert.AreEqual(0, screen.View.Field.childCount, "B1: no figures or plates behind team select");
+            Assert.AreEqual(0, screen.View.BarRow.childCount, "B1: no turn bar behind team select");
+        }
+
+        [Test]
         public void BackToTeamSelect_AfterTheResult_TheResultIsGone_AndTheTeamIsKept()
         {
             var team = PlaceGreekStrike();
