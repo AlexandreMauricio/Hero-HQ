@@ -87,9 +87,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HasKal_AndTheShaderCompiles()
+        public void TheBuildersList_HasAllEightHeroes_AndTheShaderCompiles()
         {
-            Assert.IsTrue(BattleSceneBuilder.FigureArt().Any(s => s.name == "kal"));
+            // 03 Architecture 11.3 (look pass D3): Kal plus the seven, one picture each.
+            var names = BattleSceneBuilder.FigureArt().Select(s => s.name).OrderBy(n => n).ToArray();
+            CollectionAssert.AreEqual(data.Heroes.Keys.OrderBy(n => n).ToArray(), names, "one figure per hero, all eight");
+            Assert.AreEqual(8, names.Length);
             var shader = BattleSceneBuilder.FigureShader();
             Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "FigureLook.shader has a compile error");
             Assert.IsTrue(shader.isSupported);
@@ -98,23 +101,29 @@ namespace HeroHQ.Tests
         // ---- who stands as a picture ----------------------------------------------------------------------------
 
         [Test]
-        public void Kal_StandsAsHisPicture_TheOtherSevenAsPlaceholders()
+        public void EveryHero_StandsAsItsOwnPicture()
         {
             var fight = Show();
             foreach (var hero in fight.Players.Concat(fight.Enemies))
             {
                 var figure = screen.View.Figures[hero];
-                if (hero.Hero.Id == "kal")
-                {
-                    Assert.IsNotNull(figure.Drawing, $"{hero.Side} Kal is a picture");
-                    Assert.AreSame(screen.figureArt.Single(s => s.name == "kal"), figure.Drawing.sprite);
-                    Assert.IsNull(figure.Initial, "no initial on a picture");
-                }
-                else
-                {
-                    Assert.IsNull(figure.Drawing, $"{hero.Hero.Id}: placeholder");
-                    Assert.IsNotNull(figure.Box.transform.Find("Torso"), $"{hero.Hero.Id}: legs, torso, head and arm");
-                }
+                Assert.IsNotNull(figure.Drawing, $"{hero.Side} {hero.Hero.Id} is a picture");
+                Assert.AreSame(screen.figureArt.Single(s => s.name == hero.Hero.Id), figure.Drawing.sprite);
+                Assert.IsNull(figure.Initial, "no initial on a picture");
+            }
+        }
+
+        [Test]
+        public void AHeroWithoutAPicture_StillFallsBackToThePlaceholder()
+        {
+            // 11.3: the placeholder path stays as the fallback for a missing file.
+            screen.figureArt = screen.figureArt.Where(s => s.name != "hori").ToArray();
+            var fight = Show();
+            foreach (var hero in fight.Players.Concat(fight.Enemies).Where(h => h.Hero.Id == "hori"))
+            {
+                var figure = screen.View.Figures[hero];
+                Assert.IsNull(figure.Drawing, "hori: placeholder");
+                Assert.IsNotNull(figure.Box.transform.Find("Torso"), "hori: legs, torso, head and arm");
             }
         }
 
