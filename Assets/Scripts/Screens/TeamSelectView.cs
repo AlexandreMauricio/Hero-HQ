@@ -38,7 +38,7 @@ namespace HeroHQ.Screens
         public const float CardWidth = 144, CardHeight = 176, CardGap = 8, CardRowGap = 8;
         /// <summary>Squares column x 578–1394, y 178–890: FRONT ROW tab, cards 230–460, "Closer to the enemy" 468–508, BACK ROW tab, cards 568–798.</summary>
         public const float MiddleX = 578, MiddleWidth = 816, MiddleHeight = 890 - Top;
-        public const float SlotWidth = 155, SlotHeight = 230, SlotGap = 10, LabelHeight = 44, TabWidth = 260, FaceHeight = 186, BandHeight = 44;
+        public const float SlotWidth = 155, SlotHeight = 230, SlotGap = 10, LabelHeight = 44, TabWidth = 260, FaceHeight = 182, BandHeight = 44;
         public const float FrontLabelTop = 0, FrontTop = 230 - Top, CloserTop = 468 - Top, CloserHeight = 40, BackLabelTop = 516 - Top, BackTop = 568 - Top;
         /// <summary>Bottom band: the hint bar x 90–1250, y 960–1040 (two lines at 32); Start fight x 1270–1830, y 900–1056.</summary>
         public const float HintX = 90, HintTop = 960, HintWidth = 1160, HintHeight = 80;
@@ -49,6 +49,8 @@ namespace HeroHQ.Screens
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
         public const float Ring = 132, RingRim = 18, RingTop = 4, CrestSize = 160;
         public const float SquareTabWidth = 84, SquareTabHeight = 40, LevelWidth = 66, LevelHeight = 28, StarSize = 16;
+        public const float PlateTop = 182, PlateBottom = 222, BonusTop = 154, BonusWidth = 120, BonusHeight = 32;
+        public static readonly Color PlateGrey = new Color32(0xAA, 0xBA, 0xDE, 0xFF);
         public const float StripWidth = 150, StripHeight = 36, ShieldWidth = 32, ShieldHeight = 38;
         /// <summary>
         /// Right column x 1410–1830: Squad Leader panel y 178–482 (header 48, face frame 160 = the leader spot at y 236, the
@@ -615,12 +617,33 @@ namespace HeroHQ.Screens
             if (picture != null)
             {
                 face.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c): the picture never shows past its frame
-                BattleView.Panel("Picture", face.rectTransform, Color.white, picture);
+                // B4 (UI Kit *Team-select square*): scale to cover, aspect kept, top aligned: the sprite is cut to the window's shape.
+                var size = face.rectTransform.rect.size;
+                BattleView.Panel("Picture", face.rectTransform, Color.white, size.x > 0 && size.y > 0 ? CoverCrop(picture, size.x / size.y) : picture);
                 return face;
             }
             var letters = BattleView.Label("Initials", face.rectTransform, BattleView.Initials(hero.Name), letterSize, Color.white, TextAnchor.MiddleCenter);
             letters.fontStyle = FontStyle.Bold;
             return face;
+        }
+
+        static readonly Dictionary<(Sprite, int), Sprite> covers = new Dictionary<(Sprite, int), Sprite>();
+
+        /// <summary>B4: the part of <paramref name="picture"/> with the window's aspect, as big as fits, centred sideways and kept
+        /// at the top (so the eyes stay in view); drawn into the window it covers it without stretching.</summary>
+        public static Sprite CoverCrop(Sprite picture, float aspect)
+        {
+            var r = picture.rect;
+            if (Mathf.Abs(r.width / r.height - aspect) < 0.01f) return picture;
+            var key = (picture, Mathf.RoundToInt(aspect * 1000));
+            if (covers.TryGetValue(key, out var made) && made != null) return made;
+            var crop = r.width / r.height > aspect
+                ? new Rect(r.x + (r.width - r.height * aspect) / 2, r.y, r.height * aspect, r.height)   // too wide: trim both sides
+                : new Rect(r.x, r.yMax - r.width / aspect, r.width, r.width / aspect);                  // too tall: keep the top
+            made = Sprite.Create(picture.texture, crop, new Vector2(0.5f, 0.5f), picture.pixelsPerUnit, 0, SpriteMeshType.FullRect);   // FullRect: no trimming, the crop stays the crop
+            made.name = picture.name;
+            made.hideFlags = HideFlags.DontSave;
+            return covers[key] = made;
         }
 
         /// <summary>Draws everything again from the picker: roster, the ten cards, the leader panel, the rows, the hint and Start fight.</summary>
@@ -678,7 +701,9 @@ namespace HeroHQ.Screens
             {
                 slot.Frame.color = Color.clear;   // still takes the tap
                 slot.Glow.gameObject.SetActive(false);
-                if (BattleView.Ui("card") != null)
+                if (BattleView.Ui("square_empty") != null)
+                    BattleView.Kit("Empty", slot.Content, "square_empty", 8, Color.clear);   // B5: one composed piece (crest, light, plate baked in)
+                else if (BattleView.Ui("card") != null)
                 {
                     // L2 look (g2): an empty square is the same steel card as a placed one over dark navy glass; the dim crest says "empty".
                     BattleView.Panel("Glass", slot.Content, new Color(0.05f, 0.08f, 0.18f, 1f)).rectTransform.Inset(FrameWidth);
@@ -688,7 +713,7 @@ namespace HeroHQ.Screens
                 slot.Plus = BattleView.Label("Plus", slot.Content, "+", (int)PlusSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.Plus.rectTransform.Band(0, FaceHeight, 0, 0);
                 if (BattleView.Ui("card_empty") != null) slot.Plus.color = Color.clear;   // card_empty draws its own glass plus (D1d)
-                if (BattleView.Ui("crest") != null)
+                if (BattleView.Ui("crest") != null && BattleView.Ui("square_empty") == null)
                 {
                     // L2 (OWNER "Yes, use crests"; g2): a gold winged crest, dimmer than a placed card, so the square still reads as empty.
                     var crest = Box("Crest", slot.Content, (SlotWidth - CrestSize) / 2, (FaceHeight - CrestSize) / 2 + 4, CrestSize, CrestSize);
@@ -696,6 +721,13 @@ namespace HeroHQ.Screens
                 }
                 slot.EmptyName = BattleView.Label("Square", slot.Content, slot.Square, TagTextSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.EmptyName.fontStyle = FontStyle.Bold;
+                if (BattleView.Ui("square_plate") != null)
+                {
+                    // B5: the name sits on square_empty's own foot plate (y 182-222), #aabade.
+                    slot.EmptyName.color = PlateGrey;
+                    slot.EmptyName.rectTransform.Band(PlateTop, PlateBottom, FrameWidth, FrameWidth);
+                    return;
+                }
                 // L2 (OWNER): the square's name on a small tab at the card's foot, as in the Gemini picture.
                 var tab = Box("Square tab", slot.Content, (SlotWidth - SquareTabWidth) / 2, SlotHeight - SquareTabHeight - 6, SquareTabWidth, SquareTabHeight);
                 BattleView.Kit("Tab", tab, "tag_pill", 0, BattleView.Body).color = BattleView.Body;   // tag_pill is a tint row
@@ -719,8 +751,11 @@ namespace HeroHQ.Screens
             faceBox.Band(FrameWidth, FaceHeight, FrameWidth, FrameWidth);
             Face(faceBox, def, 64, FaceFor?.Invoke(def, HeroFace.Shape.Square));
 
-            var band = BattleView.Kit("Name band", slot.Content, "name_shade", 0, BattleView.Body).rectTransform;
-            band.Band(FaceHeight, SlotHeight - FrameWidth, FrameWidth, FrameWidth);
+            var plate = BattleView.Ui("square_plate") != null;
+            var band = (plate ? BattleView.Kit("Name plate", slot.Content, "square_plate", 0, BattleView.Body)   // B6: solid foot plate
+                              : BattleView.Kit("Name band", slot.Content, "name_shade", 0, BattleView.Body)).rectTransform;
+            if (plate) band.Band(PlateTop - 2, PlateBottom, FrameWidth, FrameWidth);
+            else band.Band(FaceHeight, SlotHeight - FrameWidth, FrameWidth, FrameWidth);
             slot.Name = BattleView.Label("Name", band, def.ShortName, TagTextSize, Color.white, TextAnchor.MiddleCenter);
             slot.Name.fontStyle = FontStyle.Bold;
 
@@ -750,14 +785,28 @@ namespace HeroHQ.Screens
             }
             if (count > 0)
             {
-                slot.CountBack = BattleView.Kit("Bonus strip", slot.Content, "strip_green", 0, BattleView.Green);   // D1d: art, not code
-                slot.CountBack.rectTransform.Inset(0);
-                var strip = slot.CountBack.rectTransform;
-                strip.anchorMin = strip.anchorMax = new Vector2(0, 1);
-                strip.pivot = Vector2.zero;
-                strip.sizeDelta = new Vector2(StripWidth, StripHeight);
-                strip.anchoredPosition = new Vector2(FrameWidth, -FaceHeight);
-                slot.Count = BattleView.Label("Bonus", strip, "BONUS " + count, TagTextSize, Color.white, TextAnchor.MiddleCenter);
+                RectTransform strip;
+                if (BattleView.Ui("tag_bonus") != null)
+                {
+                    // B6: the green glass tag seated on the plate's lip, centred, y 154-186; the word white with a dark green edge.
+                    strip = Box("Bonus tag", slot.Content, (SlotWidth - BonusWidth) / 2, BonusTop, BonusWidth, BonusHeight);
+                    slot.CountBack = BattleView.Kit("Bonus strip", strip, "tag_bonus", 4, BattleView.Green);
+                    slot.Count = BattleView.Label("Bonus", strip, "BONUS " + count, TagTextSize, Color.white, TextAnchor.MiddleCenter);
+                    var edge = slot.Count.gameObject.AddComponent<Outline>();
+                    edge.effectColor = new Color32(0x0E, 0x3A, 0x1E, 0xFF);
+                    edge.effectDistance = new Vector2(2, -2);
+                }
+                else
+                {
+                    slot.CountBack = BattleView.Kit("Bonus strip", slot.Content, "strip_green", 0, BattleView.Green);   // D1d: art, not code
+                    slot.CountBack.rectTransform.Inset(0);
+                    strip = slot.CountBack.rectTransform;
+                    strip.anchorMin = strip.anchorMax = new Vector2(0, 1);
+                    strip.pivot = Vector2.zero;
+                    strip.sizeDelta = new Vector2(StripWidth, StripHeight);
+                    strip.anchoredPosition = new Vector2(FrameWidth, -FaceHeight);
+                    slot.Count = BattleView.Label("Bonus", strip, "BONUS " + count, TagTextSize, Color.white, TextAnchor.MiddleCenter);
+                }
                 slot.Count.fontStyle = FontStyle.Bold;
             }
 

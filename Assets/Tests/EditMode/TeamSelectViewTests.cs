@@ -258,10 +258,10 @@ namespace HeroHQ.Tests
                 if (badges[slot.Hero] > 0)
                 {
                     Assert.AreEqual("BONUS " + badges[slot.Hero], slot.Count.text, square);
-                    Assert.AreEqual("strip_green", slot.CountBack.sprite.name, square + ": green strip art (D1d)");
-                    var strip = slot.CountBack.rectTransform;
-                    Assert.AreEqual(new Vector2(TeamSelectView.StripWidth, TeamSelectView.StripHeight), strip.sizeDelta, square + ": 150 x 36");
-                    Assert.AreEqual(-TeamSelectView.FaceHeight, strip.anchoredPosition.y, 0.01f, square + ": on the face's bottom edge");
+                    Assert.AreEqual("tag_bonus", slot.CountBack.sprite.name, square + ": B6 the green glass tag");
+                    var tag = (RectTransform)slot.CountBack.transform.parent;   // B6: 120 x 32, seated on the plate's lip (y 154-186)
+                    Assert.AreEqual(new Vector2(TeamSelectView.BonusWidth, TeamSelectView.BonusHeight), tag.sizeDelta, square + ": 120 x 32");
+                    Assert.AreEqual(-TeamSelectView.BonusTop, tag.anchoredPosition.y, 0.01f, square + ": on the plate's lip");
                     Assert.AreEqual(TeamSelectView.TagTextSize, slot.Count.fontSize);
                 }
                 else Assert.IsTrue(slot.Count == null && slot.CountBack == null, square + ": no strip and no 0");
@@ -294,7 +294,7 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(count > 0 ? "BONUS " + count : null, slot.Count?.text, hero);
                 Assert.IsFalse(slot.Glow.gameObject.activeSelf, hero + ": no glow at rest (T1)");
                 Assert.AreEqual("card", slot.Frame.sprite.name, hero + ": the plain steel card at rest (T1, D1d)");
-                if (slot.CountBack != null) Assert.AreEqual("strip_green", slot.CountBack.sprite.name, hero + ": the BONUS strip is art (D1d)");
+                if (slot.CountBack != null) Assert.AreEqual("tag_bonus", slot.CountBack.sprite.name, hero + ": B6 the BONUS tag is kit art");
                 Assert.AreNotEqual(BattleView.Green, slot.Frame.color, hero + ": no green frame (T1)");
             }
             // Kits grill round 4 Q1 (OWNER 2026-11-27): Hori's Dodge per Hero ally and Strix's Crit per Outlaw ally are ON here; 02 GDD 17.2's example predates them
@@ -613,7 +613,14 @@ namespace HeroHQ.Tests
                 Assert.IsNull(face.Find("Initials"), slot.Square);
             }
             var kalFace = SlotOf("kal").Content.Find("Face box/Face");
-            Assert.AreSame(screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Square), kalFace.Find("Picture").GetComponent<Image>().sprite);
+            var kalPicture = kalFace.Find("Picture").GetComponent<Image>().sprite;
+            var kalCrop = screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Square);
+            Assert.AreSame(kalCrop.texture, kalPicture.texture);
+            // B4: cut to the 139 x 174 window's shape, top kept, never stretched
+            var window = ((RectTransform)kalFace).rect;
+            Assert.AreEqual(window.width / window.height, kalPicture.rect.width / kalPicture.rect.height, 0.02f, "aspect kept (to a texture pixel)");
+            Assert.AreEqual(kalCrop.rect.yMax, kalPicture.rect.yMax, 0.5f, "top kept");
+            Assert.AreEqual(new Vector2(139, 174), window.size, "B4 window");
             Assert.IsNotNull(View.LeaderSpot.Find("Face/Face/Picture"), "and the leader spot while Skipjack leads");
             foreach (var card in View.Cards)
                 Assert.AreSame(screen.FaceOf(Real().Heroes[card.Hero], HeroFace.Shape.Square), card.Rect.Find("Face/Circle/Picture").GetComponent<Image>().sprite, card.Hero);
@@ -670,7 +677,10 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(TeamSelectView.Stars, level.GetComponentsInChildren<Transform>().Count(x => x.name == "Star"));
             }
             foreach (var slot in View.Slots.Values)
-                Assert.AreEqual("Square tab", slot.EmptyName.transform.parent.name, slot.Square);
+                {
+                Assert.AreEqual("square_empty", slot.Content.Find("Empty").GetComponent<Image>().sprite.name, slot.Square + ": B5 one composed piece");
+                var r = slot.EmptyName.rectTransform; Assert.AreEqual(TeamSelectView.PlateBottom - TeamSelectView.PlateTop, r.rect.height, 0.01f, slot.Square + ": name on the plate");
+            }
         }
 
         [Test]

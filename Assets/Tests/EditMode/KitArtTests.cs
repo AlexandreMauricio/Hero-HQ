@@ -38,10 +38,10 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has72Rows()
+        public void TheManifest_Has77Rows()
         {
             var rows = Rows();
-            Assert.AreEqual(26, rows.Count(r => r.Folder.EndsWith("Frames")));
+            Assert.AreEqual(31, rows.Count(r => r.Folder.EndsWith("Frames")));
             Assert.AreEqual(19, rows.Count(r => r.Folder.EndsWith("Kit")));
             Assert.AreEqual(27, rows.Count(r => r.Folder.EndsWith("Icons")));
         }
@@ -78,12 +78,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly72_FramesFirst()
+        public void TheBuildersList_HoldsExactly77_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt();
-            Assert.AreEqual(72 + 2, art.Length, "the manifest's 72 and the two L2 crests");
-            Assert.AreEqual(74, art.Select(s => s.name).Distinct().Count());
-            Assert.AreEqual("btn_main", art.Take(26).Single(s => s.name == "btn_main").name);
+            Assert.AreEqual(77, art.Length, "the manifest's rows (72 + the team-select square's 5)");
+            Assert.AreEqual(77, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual("btn_main", art.Take(31).Single(s => s.name == "btn_main").name);
         }
 
         // D1e (03 Architecture 11.1): each skill-button state shows its kit sprite, and every sprite it names is in the kit.

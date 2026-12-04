@@ -97,7 +97,7 @@ namespace HeroHQ.Screens.Editor
         public static Sprite[] PortraitArt() => SpritesIn(PortraitArtFolder);
 
         /// <summary>UI kit v2 (D1d): the kit's three folders, frames first (a frames piece wins over a kit piece of the same name).</summary>
-        public static readonly string[] UiArtFolders = { "Assets/Art/UI/Frames", "Assets/Art/UI/Kit", "Assets/Art/UI/Icons", "Assets/Art/UI/Crests" };   // Crests: L2 (owner, g2), outside the v2 manifest
+        public static readonly string[] UiArtFolders = { "Assets/Art/UI/Frames", "Assets/Art/UI/Kit", "Assets/Art/UI/Icons" };
         public static Sprite[] UiArt() => UiArtFolders.SelectMany(SpritesIn).ToArray();
 
         static Sprite[] SpritesIn(string folder)
