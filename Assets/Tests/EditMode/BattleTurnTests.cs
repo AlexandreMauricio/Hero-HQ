@@ -453,7 +453,7 @@ namespace HeroHQ.Tests
             Assert.AreEqual("", View.TurnLine.text, "R42 b: the buttons are away, so the corner says it and the left line does not");
             screen.BeginYourTurn(fight);
             Assert.AreEqual("P0's turn", View.TurnLine.text, "on your own turn the left line stays");
-            Assert.AreEqual("P0 Strike", View.Buttons[0].Name.text);
+            Assert.AreEqual("P0 STRIKE", View.Buttons[0].Name.text, "capitals (B11)");
             Assert.AreEqual(Look.Ready, LookOf(Button.Basic));
             Assert.AreEqual(Look.Ready, LookOf(Button.Special));
             Assert.AreEqual(Look.Charging, LookOf(Button.Ultimate));
@@ -470,7 +470,8 @@ namespace HeroHQ.Tests
             fight.Players[0].Charge = 100;
             screen.BeginYourTurn(fight);
             Assert.AreEqual(Look.UltimateReady, LookOf(Button.Ultimate));
-            Assert.AreEqual("READY", View.Buttons[2].State.text);
+            Assert.AreEqual("", View.Buttons[2].State.text, "B11: no word; the gold name and the shine say ready");
+            Assert.AreEqual(BattleView.SkillGold, View.Buttons[2].Name.color);
 
             screen.TapButton(Button.Basic);
             Assert.AreEqual(Look.Armed, LookOf(Button.Basic));
@@ -478,7 +479,7 @@ namespace HeroHQ.Tests
             Assert.Greater(View.Buttons[0].Rect.anchoredPosition.y, View.Buttons[1].Rect.anchoredPosition.y, "armed is raised");
 
             foreach (var b in View.Buttons)
-                Assert.GreaterOrEqual(Mathf.Min(b.Rect.sizeDelta.x, b.Rect.sizeDelta.y), 144, "17.1: a must-press button is at least 144 px");
+                Assert.GreaterOrEqual(b.Diameter, 144, "17.1: a must-press button is at least 144 px (the round, B11: 152 / 176)");
         }
 
         // ---- P2b-02: the symbols and the target mark on a button (02 GDD 17.5) -------------------------------------
@@ -509,7 +510,7 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEqual(new[] { EffectLook.Symbol.Damage, EffectLook.Symbol.Buff }, ultimate.Symbols);
             Assert.AreEqual(EffectLook.Reach.All, ultimate.Reach);
             Assert.AreEqual(5, ultimate.Dots.Count, "all dots");
-            Assert.AreEqual(2, basic.SymbolRow.childCount, "one symbol and one dot, nothing else in the row");
+            Assert.AreEqual(3, basic.SymbolRow.childCount, "one symbol, the divider and one dot, nothing else in the pill");
         }
 
         [Test]
@@ -677,24 +678,70 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void ButtonSymbols_TheWidestRowFitsTheButton_AndStandsClearOfTheNameAndTheState()
+        public void ButtonSymbols_ThePillStraddlesTheRimTop_ClearOfTheNameAndTheNumber()
         {
-            // Four symbols and the five-dot mark is the widest row there can be (17.5 lists five kinds; none of the
-            // real skills uses more than four, EffectLookTests).
-            const float widest = 4 * BattleView.SymbolSize + 3 * BattleView.SymbolGap + 5 * BattleView.DotSize + 4 * BattleView.DotGap;
-            const float bodyInset = 2 * 6;
-            Assert.LessOrEqual(widest, BattleView.ButtonWidth - bodyInset - 2 * BattleView.SymbolSide, "the narrowest button");
-
+            // B11: the pill is 40 px tall, centred on x, its top 22 px above the round's top; nothing else of the button under it.
             var fight = AtP0();
+            fight.Players[0].Cooldown = 2;
             screen.BeginYourTurn(fight);
             foreach (var b in View.Buttons)
             {
-                var row = Within(b, b.SymbolRow);
-                Assert.IsFalse(row.Overlaps(Within(b, b.Name.rectTransform)), $"{b.Kind}: the row over the skill name");
-                Assert.IsFalse(row.Overlaps(Within(b, b.State.rectTransform)), $"{b.Kind}: the row over the big state line");
-                Assert.GreaterOrEqual(row.xMin, 0, $"{b.Kind}: inside the button");
-                Assert.LessOrEqual(row.xMax, b.Rect.sizeDelta.x, $"{b.Kind}: inside the button");
+                var pill = Within(b, b.Pill.rectTransform);
+                var round = b.Diameter;
+                var centre = Within(b, b.Rect).center;
+                Assert.AreEqual(40, pill.height, 0.01f, $"{b.Kind}: 40 px tall");
+                Assert.AreEqual(centre.x, pill.center.x, 0.01f, $"{b.Kind}: centred on x");
+                Assert.AreEqual(centre.y + round / 2 + 22, pill.yMax, 0.01f, $"{b.Kind}: top 22 px above the round's top");
+                Assert.IsFalse(pill.Overlaps(Within(b, b.NamePlate.rectTransform)), $"{b.Kind}: the pill over the name");
+                if (b.State.text != "") Assert.IsFalse(pill.Overlaps(Within(b, b.State.rectTransform)), $"{b.Kind}: the pill over the number");
             }
+        }
+
+        [Test]
+        public void SkillButtons_B11_CentresGapsSizesNamesAndStates()
+        {
+            var fight = AtP0();
+            fight.Players[0].Cooldown = 2;
+            fight.Players[0].Charge = 62;
+            screen.BeginYourTurn(fight);
+            var (basic, special, ultimate) = (View.Buttons[0], View.Buttons[1], View.Buttons[2]);
+            Assert.AreEqual(new[] { 152f, 152f, 176f }, View.Buttons.Select(b => b.Diameter).ToArray());
+            var roots = View.Buttons.Select(b => (RectTransform)b.Rect.parent).ToList();
+            Assert.AreEqual(new Vector2(196, 196), roots[0].sizeDelta, "D + 2 x 22");
+            Assert.AreEqual(new Vector2(220, 220), roots[2].sizeDelta);
+            Assert.AreEqual(210, roots[1].anchoredPosition.x - roots[0].anchoredPosition.x, 0.01f, "Basic to Special 210");
+            Assert.AreEqual(234, roots[2].anchoredPosition.x - roots[1].anchoredPosition.x, 0.01f, "Special to Ultimate 234");
+            Assert.IsTrue(roots.All(r => Mathf.Approximately(r.anchoredPosition.y, roots[0].anchoredPosition.y)), "one centre line");
+            Assert.AreEqual(1, View.Buttons.Select(b => Within(b, b.NamePlate.rectTransform).yMax - Within(b, b.Rect).center.y)
+                                           .Distinct().Count(), "the names' tops on one line");
+            // Special cooling: the number instead of the emblem; Ultimate charging: grey with the number and the gold arc.
+            Assert.AreEqual("2", special.State.text);
+            Assert.IsFalse(special.Emblem.gameObject.activeSelf, "no emblem while a number shows");
+            Assert.AreEqual(Look.Charging, ultimate.Look);
+            Assert.IsTrue(ultimate.ChargeArc.gameObject.activeSelf);
+            Assert.AreEqual(0.62f, ultimate.ChargeArc.fillAmount, 0.001f);
+            Assert.AreEqual(72, ultimate.State.fontSize, "two digits at 72 px");
+            Assert.AreEqual(BattleView.SkillDim, ultimate.Name.color, "dim name while charging");
+            Assert.AreEqual("btn_skill_cool", BattleView.SkillSprite(Look.Charging, Button.Ultimate), "B11 mapping: charging is grey");
+            Assert.IsFalse(basic.ChargeArc.gameObject.activeSelf);
+            // Armed: the round, light and pill lift 12 px; the name stays.
+            var nameBefore = Within(basic, basic.NamePlate.rectTransform);
+            screen.TapButton(Button.Basic);
+            Assert.AreEqual(12, basic.Rect.anchoredPosition.y, 0.01f);
+            Assert.AreEqual(nameBefore.y, Within(basic, basic.NamePlate.rectTransform).y + 12, 0.01f, "the name does not lift");
+            Assert.IsTrue(basic.Outline.activeSelf, "the armed light");
+        }
+
+        [Test]
+        public void SkillNames_OneLineUpTo196Px_ElseTwoSplitAtTheMiddleSpace_PlateAtMost210()
+        {
+            var fight = AtP0((id, h) => { if (id == "p0") h["special"]["name"] = "Special Delivery Right Now"; });
+            screen.BeginYourTurn(fight);
+            var special = View.Buttons[1];
+            Assert.AreEqual(2, special.Name.text.Split((char)10).Length, "two lines");
+            Assert.AreEqual(4 + 34 * 2, special.NamePlate.rectTransform.sizeDelta.y, 0.01f);
+            Assert.LessOrEqual(special.NamePlate.rectTransform.sizeDelta.x, 210);
+            Assert.AreEqual(1, View.Buttons[0].Name.text.Split((char)10).Length, "P0 STRIKE: one line");
         }
 
         // A box's place inside its button (x from the left, y up from the bottom), whatever the canvas scale.

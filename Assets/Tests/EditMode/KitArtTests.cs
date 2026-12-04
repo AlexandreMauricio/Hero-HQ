@@ -38,12 +38,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has77Rows()
+        public void TheManifest_Has78Rows()
         {
             var rows = Rows();
             Assert.AreEqual(31, rows.Count(r => r.Folder.EndsWith("Frames")));
             Assert.AreEqual(19, rows.Count(r => r.Folder.EndsWith("Kit")));
-            Assert.AreEqual(27, rows.Count(r => r.Folder.EndsWith("Icons")));
+            Assert.AreEqual(28, rows.Count(r => r.Folder.EndsWith("Icons")));
         }
 
         [Test]
@@ -78,17 +78,17 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly77_FramesFirst()
+        public void TheBuildersList_HoldsExactly78_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt();
-            Assert.AreEqual(77, art.Length, "the manifest's rows (72 + the team-select square's 5)");
-            Assert.AreEqual(77, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual(78, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage)");
+            Assert.AreEqual(78, art.Select(s => s.name).Distinct().Count());
             Assert.AreEqual("btn_main", art.Take(31).Single(s => s.name == "btn_main").name);
         }
 
         // D1e (03 Architecture 11.1): each skill-button state shows its kit sprite, and every sprite it names is in the kit.
         [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Ready, HeroHQ.Rules.Button.Basic, "btn_skill")]
-        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Charging, HeroHQ.Rules.Button.Ultimate, "btn_skill")]
+        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Charging, HeroHQ.Rules.Button.Ultimate, "btn_skill_cool")]   // B11 mapping
         [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Armed, HeroHQ.Rules.Button.Special, "btn_skill_armed")]
         [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Waiting, HeroHQ.Rules.Button.Special, "btn_skill_cool")]
         [TestCase(HeroHQ.Screens.BattleView.ButtonLook.UltimateReady, HeroHQ.Rules.Button.Ultimate, "btn_skill_ready")]
