@@ -1266,6 +1266,45 @@ namespace HeroHQ.Screens
         internal static Font LabelFont;
         static Font Font => LabelFont != null ? LabelFont : (font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")));
 
+        // ---- UI kit v2 (D1d, 03 Architecture 11.1; Hero HQ — UI Kit) ------------------------------------------------------
+
+        static readonly Dictionary<string, Sprite> uiArt = new Dictionary<string, Sprite>();
+        /// <summary>Loads the kit by file name; the first of a name wins (the builder lists frames first).</summary>
+        internal static void SetUiArt(IEnumerable<Sprite> sprites)
+        {
+            uiArt.Clear();
+            if (sprites == null) return;
+            foreach (var s in sprites) if (s != null && !uiArt.ContainsKey(s.name)) uiArt[s.name] = s;
+        }
+        internal static int UiArtCount => uiArt.Count;
+        /// <summary>A kit sprite by file name, or null when the kit is not loaded (tests without art).</summary>
+        internal static Sprite Ui(string name) => uiArt.TryGetValue(name, out var s) ? s : null;
+
+        /// <summary>A kit piece filling its parent, <paramref name="pad"/> reference px bigger on every side (shadow and glow
+        /// sit outside the layout rect; taps pass through). Sliced when the sprite has a border; without the kit, a plain
+        /// <paramref name="fallback"/> box.</summary>
+        internal static Image Kit(string name, Transform parent, string piece, float pad, Color fallback)
+        {
+            var sprite = Ui(piece);
+            var image = Panel(name, parent, sprite != null ? Color.white : fallback, sprite);
+            if (sprite != null)
+            {
+                image.type = sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+                image.rectTransform.Inset(-pad);
+            }
+            return image;
+        }
+
+        /// <summary>Sets a kit piece on an existing image (sliced when it has a border); no change without the kit.</summary>
+        internal static void SetKit(Image image, string piece)
+        {
+            var sprite = Ui(piece);
+            if (sprite == null) return;
+            image.sprite = sprite;
+            image.type = sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            image.color = Color.white;
+        }
+
         static Sprite rounded;
         /// <summary>
         /// A white circle drawn by code (no art file): whole, it is a round badge; sliced (corners kept, middle

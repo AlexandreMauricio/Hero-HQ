@@ -30,6 +30,9 @@ namespace HeroHQ.Tests
                                                  Read("tuning.json"), Read("teams.json"), Read("board.json")));
         }
 
+        // D1d: kit pieces drawn their pad bigger than their layout rect (shadow and glow may sit in the margin, as the halo).
+        static readonly HashSet<string> KitPads = new HashSet<string> { "Card", "Panel", "Back", "Button" };
+
         [SetUp]
         public void Open()
         {
@@ -38,6 +41,7 @@ namespace HeroHQ.Tests
             screen = root.AddComponent<BattleScreen>();
             screen.cutInArt = BattleSceneBuilder.CutInArt();
             screen.portraitArt = BattleSceneBuilder.PortraitArt();
+            screen.uiArt = BattleSceneBuilder.UiArt();   // D1d: team select drawn in UI kit v2
             screen.BuildView();
             screen.Data = Real();
             screen.ShowTeamSelect();
@@ -107,7 +111,7 @@ namespace HeroHQ.Tests
         public void APlacedHero_IsDimmedInTheRoster_WithTheirSquaresName_AndACheck_AndStandsOnTheirCard()
         {
             View.TapRoster("kal");
-            Assert.AreEqual(BattleView.Gold, CardOf("kal").Frame.color, "held: lit");
+            Assert.AreEqual("card_gold", CardOf("kal").Frame.sprite.name, "held: the gold card (D1d)");
             View.TapSlot("B5");
 
             var kal = CardOf("kal");
@@ -126,7 +130,15 @@ namespace HeroHQ.Tests
         {
             var team = PlaceGreekStrike();
             Assert.AreEqual("Start fight", View.StartText.text);
-            Assert.AreEqual(BattleView.Green, View.StartFrame.color);
+            Assert.IsTrue(View.StartButton.interactable, "on: btn_main (D1d sprite swap)");
+            Assert.AreEqual("btn_main", View.StartFrame.sprite.name);
+            Assert.AreEqual(Selectable.Transition.SpriteSwap, View.StartButton.transition);
+            Assert.AreEqual("btn_main_off", View.StartButton.spriteState.disabledSprite.name);
+            Assert.AreEqual(TeamSelectView.Navy, View.StartText.color, "navy word on gold");
+            Assert.IsNotNull(View.StartButton.GetComponent<PressShrink>(), "Q2: shrinks to 0.9 when pressed");
+            Assert.AreEqual(0.9f, PressShrink.Pressed);
+            Assert.AreEqual(0.2f, PressShrink.Seconds);
+            foreach (var card in View.Cards) Assert.IsNotNull(card.Rect.GetComponent<PressShrink>(), card.Hero);
 
             View.StartButton.onClick.Invoke();
             Assert.IsTrue(screen.StartPressed);
@@ -181,7 +193,7 @@ namespace HeroHQ.Tests
             var right = (width + 1920) / 2 - TeamSelectView.Side;
             foreach (var rect in View.Root.GetComponentsInChildren<RectTransform>(true))
             {
-                if (rect == View.Root.transform || rect == View.Frame || rect.name == "Glow" || rect.IsChildOf(View.RowsContent)
+                if (rect == View.Root.transform || rect == View.Frame || rect.name == "Glow" || KitPads.Contains(rect.name) || rect.IsChildOf(View.RowsContent)
                     || rect.IsChildOf(View.Ghost)) continue;   // the back fills the screen; the halo may glow into the margin; rows are masked
                 var r = InCanvas(rect);
                 Assert.GreaterOrEqual(r.xMin, left - 0.5f, $"{rect.name} at {width}");
@@ -238,13 +250,13 @@ namespace HeroHQ.Tests
             {
                 var slot = View.Slots[square];
                 var hero = Real().Heroes[slot.Hero];
-                Assert.AreEqual(hero.Class.Substring(0, 1).ToUpperInvariant(), slot.ClassLetter.text);
+                Assert.AreEqual("class_" + hero.Class.ToLowerInvariant(), slot.Content.Find("Class icon/Icon").GetComponent<Image>().sprite.name, "D1d: badge + class icon");
                 Assert.AreEqual(new Vector2(TeamSelectView.MarkTouch, TeamSelectView.MarkTouch), ((RectTransform)slot.RemoveButton.transform).sizeDelta);
                 // T1 (OWNER 2026-11-28): a green "BONUS n" strip across the bottom of the face, nothing at 0
                 if (badges[slot.Hero] > 0)
                 {
                     Assert.AreEqual("BONUS " + badges[slot.Hero], slot.Count.text, square);
-                    Assert.AreEqual(BattleView.Green, slot.CountBack.color, square);
+                    Assert.AreEqual("strip_green", slot.CountBack.sprite.name, square + ": green strip art (D1d)");
                     var strip = slot.CountBack.rectTransform;
                     Assert.AreEqual(new Vector2(TeamSelectView.StripWidth, TeamSelectView.StripHeight), strip.sizeDelta, square + ": 150 x 36");
                     Assert.AreEqual(-TeamSelectView.FaceHeight, strip.anchoredPosition.y, 0.01f, square + ": on the face's bottom edge");
@@ -279,7 +291,8 @@ namespace HeroHQ.Tests
                 var slot = SlotOf(hero);
                 Assert.AreEqual(count > 0 ? "BONUS " + count : null, slot.Count?.text, hero);
                 Assert.IsFalse(slot.Glow.gameObject.activeSelf, hero + ": no glow at rest (T1)");
-                Assert.AreEqual((Color)new Color32(0x5A, 0x61, 0x70, 0xFF), slot.Frame.color, hero + ": the plain grey frame at rest (T1)");
+                Assert.AreEqual("card", slot.Frame.sprite.name, hero + ": the plain steel card at rest (T1, D1d)");
+                if (slot.CountBack != null) Assert.AreEqual("strip_green", slot.CountBack.sprite.name, hero + ": the BONUS strip is art (D1d)");
                 Assert.AreNotEqual(BattleView.Green, slot.Frame.color, hero + ": no green frame (T1)");
             }
             // Kits grill round 4 Q1 (OWNER 2026-11-27): Hori's Dodge per Hero ally and Strix's Crit per Outlaw ally are ON here; 02 GDD 17.2's example predates them
@@ -321,7 +334,7 @@ namespace HeroHQ.Tests
             PlaceGreekStrike();
             View.TapSlot("F4");
             Assert.AreEqual("hori", Picker.Held, "lifted");
-            Assert.AreEqual(BattleView.Gold, View.Slots["F4"].Frame.color);
+            Assert.AreEqual("card_gold", View.Slots["F4"].Frame.sprite.name);
             Assert.AreEqual(-TeamSelectView.FrontTop + TeamSelectView.Lift, View.Slots["F4"].Rect.anchoredPosition.y, 1e-3, "it lifts");
             View.TapLeaderSpot();
             Assert.AreEqual("hori", Picker.Leader);
@@ -519,7 +532,7 @@ namespace HeroHQ.Tests
                 {
                     case SynergyState.Active:
                         Assert.AreEqual("ACTIVE", row.State.text);
-                        Assert.AreEqual(TeamSelectView.OnGreen, row.State.color);
+                        Assert.AreEqual("chip_green", row.Rect.Find("Chip").GetComponent<Image>().sprite.name, "D1d: ACTIVE on its green chip");
                         break;
                     case SynergyState.Inactive:
                         Assert.AreEqual("INACTIVE", row.State.text);
@@ -554,9 +567,8 @@ namespace HeroHQ.Tests
             var greek = RowOf("greek");
             View.TapRow(greek);
             CollectionAssert.AreEquivalent(new[] { "skipjack", "strix", "kal" }, View.Lit);
-            Assert.AreEqual(Color.white, SlotOf("strix").Frame.color, "lit");
-            Assert.IsTrue(SlotOf("strix").Glow.gameObject.activeSelf);
-            Assert.AreNotEqual(Color.white, SlotOf("hori").Frame.color, "not in the row");
+            Assert.IsTrue(SlotOf("strix").Glow.gameObject.activeSelf, "lit");
+            Assert.IsFalse(SlotOf("hori").Glow.gameObject.activeSelf, "not in the row");
 
             View.TapRow(greek);
             CollectionAssert.IsEmpty(View.Lit, "the same row again puts them out");

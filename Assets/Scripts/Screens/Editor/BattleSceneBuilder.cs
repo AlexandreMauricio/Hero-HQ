@@ -68,6 +68,7 @@ namespace HeroHQ.Screens.Editor
             screen.figureArt = FigureArt();
             screen.figureShader = FigureShader();
             screen.portraitArt = PortraitArt();
+            screen.uiArt = UiArt();
             screen.backgroundArt = BackgroundArt();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -94,6 +95,10 @@ namespace HeroHQ.Screens.Editor
 
         // The portraits (D1c), loaded the same way: the scene refers to them so a build carries them.
         public static Sprite[] PortraitArt() => SpritesIn(PortraitArtFolder);
+
+        /// <summary>UI kit v2 (D1d): the kit's three folders, frames first (a frames piece wins over a kit piece of the same name).</summary>
+        public static readonly string[] UiArtFolders = { "Assets/Art/UI/Frames", "Assets/Art/UI/Kit", "Assets/Art/UI/Icons" };
+        public static Sprite[] UiArt() => UiArtFolders.SelectMany(SpritesIn).ToArray();
 
         static Sprite[] SpritesIn(string folder)
         {

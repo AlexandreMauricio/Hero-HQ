@@ -43,7 +43,7 @@ namespace HeroHQ.Screens
         /// <summary>Bottom band: the hint bar x 90–1250, y 960–1040 (two lines at 32); Start fight x 1270–1830, y 900–1056.</summary>
         public const float HintX = 90, HintTop = 960, HintWidth = 1160, HintHeight = 80;
         /// <summary>A card's frame, its glow's halo, and how far a lifted card rises.</summary>
-        public const float FrameWidth = 4, Halo = 10, Lift = 10;
+        public const float FrameWidth = 8, Halo = 10, Lift = 10;
         /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the crown, the "+".</summary>
         public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CrownSize = 44, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
@@ -272,7 +272,8 @@ namespace HeroHQ.Screens
             FrontLabel = Tab("Front row", FrontLabelTop, "FRONT ROW");
             BackLabel = Tab("Back row", BackLabelTop, "BACK ROW");
             var strip = Box("Closer strip", Middle, (MiddleWidth - 360) / 2, CloserTop, 360, CloserHeight);
-            BattleView.Panel("Strip", strip, BattleView.Body, BattleView.Rounded).type = Image.Type.Sliced;
+            var stripBack = BattleView.Kit("Strip", strip, "label_plate", 0, BattleView.Body);   // D1d: the label plate
+            if (BattleView.Ui("label_plate") == null) { stripBack.sprite = BattleView.Rounded; stripBack.type = Image.Type.Sliced; }
             CloserLabel = BattleView.Label("Closer", strip, "Closer to the enemy", TagTextSize, Color.white, TextAnchor.MiddleCenter);
 
             foreach (var square in Rules.Board.Squares)
@@ -284,8 +285,8 @@ namespace HeroHQ.Screens
                 var glow = BattleView.Panel("Glow", rect, LitWhite, BattleView.Rounded);
                 glow.type = Image.Type.Sliced;
                 glow.rectTransform.Inset(-Halo);
-                var frame = rect.gameObject.AddComponent<Image>();
-                var button = MakeButton(rect.gameObject, frame);
+                var frame = CardFrame(rect);
+                var button = MakeButton(rect.gameObject, rect.GetComponent<Image>());
                 var content = BattleView.NewRect("Content", rect);
                 content.Inset(0);
                 var hold = rect.gameObject.AddComponent<Hold>();
@@ -322,7 +323,8 @@ namespace HeroHQ.Screens
         Text Tab(string name, float y, string words)
         {
             var tab = Box(name + " tab", Middle, 0, y, TabWidth, LabelHeight);
-            BattleView.Panel("Back", tab, BattleView.Body, BattleView.Rounded).type = Image.Type.Sliced;
+            var back = BattleView.Kit("Back", tab, "header_tab", 8, BattleView.Body);   // D1d: the slanted header tab
+            if (BattleView.Ui("header_tab") == null) { back.sprite = BattleView.Rounded; back.type = Image.Type.Sliced; }
             var text = BattleView.Label(name, tab, words, LineSize, Color.white, TextAnchor.MiddleCenter);
             text.fontStyle = FontStyle.Bold;
             return BattleView.Lettering(text);
@@ -331,8 +333,8 @@ namespace HeroHQ.Screens
         void BuildLeaderPanel()
         {
             LeaderPanel = Box("Squad leader", Right, 0, 0, RightWidth, LeaderHeight);
-            BattleView.Panel("Edge", LeaderPanel, BattleView.Grey);
-            BattleView.Panel("Body", LeaderPanel, BattleView.Body).rectTransform.Inset(4);
+            if (BattleView.Ui("panel_header") != null) BattleView.Kit("Panel", LeaderPanel, "panel_header", 8, BattleView.Body);   // D1d: the headed panel
+            else { BattleView.Panel("Edge", LeaderPanel, BattleView.Grey); BattleView.Panel("Body", LeaderPanel, BattleView.Body).rectTransform.Inset(4); }
             var header = BattleView.Label("Header", LeaderPanel, "SQUAD LEADER", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
             BattleView.Lettering(header);
             header.rectTransform.Band(4, PanelHeader, left: Pad, right: Pad);
@@ -340,6 +342,11 @@ namespace HeroHQ.Screens
             LeaderSpot = Box("Leader spot", LeaderPanel, SkillMargin, SpotTop, SpotSize, SpotSize);
             var spotFrame = LeaderSpot.gameObject.AddComponent<Image>();
             spotFrame.color = BattleView.Gold;
+            if (BattleView.Ui("card_gold") != null)
+            {
+                spotFrame.color = Color.clear;   // takes the tap; the gold card is drawn under the face (D1d)
+                BattleView.Kit("Card", LeaderSpot, "card_gold", 8, BattleView.Gold);
+            }
             LeaderSpotButton = MakeButton(LeaderSpot.gameObject, spotFrame);
             LeaderSpotButton.onClick.AddListener(TapLeaderSpot);
             spotFace = BattleView.NewRect("Face", LeaderSpot);
@@ -360,19 +367,21 @@ namespace HeroHQ.Screens
             LeaderHint.rectTransform.Band(SpotTop + 92, SpotTop + SpotSize + 4, left: textX, right: SkillMargin);   // under the tag
 
             // Under the face at 32 px, 16 px margins, two lines (stills, departure 1; D1a in 03 Architecture 11.1).
-            LeaderSkill = BattleView.Label("Leader skill", LeaderPanel, "", TagTextSize, Color.white, TextAnchor.UpperLeft);
+            if (BattleView.Ui("well") != null)   // D1d: the leader skill sits in a sunk well
+                BattleView.Kit("Well", LeaderPanel, "well", 0, BattleView.Body).rectTransform.Band(SpotTop + SpotSize - 2, LeaderHeight + 2, left: SkillMargin - 6, right: SkillMargin - 6);   // the text sits inside it
+            LeaderSkill = BattleView.Label("Leader skill", LeaderPanel, "", TagTextSize, Color.white, TextAnchor.MiddleLeft);   // centred in its well (owner, D1d look)
             LeaderSkill.horizontalOverflow = HorizontalWrapMode.Wrap;
             LeaderSkill.verticalOverflow = VerticalWrapMode.Truncate;
             LeaderSkill.resizeTextMinSize = TagTextSize;
             LeaderSkill.resizeTextMaxSize = TagTextSize;
-            LeaderSkill.rectTransform.Band(SpotTop + SpotSize + 4, LeaderHeight - 4, left: SkillMargin, right: SkillMargin);
+            LeaderSkill.rectTransform.Band(SpotTop + SpotSize + 2, LeaderHeight - 2, left: SkillMargin + 4, right: SkillMargin + 4);   // inside the well (owner, D1d look)
         }
 
         void BuildSynergies()
         {
             SynergyPanel = Box("Team synergies", Right, 0, SynergyTop, RightWidth, SynergyHeight);
-            BattleView.Panel("Edge", SynergyPanel, BattleView.Grey);
-            BattleView.Panel("Body", SynergyPanel, BattleView.Body).rectTransform.Inset(4);
+            if (BattleView.Ui("panel_header") != null) BattleView.Kit("Panel", SynergyPanel, "panel_header", 8, BattleView.Body);   // D1d: the headed panel
+            else { BattleView.Panel("Edge", SynergyPanel, BattleView.Grey); BattleView.Panel("Body", SynergyPanel, BattleView.Body).rectTransform.Inset(4); }
             var header = BattleView.Label("Header", SynergyPanel, "TEAM SYNERGIES", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
             BattleView.Lettering(header);
             header.rectTransform.Band(4, PanelHeader, left: Pad, right: Pad);
@@ -417,7 +426,15 @@ namespace HeroHQ.Screens
             StartFrame = rect.gameObject.AddComponent<Image>();
             StartButton = MakeButton(rect.gameObject, StartFrame);
             StartButton.onClick.AddListener(TapStart);
-            BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(6);
+            if (BattleView.Ui("btn_main") != null)
+            {
+                // D1d: one Button with Sprite Swap: btn_main normal, btn_main_off disabled (Strike Force's M3PrimaryButton way).
+                BattleView.SetKit(StartFrame, "btn_main");
+                StartButton.transition = Selectable.Transition.SpriteSwap;
+                StartButton.spriteState = new SpriteState { disabledSprite = BattleView.Ui("btn_main_off") };
+                rect.gameObject.AddComponent<PressShrink>();
+            }
+            else BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(6);
             StartTitle = BattleView.Label("Title", rect, "Start fight", StartSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
             StartTitle.fontStyle = FontStyle.Bold;
             BattleView.Lettering(StartTitle);
@@ -473,11 +490,12 @@ namespace HeroHQ.Screens
                 var id = roster[i];
                 var hero = data.Heroes[id];
                 var rect = Box(hero.Name, RosterBox, (i % 3) * (CardWidth + CardGap), (i / 3) * (CardHeight + CardRowGap), CardWidth, CardHeight);
-                var frame = rect.gameObject.AddComponent<Image>();
-                var button = MakeButton(rect.gameObject, frame);
+                var frame = CardFrame(rect);
+                var button = MakeButton(rect.gameObject, rect.GetComponent<Image>());
+                if (BattleView.Ui("card") != null) rect.gameObject.AddComponent<PressShrink>();   // Q2
                 var group = rect.gameObject.AddComponent<CanvasGroup>();
                 var faceArea = BattleView.Panel("Face", rect, BattleView.Body).rectTransform;
-                faceArea.Inset(5);
+                faceArea.Inset(BattleView.Ui("card") != null ? FrameWidth : 5);
                 var portrait = FaceFor?.Invoke(hero, HeroFace.Shape.Roster);
                 if (portrait != null)
                 {
@@ -485,11 +503,12 @@ namespace HeroHQ.Screens
                     // the name and class line sit on a dark shade at the bottom, as in the redo stills.
                     faceArea.gameObject.AddComponent<RectMask2D>();
                     BattleView.Panel("Picture", faceArea, Color.white, portrait).raycastTarget = false;
-                    var shade = BattleView.Panel("Name shade", faceArea, new Color(0, 0, 0, 0.6f)).rectTransform;
+                    var shade = (BattleView.Ui("name_shade") != null ? BattleView.Kit("Name shade", faceArea, "name_shade", 0, Color.black)
+                                                                       : BattleView.Panel("Name shade", faceArea, new Color(0, 0, 0, 0.6f))).rectTransform;
                     shade.anchorMin = Vector2.zero;
                     shade.anchorMax = new Vector2(1, 0);
                     shade.pivot = new Vector2(0.5f, 0);
-                    shade.sizeDelta = new Vector2(0, 62);
+                    shade.sizeDelta = new Vector2(0, 76);   // under both lines (D1d)
                     shade.anchoredPosition = Vector2.zero;
                 }
 
@@ -498,10 +517,10 @@ namespace HeroHQ.Screens
 
                 var name = BattleView.Label("Name", rect, hero.ShortName, LineSize, Color.white, TextAnchor.MiddleCenter);
                 name.fontStyle = FontStyle.Bold;
-                name.rectTransform.Band(portrait != null ? 104 : 36, portrait != null ? 144 : 86, left: 8, right: 8);
+                name.rectTransform.Band(portrait != null ? 94 : 36, portrait != null ? 132 : 86, left: 10, right: 10);
                 FitOneLine(name, CardWidth - 16);   // "Doc Nefer" at 40 is wider than the card: 32, never below
                 var note = BattleView.Label("Note", rect, "", TagTextSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
-                note.rectTransform.Band(portrait != null ? 140 : 88, portrait != null ? 174 : 136, left: 8, right: 8);
+                note.rectTransform.Band(portrait != null ? 128 : 88, portrait != null ? 162 : 136, left: 10, right: 10);   // inside the frame's inner edge (owner, D1d look)
 
                 var hold = rect.gameObject.AddComponent<Hold>();
                 hold.Started = () => HeroHeld?.Invoke(id);
@@ -529,10 +548,13 @@ namespace HeroHQ.Screens
         // corner at (x, y) in the parent.
         static RectTransform ClassBadge(RectTransform parent, HeroDef hero, float x, float y, Color colour)
         {
-            var badge = BattleView.Panel("Class icon", parent, colour, BattleView.Rounded).rectTransform;
+            var kit = BattleView.Ui("badge_square") != null;
+            var badge = BattleView.Panel("Class icon", parent, colour, kit ? BattleView.Ui("badge_square") : BattleView.Rounded).rectTransform;
             badge.anchorMin = badge.anchorMax = badge.pivot = new Vector2(0, 1);
             badge.sizeDelta = new Vector2(ClassIcon, ClassIcon);
             badge.anchoredPosition = new Vector2(x, -y);
+            var icon = kit && hero.Class != null ? BattleView.Ui("class_" + hero.Class.ToLowerInvariant()) : null;
+            if (icon != null) { BattleView.Panel("Icon", badge, Color.white, icon).rectTransform.Inset(3); return badge; }   // D1d: badge + class icon
             var letter = string.IsNullOrEmpty(hero.Class) ? "?" : hero.Class.Substring(0, 1).ToUpperInvariant();
             BattleView.Label("Letter", badge, letter, 20, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
             return badge;
@@ -589,6 +611,7 @@ namespace HeroHQ.Screens
                 var square = Picker.SquareOf(card.Hero);
                 var held = Picker.Held == card.Hero;
                 card.Frame.color = held ? BattleView.Gold : square != null ? BattleView.Grey : BattleView.Blue;
+                CardLook(card.Frame, held);
                 card.Group.alpha = square != null && !held ? 0.45f : 1;
                 card.Note.text = square ?? data.Classes[data.Heroes[card.Hero].Class].Name;
                 card.Note.color = square != null ? BattleView.Gold : BattleView.MissGrey;
@@ -608,6 +631,13 @@ namespace HeroHQ.Screens
             else StartText.rectTransform.Band(92, StartHeight - 12, 6, 6);
             StartText.color = Picker.CanStart ? Color.white : BattleView.MissGrey;
             StartFrame.color = Picker.CanStart ? BattleView.Green : BattleView.Grey;
+            if (BattleView.Ui("btn_main") != null)
+            {
+                // Sprite Swap: off = not interactable, so Unity draws btn_main_off (a tap did nothing before either).
+                StartFrame.color = Color.white;
+                StartButton.interactable = Picker.CanStart;
+                StartText.color = StartTitle.color = Picker.CanStart ? Navy : BattleView.MissGrey;
+            }
         }
 
         void DrawSlot(Slot slot, IReadOnlyDictionary<string, int> badges)
@@ -626,9 +656,11 @@ namespace HeroHQ.Screens
             {
                 slot.Frame.color = Color.clear;   // still takes the tap
                 slot.Glow.gameObject.SetActive(false);
-                Dashes(slot.Content, new Color(BattleView.Blue.r, BattleView.Blue.g, BattleView.Blue.b, 0.6f));
+                if (BattleView.Ui("card_empty") != null) BattleView.Kit("Empty", slot.Content, "card_empty", 0, Color.clear);   // D1d: not sliced, 155 x 230
+                else Dashes(slot.Content, new Color(BattleView.Blue.r, BattleView.Blue.g, BattleView.Blue.b, 0.6f));
                 slot.Plus = BattleView.Label("Plus", slot.Content, "+", (int)PlusSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.Plus.rectTransform.Band(0, FaceHeight, 0, 0);
+                if (BattleView.Ui("card_empty") != null) slot.Plus.color = Color.clear;   // card_empty draws its own glass plus (D1d)
                 slot.EmptyName = BattleView.Label("Square", slot.Content, slot.Square, TagTextSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.EmptyName.fontStyle = FontStyle.Bold;
                 slot.EmptyName.rectTransform.Band(FaceHeight, SlotHeight, 0, 0);
@@ -641,6 +673,7 @@ namespace HeroHQ.Screens
             var isLit = lit.Contains(hero);
             // T1 (OWNER 2026-11-28): no green frame or glow at rest; a card lights only for a tapped row (white) or when picked up (gold).
             slot.Frame.color = held ? BattleView.Gold : isLit ? Color.white : BattleView.Grey;
+            CardLook(slot.Frame, held);
             slot.Glow.gameObject.SetActive(isLit);
             slot.Glow.color = LitWhite;
             if (held) slot.Rect.anchoredPosition += new Vector2(0, Lift);   // a placed card lifted by a tap rises a little
@@ -649,7 +682,7 @@ namespace HeroHQ.Screens
             faceBox.Band(FrameWidth, FaceHeight, FrameWidth, FrameWidth);
             Face(faceBox, def, 64, FaceFor?.Invoke(def, HeroFace.Shape.Square));
 
-            var band = BattleView.Panel("Name band", slot.Content, BattleView.Body).rectTransform;
+            var band = BattleView.Kit("Name band", slot.Content, "name_shade", 0, BattleView.Body).rectTransform;
             band.Band(FaceHeight, SlotHeight - FrameWidth, FrameWidth, FrameWidth);
             slot.Name = BattleView.Label("Name", band, def.ShortName, TagTextSize, Color.white, TextAnchor.MiddleCenter);
             slot.Name.fontStyle = FontStyle.Bold;
@@ -680,7 +713,8 @@ namespace HeroHQ.Screens
             }
             if (count > 0)
             {
-                slot.CountBack = BattleView.Panel("Bonus strip", slot.Content, BattleView.Green);
+                slot.CountBack = BattleView.Kit("Bonus strip", slot.Content, "strip_green", 0, BattleView.Green);   // D1d: art, not code
+                slot.CountBack.rectTransform.Inset(0);
                 var strip = slot.CountBack.rectTransform;
                 strip.anchorMin = strip.anchorMax = new Vector2(0, 1);
                 strip.pivot = Vector2.zero;
@@ -724,6 +758,25 @@ namespace HeroHQ.Screens
                 Bar(0, y, thick, h);
                 Bar(SlotWidth - thick, y, thick, h);
             }
+        }
+
+        /// <summary>Navy for the word on a gold kit button (UI Kit v2).</summary>
+        public static readonly Color Navy = new Color32(0x14, 0x1E, 0x3C, 0xFF);
+
+        // D1d: a card's look. The rect's own clear image takes the tap; the kit card (steel, or gold when held) is drawn 8 px
+        // bigger on every side, behind the face. Without the kit the old coloured box stays (the returned image).
+        static Image CardFrame(RectTransform rect)
+        {
+            var tap = rect.gameObject.AddComponent<Image>();
+            if (BattleView.Ui("card") == null) return tap;
+            tap.color = Color.clear;
+            return BattleView.Kit("Card", rect, "card", 8, BattleView.Grey);
+        }
+
+        static void CardLook(Image frame, bool held)
+        {
+            if (BattleView.Ui("card") == null || frame.gameObject.name != "Card") return;
+            BattleView.SetKit(frame, held ? "card_gold" : "card");
         }
 
         void DrawLeader()
@@ -791,6 +844,7 @@ namespace HeroHQ.Screens
                 back.color = LitRow == i ? new Color(1, 1, 1, 0.12f) : new Color(1, 1, 1, 0.04f);
                 var button = MakeButton(rect.gameObject, back);
                 button.onClick.AddListener(() => TapRow(index));
+                if (BattleView.Ui("row_frame") != null) BattleView.Kit("Row frame", rect, "row_frame", 0, Color.clear);   // D1d: the row is a well
 
                 // The tag's symbol (its first letter in a disc; the crown on the leader's row), the title, ACTIVE or INACTIVE.
                 var symbol = BattleView.Panel("Symbol", rect, s.Tag == null && s.State != SynergyState.None ? BattleView.Gold : BattleView.Blue,
@@ -823,6 +877,16 @@ namespace HeroHQ.Screens
                 state.fontStyle = FontStyle.Bold;
                 var stateTop = beside ? RowTop : RowTop + titleHeight - RowLead;
                 state.rectTransform.Band(stateTop, stateTop + RowLead, left: RowWidth - StateWidth - Pad, right: Pad);
+                var chip = s.State == SynergyState.Active ? "chip_green" : s.State == SynergyState.Inactive ? "chip_grey" : null;
+                if (chip != null && BattleView.Ui(chip) != null)
+                {
+                    // D1d: ACTIVE / INACTIVE on its chip, the word centred in it, white.
+                    var chipBack = BattleView.Kit("Chip", rect, chip, 0, Color.clear).rectTransform;
+                    chipBack.Band(stateTop, stateTop + RowLead, left: RowWidth - StateWidth - Pad + 4, right: Pad - 4);
+                    chipBack.SetSiblingIndex(state.transform.GetSiblingIndex());
+                    state.alignment = TextAnchor.MiddleCenter;
+                    if (s.State == SynergyState.Active) state.color = Color.white;
+                }
 
                 var words = BattleView.Label("Words", rect, s.Words, LineSize, s.State == SynergyState.Inactive ? BattleView.MissGrey : Color.white, TextAnchor.UpperLeft);
                 words.horizontalOverflow = HorizontalWrapMode.Wrap;

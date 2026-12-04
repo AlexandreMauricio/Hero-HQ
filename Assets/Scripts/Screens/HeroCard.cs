@@ -217,6 +217,12 @@ namespace HeroHQ.Screens
             Centre(frame, Width, Height);
             body = BattleView.Panel("Body", frame, BattleView.Body).rectTransform;
             body.Inset(8);
+            if (BattleView.Ui("panel") != null)
+            {
+                // D1d: THE panel, behind the body (now see-through glass; no live blur, Q1 OWNER).
+                BattleView.Kit("Panel", frame, "panel", 8, BattleView.Body).transform.SetSiblingIndex(0);
+                body.GetComponent<Image>().color = Color.clear;
+            }
             content = BattleView.NewRect("Content", body);
             content.Inset(Pad);
 
@@ -240,6 +246,8 @@ namespace HeroHQ.Screens
 
             var tag = BattleView.Panel("Leader tag", content, BattleView.Gold, BattleView.Rounded);
             tag.type = Image.Type.Sliced;
+            if (BattleView.Ui("tag_slant") != null) BattleView.SetKit(tag, "tag_slant");   // D1d: slanted tag, tinted gold below
+            if (BattleView.Ui("tag_slant") != null) tag.color = BattleView.Gold;
             Place(tag.rectTransform, Inner - 240, 2, 240, 72);
             BattleView.Label("Text", tag.rectTransform, "LEADER", 40, BattleView.Body, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
             LeaderTag = tag.gameObject;
@@ -248,7 +256,7 @@ namespace HeroHQ.Screens
             Place(Subtitle.rectTransform, RightX, 80, RightWidth, 44);
 
             // The Effects strip: a darker band, so "none" and a list both have a place to be.
-            var strip = BattleView.Panel("Effects strip", content, BattleView.Track);
+            var strip = BattleView.Kit("Effects strip", content, "well", 0, BattleView.Track);   // D1d: a well
             Place(strip.rectTransform, RightX, StripTop, RightWidth, StripHeight);
             EffectsText = BattleView.Label("Effects", strip.rectTransform, "", (int)TextSize, Color.white, TextAnchor.MiddleLeft);
             EffectsText.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -262,9 +270,9 @@ namespace HeroHQ.Screens
             var tileWidth = (RightWidth - 3 * TileGap) / 4;
             for (int i = 0; i < 8; i++)
             {
-                var tile = BattleView.Panel("Tile", content, BattleView.Background).rectTransform;
+                var tile = BattleView.Kit("Tile", content, "stat_tile", 0, BattleView.Background).rectTransform;   // D1d: the stat tile (a well)
                 Place(tile, RightX + (i % 4) * (tileWidth + TileGap), TilesTop + (i / 4) * (TileHeight + TileGap), tileWidth, TileHeight);
-                var labelStrip = BattleView.Panel("Label strip", tile, BattleView.Track).rectTransform;
+                var labelStrip = BattleView.Panel("Label strip", tile, BattleView.Ui("stat_tile") != null ? Color.clear : (Color)BattleView.Track).rectTransform;
                 labelStrip.Band(0, 38, left: 0, right: 0);
                 var label = BattleView.Label("Label", labelStrip, "", 32, BattleView.Gold, TextAnchor.MiddleCenter);
                 label.fontStyle = FontStyle.Bold;

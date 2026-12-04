@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HeroHQ.Screens.Editor;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace HeroHQ.Tests
+{
+    // Look pass D1d (03 Architecture 11.1; Hero HQ — UI Kit v2): every row of the art source's kit_manifest.md is in its
+    // folder with its 9-slice border, PPU 200 and import settings; nothing the manifest lacks; none of the 12 old kit
+    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (72).
+    public class KitArtTests
+    {
+        const string Manifest = "../HeroHQ-ArtSource/ui/kit_manifest.md";
+        static readonly Dictionary<string, string> Folders = new Dictionary<string, string>
+            { { "frames", "Assets/Art/UI/Frames" }, { "kit", "Assets/Art/UI/Kit" }, { "icons", "Assets/Art/UI/Icons" } };
+        static readonly string[] Shadowed = { "band", "btn_main", "btn_main_off", "btn_square", "card_empty", "header_tab", "panel",
+                                              "plate", "plate_ready", "row_frame", "stat_tile", "tag_now" };
+
+        struct Row { public string Name, Folder; public Vector4 Border; }
+
+        // Border as Unity stores it: x left, y bottom, z right, w top (the manifest writes left, top, right, bottom).
+        static List<Row> Rows()
+        {
+            var path = Path.Combine(Path.GetDirectoryName(Application.dataPath), Manifest);
+            var rows = new List<Row>();
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var c = line.Split('|').Select(x => x.Trim()).ToArray();
+                if (c.Length < 9 || !Folders.ContainsKey(c[2])) continue;
+                var b = c[5].Length == 0 ? new[] { 0f } : c[5].Split(',').Select(x => float.Parse(x.Trim())).ToArray();
+                if (b.Length == 1) b = new[] { b[0], b[0], b[0], b[0] };
+                rows.Add(new Row { Name = c[1], Folder = Folders[c[2]], Border = new Vector4(b[0], b[3], b[2], b[1]) });
+            }
+            return rows;
+        }
+
+        [Test]
+        public void TheManifest_Has72Rows()
+        {
+            var rows = Rows();
+            Assert.AreEqual(26, rows.Count(r => r.Folder.EndsWith("Frames")));
+            Assert.AreEqual(19, rows.Count(r => r.Folder.EndsWith("Kit")));
+            Assert.AreEqual(27, rows.Count(r => r.Folder.EndsWith("Icons")));
+        }
+
+        [Test]
+        public void EveryRow_ImportsWithItsBorder_Ppu200_NoMipmaps_Bilinear_2048_Astc()
+        {
+            foreach (var row in Rows())
+            {
+                var path = $"{row.Folder}/{row.Name}.png";
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                Assert.IsNotNull(importer, path);
+                Assert.AreEqual(TextureImporterType.Sprite, importer.textureType, path);
+                Assert.AreEqual(SpriteImportMode.Single, importer.spriteImportMode, path);
+                Assert.AreEqual(row.Border, importer.spriteBorder, path + ": border");
+                Assert.AreEqual(200, importer.spritePixelsPerUnit, path + ": PPU 200 (files are 2x reference)");
+                Assert.IsFalse(importer.mipmapEnabled, path);
+                Assert.AreEqual(FilterMode.Bilinear, importer.filterMode, path);
+                Assert.AreEqual(row.Name == "hex_tile" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, importer.wrapMode, path);
+                Assert.AreEqual(2048, importer.maxTextureSize, path);
+                var android = importer.GetPlatformTextureSettings("Android");
+                Assert.IsTrue(android.overridden, path);
+                Assert.AreEqual(row.Folder.EndsWith("Icons") ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6, android.format, path);
+            }
+        }
+
+        [Test]
+        public void TheFolders_HoldNothingTheManifestLacks_AndNoShadowedKitPiece()
+        {
+            var expected = Rows().Select(r => $"{r.Folder}/{r.Name}.png").OrderBy(p => p).ToArray();
+            var found = Folders.Values.SelectMany(f => Directory.GetFiles(f, "*.png")).Select(p => p.Replace(Path.DirectorySeparatorChar, '/')).OrderBy(p => p).ToArray();
+            CollectionAssert.AreEqual(expected, found);
+            foreach (var name in Shadowed) Assert.IsFalse(File.Exists($"{Folders["kit"]}/{name}.png"), name + " must not be in Kit/");
+        }
+
+        [Test]
+        public void TheBuildersList_HoldsExactly72_FramesFirst()
+        {
+            var art = BattleSceneBuilder.UiArt();
+            Assert.AreEqual(72, art.Length);
+            Assert.AreEqual(72, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual("btn_main", art.Take(26).Single(s => s.name == "btn_main").name);
+        }
+    }
+}

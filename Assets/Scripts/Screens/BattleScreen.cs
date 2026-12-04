@@ -38,6 +38,8 @@ namespace HeroHQ.Screens
         public Sprite[] figureArt;
         /// <summary>The eight portraits by hero id (D1c); the faces everywhere are crops of these.</summary>
         public Sprite[] portraitArt;
+        /// <summary>UI kit v2 by file name, frames first (D1d, 03 Architecture 11.1).</summary>
+        public Sprite[] uiArt;
 
         [Tooltip("The FigureLook shader the figures' rims and dimming use (set by BattleSceneBuilder; the scene refers to it so a build carries it).")]
         public Shader figureShader;
@@ -120,6 +122,7 @@ namespace HeroHQ.Screens
         public void BuildView()
         {
             CutIn.LetteringFont = letteringFont;
+            BattleView.SetUiArt(uiArt);
             BattleView.LabelFont = labelFont;   // before the view: the result panel's VICTORY / DEFEAT is made in Build
             View = new BattleView();
             View.ArtFor = FigureLook;
