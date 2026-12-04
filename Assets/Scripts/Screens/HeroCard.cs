@@ -243,7 +243,7 @@ namespace HeroHQ.Screens
             BattleView.Label("Text", tag.rectTransform, "LEADER", 40, BattleView.Body, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
             LeaderTag = tag.gameObject;
 
-            Subtitle = BattleView.Label("Class and traits", content, "", 40, BattleView.HealthColor, TextAnchor.MiddleLeft);
+            Subtitle = BattleView.Label("Class and traits", content, "", 40, HeroFigure.EdgeNavy, TextAnchor.MiddleLeft);   // navy on the light panel (D1b contrast)
             Place(Subtitle.rectTransform, RightX, 80, RightWidth, 44);
 
             // The Effects strip: a darker band, so "none" and a list both have a place to be.

@@ -89,6 +89,19 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void TheBattleScene_HasItsLabelFontSet_AsAPlainFont_ByTheBuilder()
+        {
+            // D1b (03 Architecture 11.1, TD5): Barlow imported as a Unity Font, not a TextMeshPro asset, and set on the scene.
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Font>(BattleSceneBuilder.LabelFontPath), "Barlow is missing or not a Font");
+            WithBattleScene(scene =>
+            {
+                var s = All<BattleScreen>(scene)[0];
+                Assert.IsNotNull(s.labelFont, "the made scene's BattleScreen has no label font: run tools/make-scene.sh");
+                Assert.AreEqual(BattleSceneBuilder.LabelFontPath, AssetDatabase.GetAssetPath(s.labelFont));
+            });
+        }
+
+        [Test]
         public void TheBattleScene_HoldsKalsFigure_AndTheFigureShader_SetByTheBuilder()
         {
             // P2b-09b (03 Architecture 8.11): like the cut-in pictures and the font, the scene refers to the figures and the

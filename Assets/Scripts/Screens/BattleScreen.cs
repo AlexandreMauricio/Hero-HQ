@@ -48,6 +48,9 @@ namespace HeroHQ.Screens
         [Tooltip("The font of the cut-in shout, the name line, RIVAL, VICTORY and DEFEAT: Bangers (set by BattleSceneBuilder; 03 Architecture 8.5). Empty = Unity's built-in font.")]
         public Font letteringFont;
 
+        [Tooltip("The font of every other label and number: Barlow Condensed ExtraBold Italic (set by BattleSceneBuilder; 03 Architecture 11.1 D1b). Empty = Unity's built-in font.")]
+        public Font labelFont;
+
         /// <summary>
         /// The cut-in setting (02 GDD 17.8), kept between runs in PlayerPrefs (a small built-in store of named values that
         /// survives closing the game; 03 Architecture 8.5). <i>First time full, then short</i> until somebody changes it;
@@ -114,7 +117,8 @@ namespace HeroHQ.Screens
         /// and <see cref="TapButton"/>. Public so a test can build it without playing the scene.</summary>
         public void BuildView()
         {
-            CutIn.LetteringFont = letteringFont;   // before the view: the result panel's VICTORY / DEFEAT is made in Build
+            CutIn.LetteringFont = letteringFont;
+            BattleView.LabelFont = labelFont;   // before the view: the result panel's VICTORY / DEFEAT is made in Build
             View = new BattleView();
             View.ArtFor = FigureLook;
             View.FaceFor = FaceOf;

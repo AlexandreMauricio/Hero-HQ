@@ -1229,7 +1229,7 @@ namespace HeroHQ.Screens
             return image;
         }
 
-        /// <summary>A text filling its parent, in Unity's built-in font (nothing to import: P2a-04's note).</summary>
+        /// <summary>A text filling its parent, in the label font (<see cref="LabelFont"/>, Barlow; D1b).</summary>
         internal static Text Label(string name, Transform parent, string text, int size, Color color, TextAnchor anchor)
         {
             var rect = NewRect(name, parent);
@@ -1247,7 +1247,9 @@ namespace HeroHQ.Screens
         }
 
         static Font font;
-        static Font Font => font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+        /// <summary>The label font, Barlow Condensed ExtraBold Italic (look pass D1b, 03 Architecture 11.1); set by BattleScreen before Build. Empty = Unity's built-in font.</summary>
+        internal static Font LabelFont;
+        static Font Font => LabelFont != null ? LabelFont : (font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")));
 
         static Sprite rounded;
         /// <summary>

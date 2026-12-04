@@ -313,7 +313,7 @@ namespace HeroHQ.Screens
             }
 
             Hint = BattleView.Label("Hint", Box("Hint bar", Frame, HintX, HintTop, HintWidth, HintHeight), "", TagTextSize,
-                                    BattleView.MissGrey, TextAnchor.UpperLeft);
+                                    Color.white, TextAnchor.UpperLeft);   // white (D1b contrast)
             Hint.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 

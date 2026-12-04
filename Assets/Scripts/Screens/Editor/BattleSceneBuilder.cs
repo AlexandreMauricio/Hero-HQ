@@ -23,6 +23,8 @@ namespace HeroHQ.Screens.Editor
         public const string FigureShaderPath = "Assets/Art/Shaders/FigureLook.shader";
         /// <summary>The cut-in lettering's font, Bangers (OFL; its licence sits beside it).</summary>
         public const string LetteringFontPath = "Assets/Art/Fonts/Bangers-Regular.ttf";
+        /// <summary>The label and number font, Barlow Condensed ExtraBold Italic (OFL; D1b, TD5: a plain Font, not TextMeshPro).</summary>
+        public const string LabelFontPath = "Assets/Art/Fonts/BarlowCondensed-ExtraBoldItalic.ttf";
 
         [MenuItem("Hero HQ/Make the Battle scene")]
         static void BuildFromMenu()
@@ -60,6 +62,7 @@ namespace HeroHQ.Screens.Editor
             screen.board = Data("board");
             screen.cutInArt = CutInArt();
             screen.letteringFont = LetteringFont();
+            screen.labelFont = LabelFont();
             screen.figureArt = FigureArt();
             screen.figureShader = FigureShader();
             screen.backgroundArt = BackgroundArt();
@@ -117,6 +120,13 @@ namespace HeroHQ.Screens.Editor
 
         /// <summary>Bangers, the cut-in lettering's font (03 Architecture 8.5). Like the pictures, the scene refers to it so
         /// Unity packs it into a build. A font that did not import stops the build.</summary>
+        public static Font LabelFont()
+        {
+            var font = AssetDatabase.LoadAssetAtPath<Font>(LabelFontPath);
+            if (font == null) throw new FileNotFoundException($"{LabelFontPath} is missing or not imported as a Font", LabelFontPath);
+            return font;
+        }
+
         public static Font LetteringFont()
         {
             var font = AssetDatabase.LoadAssetAtPath<Font>(LetteringFontPath);
