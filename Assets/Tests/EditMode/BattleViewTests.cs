@@ -687,6 +687,68 @@ namespace HeroHQ.Tests
 
         // ---- the turn bar (17.4) -------------------------------------------------------------------------------
 
+        // ---- battle fixes B8–B10 (04, D1e build check): with the kit loaded ----------------------------------------------
+
+        static float Luminance(Color c)
+        {
+            float L(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+            return 0.2126f * L(c.r) + 0.7152f * L(c.g) + 0.0722f * L(c.b);
+        }
+
+        void WithKit(System.Action body)
+        {
+            BattleView.SetUiArt(HeroHQ.Screens.Editor.BattleSceneBuilder.UiArt());
+            try
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                root = new GameObject("BattleViewTests kit");
+                view = new BattleView();
+                view.Build(root.transform);
+                body();
+            }
+            finally { BattleView.SetUiArt(null); }
+        }
+
+        [Test]
+        public void B8_TheKitHitChip_HasWhiteWords_AtLeast4Point5To1OnItsNavyFace() => WithKit(() =>
+        {
+            var fight = TestFight();
+            Show(fight);
+            var figure = view.Figures[fight.Enemies[0]];
+            figure.ShowChoosing(true, false, false, 85);
+            Assert.AreEqual("chip_gold", figure.HitChip.GetComponent<UnityEngine.UI.Image>().sprite.name);
+            Assert.AreEqual(Color.white, figure.HitText.color, "white words, as in the v2 still");
+            var contrast = (Luminance(figure.HitText.color) + 0.05f) / (Luminance(BattleView.Body) + 0.05f);
+            Assert.GreaterOrEqual(contrast, 4.5f, "against the chip's navy face (the Body navy)");
+        });
+
+        [Test]
+        public void B9_B10_TheBar_NowTagShowsUnclipped_AndRivalFacesAreCutToADiamond() => WithKit(() =>
+        {
+            var fight = TestFight();
+            Show(fight);
+            fight.AdvanceToChoice();
+            view.ShowBar(fight.PredictTurns((int)fight.Data.Tuning["turn_bar_length"]));
+            var tag = view.NowTag;
+            Assert.IsNotNull(tag, "NOW is drawn");
+            Assert.IsTrue(tag.gameObject.activeInHierarchy);
+            Assert.AreSame(view.Bar[0].Rect, tag.transform.parent, "on the first entry itself, outside the face's mask");
+            Assert.IsNull(tag.GetComponentInParent<UnityEngine.UI.RectMask2D>(), "nothing clips it");
+            foreach (var entry in view.Bar)
+            {
+                var inside = entry.Rect.Find("Inside");
+                var mask = inside.GetComponent<UnityEngine.UI.Mask>();
+                if (entry.Diamond)
+                {
+                    Assert.IsNotNull(mask, $"{entry.Who}: a diamond mask");
+                    StringAssert.Contains("Diamond", inside.GetComponent<UnityEngine.UI.Image>().sprite.texture.name);
+                    Assert.IsNull(inside.GetComponent<UnityEngine.UI.RectMask2D>(), "not the square clip");
+                }
+                else Assert.IsNull(mask, $"{entry.Who}: yours stay round-framed with the square inset clip");
+            }
+            Assert.IsTrue(view.Bar.Any(e => e.Diamond) && view.Bar.Any(e => !e.Diamond), "set-up: both sides in the bar");
+        });
+
         [Test]
         public void TheBar_ShowsPredictTurnsInOrder_NowFirstAndLarger_AStunnedTurnDimmedAndStruckThrough()
         {

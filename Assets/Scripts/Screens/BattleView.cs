@@ -1139,8 +1139,16 @@ namespace HeroHQ.Screens
             var hold = frame.gameObject.AddComponent<Hold>();
             hold.Started = () => HeroHeld?.Invoke(who, true);
             hold.Ended = () => HoldEnded?.Invoke();
-            var inside = Panel("Inside", rect, Body).rectTransform;
+            var insideImage = Panel("Inside", rect, Body);
+            var inside = insideImage.rectTransform;
             inside.Inset(kitFrame != null ? size * 0.14f : 6);
+            // B10: in the rival's diamond frame the inside (and the face) is cut to a diamond, not a square.
+            var diamond = kitFrame != null && !mine;
+            if (diamond)
+            {
+                insideImage.sprite = Diamond;
+                inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            }
 
             // A hero with drawn art shows a face crop over the whole square instead of the letters (the NOW tag and the
             // badge are drawn on top of it); every other hero keeps the two letters.
@@ -1148,7 +1156,7 @@ namespace HeroHQ.Screens
             Image face = null;
             if (faceSprite != null)
             {
-                inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c)
+                if (!diamond) inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c); the diamond's Mask clips it
                 face = Panel("Face picture", inside, Color.white, faceSprite);
             }
             var initials = Label("Initials", inside, Initials(who.Hero.Name),
@@ -1158,17 +1166,6 @@ namespace HeroHQ.Screens
             if (now)
             {
                 initials.rectTransform.Band(0, 90, left: 0, right: 0);
-                var tag = Label("NOW", inside, "NOW", 32, Gold, TextAnchor.MiddleCenter);
-                tag.fontStyle = FontStyle.Bold;
-                tag.rectTransform.Band(84, 124, left: 0, right: 0);
-                if (Ui("tag_now") != null)   // D1e: the kit's NOW tag behind the word
-                {
-                    var back = Kit("NOW tag", inside, "tag_now", 0, Color.clear);
-                    back.rectTransform.Band(84, 124, left: 0, right: 0);
-                    tag.transform.SetAsLastSibling();
-                    tag.color = Color.white;
-                }
-                if (face != null) tag.gameObject.AddComponent<Outline>().effectColor = Color.black;   // readable over the picture
             }
 
             // The side's badge in the top-left corner: a circle for yours, a square turned 45 degrees for the rival.
@@ -1177,6 +1174,22 @@ namespace HeroHQ.Screens
             {
                 var over = Panel("Kit frame", rect, Color.white, kitFrame);
                 over.preserveAspect = true;
+            }
+            if (now)
+            {
+                // B9: NOW on the entry's bottom edge, over the frame (D1e had put it inside the inset, where the mask cut it).
+                var tag = Label("NOW", rect, "NOW", 32, Gold, TextAnchor.MiddleCenter);
+                tag.fontStyle = FontStyle.Bold;
+                tag.rectTransform.Band(size - 40, size, left: 16, right: 16);
+                if (Ui("tag_now") != null)   // the kit's NOW tag behind the word
+                {
+                    var back = Kit("NOW tag", rect, "tag_now", 0, Color.clear);
+                    back.rectTransform.Band(size - 40, size, left: 16, right: 16);
+                    tag.transform.SetAsLastSibling();
+                    tag.color = Color.white;
+                }
+                tag.gameObject.AddComponent<Outline>().effectColor = Color.black;   // readable over the picture
+                NowTag = tag;
             }
 
             var strike = Panel("Struck through", rect, Color.white);
@@ -1448,6 +1461,37 @@ namespace HeroHQ.Screens
                 spiked = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
                 spiked.hideFlags = HideFlags.DontSave;
                 return spiked;
+            }
+        }
+
+        /// <summary>The NOW tag of the turn bar's first entry (null before a bar is shown).</summary>
+        public Text NowTag { get; private set; }
+
+        static Sprite diamond;
+        /// <summary>A white diamond drawn by code: the mask of a face in the rival's diamond turn-bar frame (B10).</summary>
+        internal static Sprite Diamond
+        {
+            get
+            {
+                if (diamond != null) return diamond;
+                const int size = 64;
+                const float half = size / 2f;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    name = "Diamond (made by code)", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                };
+                var pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        var d = Mathf.Abs(x + 0.5f - half) + Mathf.Abs(y + 0.5f - half);
+                        pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(half - d + 0.5f) * 255));
+                    }
+                texture.SetPixels32(pixels);
+                texture.Apply();
+                diamond = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100);
+                diamond.hideFlags = HideFlags.DontSave;
+                return diamond;
             }
         }
 
