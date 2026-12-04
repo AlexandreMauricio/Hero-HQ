@@ -1246,6 +1246,14 @@ namespace HeroHQ.Screens
             return label;
         }
 
+        /// <summary>Puts a title or button word in the lettering font, Bangers (03 Architecture 11.1 D1b: titles and buttons
+        /// keep Bangers, labels and numbers are Barlow). Bangers has no bold, so the style goes back to normal.</summary>
+        internal static Text Lettering(Text text)
+        {
+            if (CutIn.LetteringFont != null) { text.font = CutIn.LetteringFont; text.fontStyle = FontStyle.Normal; }
+            return text;
+        }
+
         static Font font;
         /// <summary>The label font, Barlow Condensed ExtraBold Italic (look pass D1b, 03 Architecture 11.1); set by BattleScreen before Build. Empty = Unity's built-in font.</summary>
         internal static Font LabelFont;

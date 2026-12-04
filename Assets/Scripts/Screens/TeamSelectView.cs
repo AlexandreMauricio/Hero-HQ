@@ -217,6 +217,7 @@ namespace HeroHQ.Screens
             Frame.sizeDelta = new Vector2(FrameWidthPx, FrameHeightPx);
             Title = BattleView.Label("Title", Frame, "PICK YOUR FIVE", 64, Color.white, TextAnchor.MiddleLeft);
             Title.fontStyle = FontStyle.Bold;
+            BattleView.Lettering(Title);
             Title.rectTransform.Band(24, 170, left: Side, right: Side + 200);
             Left = Box("Left column", Frame, RosterX, Top, RosterWidth, RosterHeight);
             Middle = Box("Middle column", Frame, MiddleX, Top, MiddleWidth, MiddleHeight);
@@ -224,6 +225,7 @@ namespace HeroHQ.Screens
             var rosterHeader = BattleView.Label("Header", Box("Roster header", Left, 0, 0, RosterWidth, RosterHeader),
                                                 "YOUR HEROES", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
             rosterHeader.fontStyle = FontStyle.Bold;
+            BattleView.Lettering(rosterHeader);
             RosterCount = BattleView.Label("Count", rosterHeader.rectTransform.parent, "", LineSize, Color.white, TextAnchor.MiddleRight);
             RosterCount.fontStyle = FontStyle.Bold;
             RosterBox = Box("Roster", Left, 0, RosterHeader, RosterWidth, RosterHeight - RosterHeader);
@@ -323,7 +325,7 @@ namespace HeroHQ.Screens
             BattleView.Panel("Back", tab, BattleView.Body, BattleView.Rounded).type = Image.Type.Sliced;
             var text = BattleView.Label(name, tab, words, LineSize, Color.white, TextAnchor.MiddleCenter);
             text.fontStyle = FontStyle.Bold;
-            return text;
+            return BattleView.Lettering(text);
         }
 
         void BuildLeaderPanel()
@@ -332,7 +334,7 @@ namespace HeroHQ.Screens
             BattleView.Panel("Edge", LeaderPanel, BattleView.Grey);
             BattleView.Panel("Body", LeaderPanel, BattleView.Body).rectTransform.Inset(4);
             var header = BattleView.Label("Header", LeaderPanel, "SQUAD LEADER", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
-            header.fontStyle = FontStyle.Bold;
+            BattleView.Lettering(header);
             header.rectTransform.Band(4, PanelHeader, left: Pad, right: Pad);
 
             LeaderSpot = Box("Leader spot", LeaderPanel, SkillMargin, SpotTop, SpotSize, SpotSize);
@@ -351,8 +353,7 @@ namespace HeroHQ.Screens
 
             LeaderTag = Box("LEADER tag", LeaderPanel, textX, SpotTop + 52, 130, 36);
             BattleView.Panel("Back", LeaderTag, BattleView.Gold, BattleView.Rounded).type = Image.Type.Sliced;
-            var tagText = BattleView.Label("Text", LeaderTag, "LEADER", 28, BattleView.Body, TextAnchor.MiddleCenter);
-            tagText.fontStyle = FontStyle.Bold;
+            var tagText = BattleView.Lettering(BattleView.Label("Text", LeaderTag, "LEADER", 28, BattleView.Body, TextAnchor.MiddleCenter));
 
             LeaderHint = BattleView.Label("Drag here", LeaderPanel, "Drag a hero here to lead", TagTextSize, BattleView.Gold, TextAnchor.MiddleLeft);
             LeaderHint.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -373,7 +374,7 @@ namespace HeroHQ.Screens
             BattleView.Panel("Edge", SynergyPanel, BattleView.Grey);
             BattleView.Panel("Body", SynergyPanel, BattleView.Body).rectTransform.Inset(4);
             var header = BattleView.Label("Header", SynergyPanel, "TEAM SYNERGIES", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
-            header.fontStyle = FontStyle.Bold;
+            BattleView.Lettering(header);
             header.rectTransform.Band(4, PanelHeader, left: Pad, right: Pad);
 
             var viewport = BattleView.NewRect("Viewport", SynergyPanel);
@@ -419,9 +420,11 @@ namespace HeroHQ.Screens
             BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(6);
             StartTitle = BattleView.Label("Title", rect, "Start fight", StartSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
             StartTitle.fontStyle = FontStyle.Bold;
+            BattleView.Lettering(StartTitle);
             StartTitle.rectTransform.Band(12, 92, 6, 6);
             StartText = BattleView.Label("Label", rect, "", StartSize, Color.white, TextAnchor.MiddleCenter);
             StartText.fontStyle = FontStyle.Bold;
+            BattleView.Lettering(StartText);
         }
 
         // ---- showing ------------------------------------------------------------------------------------------------
