@@ -25,15 +25,15 @@ namespace HeroHQ.Screens
         public const float BaseHeight = 330, BodyShare = 0.38f;
         /// <summary>The compact plate (02 GDD 17.3.1, OWNER 2026-12-04 "B: compact bars"; D1e): no box, no words, one size near
         /// and far, 132 x 58 with its bottom (the charge line's) 34 px above the head.</summary>
-        public const float PlateWidth = 132, PlateHeight = 58, PlateGap = 34;
+        public const float PlateWidth = 132, PlateHeight = 22, PlateGap = 34;
         /// <summary>Plate rows, down from its top: effect icons 0–32, 4 px gap, Health bar 36–50, 2 px gap, charge line 52–58.</summary>
-        public const float IconsTop = 0, HealthTop = 36, HealthBottom = 50, ChargeTop = 52, ChargeBottom = 58;
+        public const float HealthTop = 0, HealthBottom = 14, ChargeTop = 16, ChargeBottom = 22;
         /// <summary>The Health bar's ten cells, 12 x 14 with 1 px gaps (a cell is 10 % of max Health).</summary>
         public const int Cells = 10;
         public const float CellWidth = 12, CellGap = 1;
         /// <summary>The "+N" on the third icon: white bold, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
         public const int TextSize = 32, MoreSize = 24;
-        /// <summary>The effect icons (three slots of 32 px, 4 px apart, from the plate's outer end), the crown (24 px) and the hit chip.</summary>
+        /// <summary>The effect icons (three slots of 32 px, 4 px apart, after the bar.s inner end, B7 option A), the crown (24 px) and the hit chip.</summary>
         public const float IconSize = 32, IconGap = 4, CrownSize = 24, HitChipWidth = 156, HitChipHeight = 38;
         /// <summary>Three slots; with four or more effects the third reads "+N" (17.3.1).</summary>
         public const int MaxIcons = 3;
@@ -219,15 +219,21 @@ namespace HeroHQ.Screens
             // icon row's free inner corner, so it never covers an icon. Off unless told.
             var crown = BattleView.Panel("Crown", plate, BattleView.Gold, BattleView.Ui("crown") ?? BattleView.Spiked);
             if (BattleView.Ui("crown") != null) crown.color = Color.white;
-            crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(mine ? 1 : 0, 1);
-            crown.rectTransform.pivot = new Vector2(mine ? 1 : 0, 1);
+            // B7 option A (OWNER 2026-12-04): before the bar's outer end, 4 px gap, centred on the strip.
+            crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(mine ? 0 : 1, 0.5f);
+            crown.rectTransform.pivot = new Vector2(mine ? 1 : 0, 0.5f);
             crown.rectTransform.sizeDelta = new Vector2(CrownSize, CrownSize);
-            crown.rectTransform.anchoredPosition = new Vector2(0, -(HealthTop - CrownSize) / 2);
+            crown.rectTransform.anchoredPosition = new Vector2(mine ? -IconGap : IconGap, 0);
             Crown = crown.gameObject;
             Crown.SetActive(false);
 
             iconRow = BattleView.NewRect("Effect icons", plate);
-            iconRow.Band(IconsTop, IconsTop + IconSize, left: 0, right: 0);
+            // B7 option A: the icons sit after the bar's inner end (right on yours), centred on the strip.
+            iconRow.anchorMin = new Vector2(mine ? 1 : 0, 0);
+            iconRow.anchorMax = new Vector2(mine ? 1 : 0, 1);
+            iconRow.pivot = new Vector2(mine ? 0 : 1, 0.5f);
+            iconRow.sizeDelta = Vector2.zero;
+            iconRow.anchoredPosition = Vector2.zero;
 
             ShowHealth(who.MaxHealth, who.MaxHealth, 0);   // a fight starts at full Health and no charge (reading R22)
             ShowCharge(0);
@@ -432,7 +438,7 @@ namespace HeroHQ.Screens
         public void ShowCrown(bool leader) => Crown.SetActive(leader);
 
         /// <summary>
-        /// The effect icons (02 GDD 17.3.1, D1e), in the order the effects were put on, from the plate's outer end: the kit's
+        /// The effect icons (02 GDD 17.3.1, D1e), in the order the effects were put on, after the bar.s inner end (B7 option A): the kit's
         /// rounded green frame for a buff, spiked red for a bad effect (a shape, not only a colour), the effect's picture inside.
         /// Up to three slots; with four or more effects the third reads "+N" (24 px, OWNER 2026-12-04), N being the effects
         /// not shown. No turns-left digit on the plate (OWNER 2026-12-04): the hero card has the turns and the words.
@@ -496,14 +502,15 @@ namespace HeroHQ.Screens
             return new Icon { Rect = rect, Frame = frame, Mark = mark };
         }
 
-        // An icon IconSize square, against the row's top, fromOuter px in from the plate's outer end (left on yours).
+        // An icon IconSize square, centred on the strip, fromOuter px past the first slot, outward from the bar.s inner end.
         void Place(RectTransform rect, float fromOuter)
         {
-            var outer = facing > 0 ? 0f : 1f;
-            rect.anchorMin = rect.anchorMax = new Vector2(outer, 1);
-            rect.pivot = new Vector2(outer, 1);
+            // fromOuter counts from the bar's inner end (B7 option A): the first icon 4 px after the bar, then outward.
+            var start = facing > 0 ? 0f : 1f;
+            rect.anchorMin = rect.anchorMax = new Vector2(start, 0.5f);
+            rect.pivot = new Vector2(start, 0.5f);
             rect.sizeDelta = new Vector2(IconSize, IconSize);
-            rect.anchoredPosition = new Vector2(facing * fromOuter, 0);
+            rect.anchoredPosition = new Vector2(facing * (IconGap + fromOuter), 0);
         }
 
         // ---- the movements (P2b-04; 02 GDD 17.6) -----------------------------------------------------------------------------
