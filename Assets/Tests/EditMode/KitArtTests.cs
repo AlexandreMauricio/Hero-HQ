@@ -81,8 +81,8 @@ namespace HeroHQ.Tests
         public void TheBuildersList_HoldsExactly72_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt();
-            Assert.AreEqual(72, art.Length);
-            Assert.AreEqual(72, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual(72 + 2, art.Length, "the manifest's 72 and the two L2 crests");
+            Assert.AreEqual(74, art.Select(s => s.name).Distinct().Count());
             Assert.AreEqual("btn_main", art.Take(26).Single(s => s.name == "btn_main").name);
         }
     }

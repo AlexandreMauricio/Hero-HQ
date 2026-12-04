@@ -113,7 +113,7 @@ namespace HeroHQ.Tests
         public void APlacedHero_IsDimmedInTheRoster_WithTheirSquaresName_AndACheck_AndStandsOnTheirCard()
         {
             View.TapRoster("kal");
-            Assert.AreEqual("card_gold", CardOf("kal").Frame.sprite.name, "held: the gold card (D1d)");
+            Assert.AreEqual(BattleView.Gold, CardOf("kal").Frame.color, "held: the ring turns gold (L2 round look)");
             View.TapSlot("B5");
 
             var kal = CardOf("kal");
@@ -616,7 +616,7 @@ namespace HeroHQ.Tests
             Assert.AreSame(screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Square), kalFace.Find("Picture").GetComponent<Image>().sprite);
             Assert.IsNotNull(View.LeaderSpot.Find("Face/Face/Picture"), "and the leader spot while Skipjack leads");
             foreach (var card in View.Cards)
-                Assert.AreSame(screen.FaceOf(Real().Heroes[card.Hero], HeroFace.Shape.Roster), card.Rect.Find("Face/Picture").GetComponent<Image>().sprite, card.Hero);
+                Assert.AreSame(screen.FaceOf(Real().Heroes[card.Hero], HeroFace.Shape.Square), card.Rect.Find("Face/Circle/Picture").GetComponent<Image>().sprite, card.Hero);
         }
 
         // The inset rule (D1c, owner's leader note): every face picture sits under a RectMask2D and inside it, at 1920 and 2340.

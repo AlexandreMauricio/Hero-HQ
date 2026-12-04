@@ -47,6 +47,7 @@ namespace HeroHQ.Screens
         /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the crown, the "+".</summary>
         public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CrownSize = 44, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
+        public const float Ring = 134, RingRim = 18, RingTop = 2, CrestSize = 150;
         public const float SquareTabWidth = 84, SquareTabHeight = 40, LevelWidth = 66, LevelHeight = 28, StarSize = 16;
         public const float StripWidth = 150, StripHeight = 36, ShieldWidth = 32, ShieldHeight = 38;
         /// <summary>
@@ -491,31 +492,28 @@ namespace HeroHQ.Screens
                 var id = roster[i];
                 var hero = data.Heroes[id];
                 var rect = Box(hero.Name, RosterBox, (i % 3) * (CardWidth + CardGap), (i / 3) * (CardHeight + CardRowGap), CardWidth, CardHeight);
-                var frame = CardFrame(rect);
-                var button = MakeButton(rect.gameObject, rect.GetComponent<Image>());
-                if (BattleView.Ui("card") != null) rect.gameObject.AddComponent<PressShrink>();   // Q2
+                // L2 look (owner, 2026-12-04, "nothing close to the Gemini concept"): a round portrait in a ring, no card
+                // behind it; LVL tag on the ring's top, class badge on its left shoulder, the check on its right; the name in
+                // Bangers and the class word under it. The touch area is still the whole 144 x 176 cell.
+                var frame = rect.gameObject.AddComponent<Image>();
+                frame.color = Color.clear;
+                var button = MakeButton(rect.gameObject, frame);
+                rect.gameObject.AddComponent<PressShrink>();   // Q2
                 var group = rect.gameObject.AddComponent<CanvasGroup>();
-                var faceArea = BattleView.Panel("Face", rect, BattleView.Body).rectTransform;
-                faceArea.Inset(BattleView.Ui("card") != null ? FrameWidth : 5);
-                var portrait = FaceFor?.Invoke(hero, HeroFace.Shape.Roster);
-                if (portrait != null)
-                {
-                    // D1c: the portrait fills the card inside its frame (a RectMask2D at the inner edge, the inset rule);
-                    // the name and class line sit on a dark shade at the bottom, as in the redo stills.
-                    faceArea.gameObject.AddComponent<RectMask2D>();
-                    BattleView.Panel("Picture", faceArea, Color.white, portrait).raycastTarget = false;
-                    var shade = (BattleView.Ui("name_shade") != null ? BattleView.Kit("Name shade", faceArea, "name_shade", 0, Color.black)
-                                                                       : BattleView.Panel("Name shade", faceArea, new Color(0, 0, 0, 0.6f))).rectTransform;
-                    shade.anchorMin = Vector2.zero;
-                    shade.anchorMax = new Vector2(1, 0);
-                    shade.pivot = new Vector2(0.5f, 0);
-                    shade.sizeDelta = new Vector2(0, 76);   // under both lines (D1d)
-                    shade.anchoredPosition = Vector2.zero;
-                }
 
-                // L2 option B (OWNER): "LVL 1" on the portrait's top edge, centred, with one gold star (look only; growth parked).
-                var level = Box("Level", rect, (CardWidth - LevelWidth) / 2, FrameWidth + 2, LevelWidth, LevelHeight);
-                BattleView.Kit("Back", level, "tag_pill", 0, BattleView.Body).color = BattleView.Body;   // between the class icon and the check
+                var faceArea = Box("Face", rect, (CardWidth - Ring) / 2 + RingRim, RingTop + RingRim, Ring - 2 * RingRim, Ring - 2 * RingRim);
+                faceArea.gameObject.AddComponent<RectMask2D>();   // the inset rule (D1c): never past the ring's inner edge
+                var circle = BattleView.Panel("Circle", faceArea, Color.white, BattleView.Rounded);   // an exact circle at the ring's inner edge (owner: faces stuck out of the disc mask)
+                circle.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+                circle.color = BattleView.Body;
+                var portrait = FaceFor?.Invoke(hero, HeroFace.Shape.Square);
+                if (portrait != null) BattleView.Panel("Picture", circle.rectTransform, Color.white, portrait).raycastTarget = false;
+                var ring = Box("Ring", rect, (CardWidth - Ring) / 2, RingTop, Ring, Ring);
+                var ringImage = BattleView.Kit("Ring", ring, "frame_round", 0, BattleView.Blue);
+
+                // L2 option B (OWNER): "LVL 1" on the ring's top edge with one gold star (look only; growth parked).
+                var level = Box("Level", rect, (CardWidth - LevelWidth) / 2, RingTop - 6, LevelWidth, LevelHeight);
+                BattleView.Kit("Back", level, "tag_pill", 0, BattleView.Body).color = BattleView.Body;
                 var levelText = BattleView.Label("Text", level, LevelWords, 18, Color.white, TextAnchor.MiddleLeft);
                 levelText.fontStyle = FontStyle.Bold;
                 levelText.rectTransform.offsetMin = new Vector2(7, 0);
@@ -527,15 +525,20 @@ namespace HeroHQ.Screens
                     star.anchoredPosition = new Vector2(-6 - s * (StarSize + 2), 0);
                 }
 
-                var classIcon = ClassBadge(rect, hero, 10, 10, BattleView.Blue);
+                var classIcon = ClassBadge(rect, hero, 6, RingTop + 4, BattleView.Blue);
                 var check = CheckMark(rect);
 
-                var name = BattleView.Label("Name", rect, hero.ShortName, LineSize, Color.white, TextAnchor.MiddleCenter);
-                name.fontStyle = FontStyle.Bold;
-                name.rectTransform.Band(portrait != null ? 94 : 36, portrait != null ? 132 : 86, left: 10, right: 10);
-                FitOneLine(name, CardWidth - 16);   // "Doc Nefer" at 40 is wider than the card: 32, never below
-                var note = BattleView.Label("Note", rect, "", TagTextSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
-                note.rectTransform.Band(portrait != null ? 128 : 88, portrait != null ? 162 : 136, left: 10, right: 10);   // inside the frame's inner edge (owner, D1d look)
+                var name = BattleView.Lettering(BattleView.Label("Name", rect, hero.ShortName, LineSize, Color.white, TextAnchor.MiddleCenter));
+                name.rectTransform.Band(RingTop + Ring - 8, RingTop + Ring + 24, left: 0, right: 0);
+                name.fontSize = 32;
+                if (name.preferredWidth > CardWidth - 4) name.fontSize = 28;
+                var outline = name.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0, 0, 0, 0.85f);
+                outline.effectDistance = new Vector2(2, -2);
+                var note = BattleView.Label("Note", rect, "", 26, BattleView.MissGrey, TextAnchor.MiddleCenter);
+                note.rectTransform.Band(RingTop + Ring + 20, CardHeight + 4, left: 0, right: 0);
+                note.color = new Color(0.82f, 0.86f, 0.95f);
+                note.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
 
                 var hold = rect.gameObject.AddComponent<Hold>();
                 hold.Started = () => HeroHeld?.Invoke(id);
@@ -553,7 +556,8 @@ namespace HeroHQ.Screens
 
                 cards.Add(new Card
                 {
-                    Hero = id, Rect = rect, Button = button, Frame = frame, Name = name, Note = note, ClassIcon = classIcon.gameObject,
+                    Hero = id, Rect = rect, Button = button, Frame = ringImage,   // the ring takes the held / placed tint
+                     Name = name, Note = note, ClassIcon = classIcon.gameObject,
                     Check = check, Group = group, Hold = hold, Drag = drag,
                 });
             }
@@ -625,11 +629,11 @@ namespace HeroHQ.Screens
             {
                 var square = Picker.SquareOf(card.Hero);
                 var held = Picker.Held == card.Hero;
-                card.Frame.color = held ? BattleView.Gold : square != null ? BattleView.Grey : BattleView.Blue;
+                card.Frame.color = held ? BattleView.Gold : square != null ? BattleView.Grey : BattleView.LightBlue;
                 CardLook(card.Frame, held);
                 card.Group.alpha = square != null && !held ? 0.45f : 1;
                 card.Note.text = square ?? data.Classes[data.Heroes[card.Hero].Class].Name;
-                card.Note.color = square != null ? BattleView.Gold : BattleView.MissGrey;
+                card.Note.color = square != null ? BattleView.Gold : new Color(0.82f, 0.86f, 0.95f);   // L2 look: the class word reads on the background
                 card.Note.fontStyle = square != null ? FontStyle.Bold : FontStyle.Normal;
                 card.Check.SetActive(square != null);
             }
@@ -671,11 +675,22 @@ namespace HeroHQ.Screens
             {
                 slot.Frame.color = Color.clear;   // still takes the tap
                 slot.Glow.gameObject.SetActive(false);
-                if (BattleView.Ui("card_empty") != null) BattleView.Kit("Empty", slot.Content, "card_empty", 0, Color.clear);   // D1d: not sliced, 155 x 230
+                if (BattleView.Ui("card") != null)
+                {
+                    // L2 look (g2): an empty square is the same steel card as a placed one over dark navy glass; the dim crest says "empty".
+                    BattleView.Panel("Glass", slot.Content, new Color(0.05f, 0.08f, 0.18f, 1f)).rectTransform.Inset(FrameWidth);
+                    BattleView.Kit("Empty", slot.Content, "card", 8, Color.clear);
+                }
                 else Dashes(slot.Content, new Color(BattleView.Blue.r, BattleView.Blue.g, BattleView.Blue.b, 0.6f));
                 slot.Plus = BattleView.Label("Plus", slot.Content, "+", (int)PlusSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.Plus.rectTransform.Band(0, FaceHeight, 0, 0);
                 if (BattleView.Ui("card_empty") != null) slot.Plus.color = Color.clear;   // card_empty draws its own glass plus (D1d)
+                if (BattleView.Ui("crest") != null)
+                {
+                    // L2 (OWNER "Yes, use crests"; g2): a gold winged crest, dimmer than a placed card, so the square still reads as empty.
+                    var crest = Box("Crest", slot.Content, (SlotWidth - CrestSize) / 2, (FaceHeight - CrestSize) / 2 + 4, CrestSize, CrestSize);
+                    BattleView.Panel("Crest", crest, new Color(1, 1, 1, 0.8f), BattleView.Ui("crest")).preserveAspect = true;
+                }
                 slot.EmptyName = BattleView.Label("Square", slot.Content, slot.Square, TagTextSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.EmptyName.fontStyle = FontStyle.Bold;
                 // L2 (OWNER): the square's name on a small tab at the card's foot, as in the Gemini picture.
@@ -815,6 +830,11 @@ namespace HeroHQ.Screens
                 var empty = BattleView.Panel("Empty", spotFace, BattleView.Body);   // dark inside the gold frame, so the spot reads as a slot
                 var plus = BattleView.Label("Plus", empty.rectTransform, "+", (int)PlusSize, BattleView.Gold, TextAnchor.MiddleCenter);
                 plus.fontStyle = FontStyle.Bold;
+                if (BattleView.Ui("crest_leader") != null)
+                {
+                    plus.color = Color.clear;   // L2 (g2): the crown crest takes the plus's place
+                    BattleView.Panel("Crest", empty.rectTransform, Color.white, BattleView.Ui("crest_leader")).preserveAspect = true;
+                }
                 LeaderName.text = "No leader yet";
                 FitOneLine(LeaderName, RightWidth - 3 * SkillMargin - SpotSize);
                 LeaderName.color = BattleView.MissGrey;
