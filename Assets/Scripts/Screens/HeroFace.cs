@@ -12,20 +12,22 @@ namespace HeroHQ.Screens
     public static class HeroFace
     {
         /// <summary>The two shapes: <see cref="Square"/> for the bar, the corner and team select, <see cref="Tall"/> for the card's portrait slot.</summary>
-        public enum Shape { Square, Tall }
+        public enum Shape { Square, Tall, Roster }
 
         /// <summary>A hero's two crop boxes, in pixels of the picture, counted from its top-left corner.</summary>
         public readonly struct CropBoxes
         {
-            public CropBoxes(RectInt square, RectInt tall)
+            public CropBoxes(RectInt square, RectInt tall, RectInt roster)
             {
+                Roster = roster;
                 Square = square;
                 Tall = tall;
             }
 
             public RectInt Square { get; }
             public RectInt Tall { get; }
-            public RectInt Of(Shape shape) => shape == Shape.Square ? Square : Tall;
+            public RectInt Roster { get; }
+            public RectInt Of(Shape shape) => shape == Shape.Square ? Square : shape == Shape.Tall ? Tall : Roster;
         }
 
         /// <summary>The size of every portrait (D1c); the boxes below were measured on it (tested).</summary>
@@ -35,9 +37,9 @@ namespace HeroHQ.Screens
         /// The crop boxes, the same for all eight portraits: every portrait has its eyes at (320, 300) (the art source's
         /// <c>portrait_report.txt</c>). <b>Square</b> is the face box of <c>make_portrait.py</c> (120, 100)–(520, 500), the
         /// crop sheet's 160 and 120 squares. <b>Tall</b> is the card's portrait slot shape (234 x 414 inside its frame): the
-        /// whole height, 542 wide, centred.
+        /// whole height, 542 wide, centred. <b>Roster</b> is the crop sheet's 144 x 176 card: the whole width, 782 tall.
         /// </summary>
-        public static readonly CropBoxes Boxes = new CropBoxes(new RectInt(120, 100, 400, 400), new RectInt(49, 0, 542, 960));
+        public static readonly CropBoxes Boxes = new CropBoxes(new RectInt(120, 100, 400, 400), new RectInt(49, 0, 542, 960), new RectInt(0, 0, 640, 782));
 
         static readonly Dictionary<(Sprite, Shape), Sprite> cache = new Dictionary<(Sprite, Shape), Sprite>();
 

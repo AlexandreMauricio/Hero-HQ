@@ -476,17 +476,32 @@ namespace HeroHQ.Screens
                 var frame = rect.gameObject.AddComponent<Image>();
                 var button = MakeButton(rect.gameObject, frame);
                 var group = rect.gameObject.AddComponent<CanvasGroup>();
-                BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(5);
+                var faceArea = BattleView.Panel("Face", rect, BattleView.Body).rectTransform;
+                faceArea.Inset(5);
+                var portrait = FaceFor?.Invoke(hero, HeroFace.Shape.Roster);
+                if (portrait != null)
+                {
+                    // D1c: the portrait fills the card inside its frame (a RectMask2D at the inner edge, the inset rule);
+                    // the name and class line sit on a dark shade at the bottom, as in the redo stills.
+                    faceArea.gameObject.AddComponent<RectMask2D>();
+                    BattleView.Panel("Picture", faceArea, Color.white, portrait).raycastTarget = false;
+                    var shade = BattleView.Panel("Name shade", faceArea, new Color(0, 0, 0, 0.6f)).rectTransform;
+                    shade.anchorMin = Vector2.zero;
+                    shade.anchorMax = new Vector2(1, 0);
+                    shade.pivot = new Vector2(0.5f, 0);
+                    shade.sizeDelta = new Vector2(0, 62);
+                    shade.anchoredPosition = Vector2.zero;
+                }
 
                 var classIcon = ClassBadge(rect, hero, 10, 10, BattleView.Blue);
                 var check = CheckMark(rect);
 
                 var name = BattleView.Label("Name", rect, hero.ShortName, LineSize, Color.white, TextAnchor.MiddleCenter);
                 name.fontStyle = FontStyle.Bold;
-                name.rectTransform.Band(36, 86, left: 8, right: 8);
+                name.rectTransform.Band(portrait != null ? 104 : 36, portrait != null ? 144 : 86, left: 8, right: 8);
                 FitOneLine(name, CardWidth - 16);   // "Doc Nefer" at 40 is wider than the card: 32, never below
                 var note = BattleView.Label("Note", rect, "", TagTextSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
-                note.rectTransform.Band(88, 136, left: 8, right: 8);
+                note.rectTransform.Band(portrait != null ? 140 : 88, portrait != null ? 174 : 136, left: 8, right: 8);
 
                 var hold = rect.gameObject.AddComponent<Hold>();
                 hold.Started = () => HeroHeld?.Invoke(id);
