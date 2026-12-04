@@ -227,6 +227,7 @@ namespace HeroHQ.Screens
             Place(Portrait, 0, 0, PortraitWidth, HeaderHeight);
             var inside = BattleView.Panel("Inside", Portrait, BattleView.Background).rectTransform;
             inside.Inset(8);
+            inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c): the portrait stops at the frame's inner edge
             PortraitFace = BattleView.Panel("Face", inside, Color.white);
             PortraitFace.gameObject.SetActive(false);
             PortraitLetters = BattleView.Label("Letters", inside, "", 120, Color.white, TextAnchor.MiddleCenter);

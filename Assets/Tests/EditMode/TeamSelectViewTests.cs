@@ -37,6 +37,7 @@ namespace HeroHQ.Tests
             root = new GameObject("TeamSelectViewTests");
             screen = root.AddComponent<BattleScreen>();
             screen.cutInArt = BattleSceneBuilder.CutInArt();
+            screen.portraitArt = BattleSceneBuilder.PortraitArt();
             screen.BuildView();
             screen.Data = Real();
             screen.ShowTeamSelect();
@@ -586,18 +587,34 @@ namespace HeroHQ.Tests
             Assert.IsNotNull(View.LeaderSpot.Find("Face/Face"), "the leader spot's face");
         }
 
-        // Hero-card fast lane (OWNER 2026-11-20): Kal's face crop in team select's one Face method; the other seven keep letters.
+        // D1c (03 Architecture 11.1): every hero's slot card shows their portrait crop, never letters.
         [Test]
-        public void KalsFace_IsHisCrop_OnTheSlotCard_TheOthersShowLetters()
+        public void EverySlotCard_ShowsItsHerosPortraitCrop_AndNoLetters()
         {
-            PlaceGreekStrike();   // Kal on B5, Skipjack on B1 (the leader)
+            PlaceGreekStrike();
+            foreach (var slot in View.Slots.Values.Where(s => s.Content.Find("Face box/Face") != null))
+            {
+                var face = slot.Content.Find("Face box/Face");
+                Assert.IsNotNull(face.Find("Picture"), slot.Square);
+                Assert.IsNull(face.Find("Initials"), slot.Square);
+            }
             var kalFace = SlotOf("kal").Content.Find("Face box/Face");
-            Assert.IsNotNull(kalFace.Find("Picture"), "Kal's slot card shows a picture ...");
             Assert.AreSame(screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Square), kalFace.Find("Picture").GetComponent<Image>().sprite);
-            Assert.IsNull(kalFace.Find("Initials"), "... and no letters");
-            Assert.IsNotNull(SlotOf("skipjack").Content.Find("Face box/Face/Initials"), "another hero keeps letters");
-            Assert.IsNull(SlotOf("skipjack").Content.Find("Face box/Face/Picture"));
-            Assert.IsNotNull(View.LeaderSpot.Find("Face/Face/Initials"), "and so does the leader spot while Skipjack leads");
+            Assert.IsNotNull(View.LeaderSpot.Find("Face/Face/Picture"), "and the leader spot while Skipjack leads");
+        }
+
+        // The inset rule (D1c, owner's leader note): every face picture sits under a RectMask2D and inside it, at 1920 and 2340.
+        [TestCase(1920f)]
+        [TestCase(2340f)]
+        public void EveryFacePicture_StaysInsideItsMask(float width)
+        {
+            PlaceGreekStrike();
+            var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
+            canvas.sizeDelta = new Vector2(width, 1080);
+            Canvas.ForceUpdateCanvases();
+            var pictures = View.Root.GetComponentsInChildren<RectTransform>(true).Where(r => r.name == "Picture").ToArray();
+            Assert.Greater(pictures.Length, 0);
+            foreach (var picture in pictures) PortraitArtTests.AssertInsideItsMask(picture, $"{picture.parent.name} at {width}");
         }
 
         [Test]

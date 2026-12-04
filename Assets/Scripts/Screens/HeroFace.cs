@@ -1,22 +1,13 @@
 using System.Collections.Generic;
-using HeroHQ.Rules.Data;
 using UnityEngine;
 
 namespace HeroHQ.Screens
 {
     /// <summary>
-    /// A hero's face for the small pictures (hero-card fast lane, OWNER 2026-11-20, 02 GDD 17.1.1; 03 Architecture 8.10): where a
-    /// hero has drawn art, the card's portrait, the turn-bar entries, the acting corner and team select's faces show a
-    /// <b>crop of that picture</b> instead of the hero's two letters. Nothing new is drawn: the crop is cut from the hero's
-    /// <b>cut-in drawing</b> (<c>Assets/Art/CutIns/kal.png</c>, heroes.json's <c>cutin.drawing</c>) with no copy of the file made.
-    ///
-    /// Why the cut-in drawing and not the board figure (<c>Assets/Art/Figures/kal.png</c>): it is the same character, but the
-    /// figure is 640 px tall and Kal's head in it only 140 px across, which would be stretched about 1.7 times on the
-    /// card's portrait; in the cut-in drawing (1776 x 1920) the head is about 300 px across, so every use here shrinks the
-    /// picture and stays sharp.
-    ///
-    /// <b>The crop boxes are the numbers below and nowhere else.</b> A hero with no entry in <see cref="Boxes"/> keeps its
-    /// letters, so a new hero's face is one more line here once the drawing exists.
+    /// A hero's face for the small pictures (hero-card fast lane, OWNER 2026-11-20; look pass D1c, 03 Architecture 11.1):
+    /// the card's portrait, the turn-bar entries, the acting corner and team select's faces show a <b>crop of the hero's
+    /// portrait</b> (<c>Assets/Art/Portraits/&lt;id&gt;.png</c>, 640 x 960). No portrait: the hero keeps their letters.
+    /// Where a face is drawn, it sits inside a <c>RectMask2D</c> at its frame's inner edge, never past it (the inset rule).
     /// </summary>
     public static class HeroFace
     {
@@ -37,34 +28,25 @@ namespace HeroHQ.Screens
             public RectInt Of(Shape shape) => shape == Shape.Square ? Square : Tall;
         }
 
-        /// <summary>The size of the picture the boxes below were measured on; a re-import at another size must be measured again (tested).</summary>
-        public const int PictureWidth = 1776, PictureHeight = 1920;
+        /// <summary>The size of every portrait (D1c); the boxes below were measured on it (tested).</summary>
+        public const int PictureWidth = 640, PictureHeight = 960;
 
         /// <summary>
-        /// Cut-in drawing name (heroes.json <c>cutin.drawing</c>) to its crop boxes. Kal: hair top y 170, chin y 480, head x 735–1030.
-        /// <b>Square</b> 340 x 340: the head with a little room. <b>Tall</b> 370 x 655, the portrait slot's shape
-        /// (234 x 414 inside its frame): the head and the chest down to the collar and bag strap.
+        /// The crop boxes, the same for all eight portraits: every portrait has its eyes at (320, 300) (the art source's
+        /// <c>portrait_report.txt</c>). <b>Square</b> is the face box of <c>make_portrait.py</c> (120, 100)–(520, 500), the
+        /// crop sheet's 160 and 120 squares. <b>Tall</b> is the card's portrait slot shape (234 x 414 inside its frame): the
+        /// whole height, 542 wide, centred.
         /// </summary>
-        public static readonly IReadOnlyDictionary<string, CropBoxes> Boxes = new Dictionary<string, CropBoxes>
-        {
-            ["kal"] = new CropBoxes(new RectInt(715, 150, 340, 340), new RectInt(700, 130, 370, 655)),
-        };
-
-        /// <summary>The drawing's name for <paramref name="hero"/> if it has a face crop, else null (the letters stay).</summary>
-        public static string DrawingOf(HeroDef hero)
-        {
-            var name = hero?.Cutin?.Drawing;
-            return name != null && Boxes.ContainsKey(name) ? name : null;
-        }
+        public static readonly CropBoxes Boxes = new CropBoxes(new RectInt(120, 100, 400, 400), new RectInt(49, 0, 542, 960));
 
         static readonly Dictionary<(Sprite, Shape), Sprite> cache = new Dictionary<(Sprite, Shape), Sprite>();
 
-        /// <summary>The cropped sprite of <paramref name="picture"/> (a cut-in drawing, as BattleScreen.Art finds it) for <paramref name="drawing"/>'s box, or null with no picture or no box. Cut once and kept.</summary>
-        public static Sprite Crop(Sprite picture, string drawing, Shape shape)
+        /// <summary>The cropped sprite of a portrait in <paramref name="shape"/>, or null with no picture. Cut once and kept.</summary>
+        public static Sprite Crop(Sprite picture, Shape shape)
         {
-            if (picture == null || drawing == null || !Boxes.TryGetValue(drawing, out var boxes)) return null;
+            if (picture == null) return null;
             if (cache.TryGetValue((picture, shape), out var made) && made != null) return made;
-            var box = boxes.Of(shape);
+            var box = Boxes.Of(shape);
             var texture = picture.texture;
             var origin = picture.rect.position;
             // Unity counts texture pixels from the bottom left; the boxes count from the top left.

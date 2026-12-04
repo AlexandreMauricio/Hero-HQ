@@ -36,6 +36,8 @@ namespace HeroHQ.Screens
 
         [Tooltip("The battle figures in Assets/Art/Figures, named by hero id (set by BattleSceneBuilder; 03 Architecture 8.11). A hero without one stands as the placeholder.")]
         public Sprite[] figureArt;
+        /// <summary>The eight portraits by hero id (D1c); the faces everywhere are crops of these.</summary>
+        public Sprite[] portraitArt;
 
         [Tooltip("The FigureLook shader the figures' rims and dimming use (set by BattleSceneBuilder; the scene refers to it so a build carries it).")]
         public Shader figureShader;
@@ -360,12 +362,13 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// The hero's face crop in the shape asked for (hero-card fast lane, <see cref="HeroFace"/>), or null: the hero has no
-        /// drawn art with a crop box, or the cut-in pictures are missing, so the hero keeps their letters.
+        /// portrait (D1c), or the portraits are missing, so the hero keeps their letters.
         /// </summary>
         public Sprite FaceOf(HeroDef hero, HeroFace.Shape shape)
         {
-            var drawing = HeroFace.DrawingOf(hero);
-            return drawing == null ? null : HeroFace.Crop(Art(drawing), drawing, shape);
+            var id = hero?.Id;
+            var portrait = id == null || portraitArt == null ? null : portraitArt.FirstOrDefault(s => s != null && s.name == id);
+            return HeroFace.Crop(portrait, shape);
         }
 
         /// <summary>The picture <paramref name="name"/> names (heroes.json's <c>drawing</c> or <c>behind</c>), or null.</summary>

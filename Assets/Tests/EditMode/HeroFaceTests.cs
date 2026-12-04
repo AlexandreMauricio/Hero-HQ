@@ -10,8 +10,8 @@ using UnityEngine.UI;
 
 namespace HeroHQ.Tests
 {
-    // Hero-card fast lane (OWNER 2026-11-20, 02 GDD 17.1.1; 03 Architecture 8.10): Kal's face crop in the portraits (the card,
-    // the turn bar, the acting corner), and the Leader skill row on every hero's card. Team select's faces are tested in
+    // Hero-card fast lane (OWNER 2026-11-20, 02 GDD 17.1.1; 03 Architecture 8.10): every hero's portrait crop (D1c) in the card,
+    // the turn bar and the acting corner, each inside its mask, and the Leader skill row on every hero's card. Team select's faces are tested in
     // TeamSelectViewTests. Built in EditMode under a throwaway object; nothing here has been looked at on a screen.
     public class HeroFaceTests
     {
@@ -25,6 +25,7 @@ namespace HeroHQ.Tests
             root = new GameObject("HeroFaceTests");
             screen = root.AddComponent<BattleScreen>();
             screen.cutInArt = BattleSceneBuilder.CutInArt();
+            screen.portraitArt = BattleSceneBuilder.PortraitArt();
             screen.BuildView();
         }
 
@@ -44,130 +45,111 @@ namespace HeroHQ.Tests
         static Fighter Kal(Fight f) => f.Players.Concat(f.Enemies).First(h => h.Hero.Id == "kal");
         static Fighter NotKal(Fight f) => f.Players.Concat(f.Enemies).First(h => h.Hero.Id != "kal");
 
-        // ---- the crop: one place, the cut-in drawing, no new art -------------------------------------------------------
+        // ---- the crop: one place, the eight portraits (D1c) --------------------------------------------------------------
 
         [Test]
-        public void TheCropBoxes_FitTheCutInDrawing_AreSquareAndTheCardsShape()
+        public void TheCropBoxes_FitEveryPortrait_AreSquareAndTheCardsShape()
         {
-            var picture = screen.Art("kal");
-            Assert.IsNotNull(picture, "Kal's cut-in drawing is the source: nothing new is drawn");
-            Assert.AreEqual(HeroFace.PictureWidth, picture.rect.width, "the boxes were measured on this size: a re-import means measuring again");
-            Assert.AreEqual(HeroFace.PictureHeight, picture.rect.height);
-
-            var boxes = HeroFace.Boxes["kal"];
+            Assert.AreEqual(8, screen.portraitArt.Length);
+            foreach (var picture in screen.portraitArt)
+            {
+                Assert.AreEqual(HeroFace.PictureWidth, picture.rect.width, picture.name);
+                Assert.AreEqual(HeroFace.PictureHeight, picture.rect.height, picture.name);
+            }
             var whole = new RectInt(0, 0, HeroFace.PictureWidth, HeroFace.PictureHeight);
             foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Tall })
             {
-                var box = boxes.Of(shape);
-                Assert.IsTrue(whole.Contains(box.min) && whole.Contains(box.max - Vector2Int.one), shape + " is inside the picture");
+                var box = HeroFace.Boxes.Of(shape);
+                Assert.IsTrue(whole.Contains(box.min) && box.xMax <= whole.xMax && box.yMax <= whole.yMax, $"{shape} inside the picture");
             }
-            Assert.AreEqual(boxes.Square.width, boxes.Square.height, "the square crop is square");
-            var slot = new Vector2(HeroCardView.PortraitWidth - 16, HeroCardView.HeaderHeight - 16);   // inside the portrait's 8 px frame
-            Assert.AreEqual(slot.x / slot.y, (float)boxes.Tall.width / boxes.Tall.height, 0.01f, "the tall crop has the portrait slot's shape: no stretching");
+            Assert.AreEqual(HeroFace.Boxes.Square.width, HeroFace.Boxes.Square.height);
+            var tall = HeroFace.Boxes.Tall;
+            Assert.AreEqual((HeroCardView.PortraitWidth - 16) / (HeroCardView.HeaderHeight - 16), (float)tall.width / tall.height, 0.01f,
+                            "the card's portrait slot shape, inside its 8 px frame");
         }
 
         [Test]
-        public void OnlyKalHasAFace_TheOtherSevenKeepTheirLetters()
+        public void EveryHero_HasAFace_CutFromTheirPortrait_AndKeptOnce()
         {
             Assert.AreEqual(8, Real().Heroes.Count);
             foreach (var hero in Real().Heroes.Values)
             {
-                var square = screen.FaceOf(hero, HeroFace.Shape.Square);
-                var tall = screen.FaceOf(hero, HeroFace.Shape.Tall);
-                if (hero.Id != "kal")
+                var picture = screen.portraitArt.Single(p => p.name == hero.Id);
+                foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Tall })
                 {
-                    Assert.IsNull(square, hero.Id);
-                    Assert.IsNull(tall, hero.Id);
-                    continue;
+                    var face = screen.FaceOf(hero, shape);
+                    Assert.IsNotNull(face, $"{hero.Id} {shape}");
+                    Assert.AreSame(picture.texture, face.texture, hero.Id);
+                    var box = HeroFace.Boxes.Of(shape);
+                    Assert.AreEqual(box.width, face.rect.width);
+                    Assert.AreEqual(box.height, face.rect.height);
+                    Assert.AreEqual(HeroFace.PictureHeight - box.y - box.height, face.rect.y, "Unity counts from the bottom left");
+                    Assert.AreSame(face, screen.FaceOf(hero, shape), "cut once");
                 }
-                var boxes = HeroFace.Boxes["kal"];
-                Assert.AreSame(screen.Art("kal").texture, square.texture, "cut from the picture already imported");
-                Assert.AreEqual(boxes.Square.width, square.rect.width);
-                Assert.AreEqual(boxes.Square.height, square.rect.height);
-                Assert.AreEqual(boxes.Tall.width, tall.rect.width);
-                Assert.AreEqual(boxes.Tall.height, tall.rect.height);
-                // counted from the top: Unity's texture origin is the bottom left
-                Assert.AreEqual(HeroFace.PictureHeight - boxes.Square.y - boxes.Square.height, square.rect.y);
-                Assert.AreSame(square, screen.FaceOf(hero, HeroFace.Shape.Square), "cut once and kept");
             }
         }
 
         [Test]
-        public void WithoutTheCutInPictures_EveryHeroKeepsTheirLetters()
+        public void WithoutThePortraits_EveryHeroKeepsTheirLetters()
         {
-            screen.cutInArt = null;
+            screen.portraitArt = null;
             foreach (var hero in Real().Heroes.Values) Assert.IsNull(screen.FaceOf(hero, HeroFace.Shape.Square), hero.Id);
         }
 
-        // ---- the hero card's portrait ----------------------------------------------------------------------------------
+        // ---- where faces are drawn, each inside its mask (the inset rule) -----------------------------------------------
 
         [Test]
-        public void KalsCard_ShowsHisFaceInThePortrait_TheOthersShowLetters()
+        public void EveryCard_ShowsItsHerosTallCrop_InsideTheMask()
         {
             var fight = RealFight();
-            View.ShowCard(HeroCard.Of(Real(), Kal(fight), false));
-            Assert.IsTrue(View.Card.PortraitFace.gameObject.activeSelf, "Kal: a face");
-            Assert.AreSame(screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Tall), View.Card.PortraitFace.sprite, "the tall crop");
-            Assert.IsFalse(View.Card.PortraitLetters.gameObject.activeSelf, "no letters over a face");
-            Assert.IsNotNull(View.Card.SideBadge, "the side badge stays");
-
-            View.ShowCard(HeroCard.Of(Real(), NotKal(fight), false));
-            Assert.IsFalse(View.Card.PortraitFace.gameObject.activeSelf, "the next card, an other hero, is not left with Kal's face");
-            Assert.IsTrue(View.Card.PortraitLetters.gameObject.activeSelf);
-            Assert.AreEqual(BattleView.Initials(NotKal(fight).Hero.Name), View.Card.PortraitLetters.text);
-
-            View.ShowCard(HeroCard.Of(Real(), Kal(fight), true));
-            Assert.IsTrue(View.Card.PortraitFace.gameObject.activeSelf, "and Kal's face comes back");
+            foreach (var who in fight.Players.Concat(fight.Enemies))
+            {
+                View.ShowCard(HeroCard.Of(Real(), who, false));
+                Assert.IsTrue(View.Card.PortraitFace.gameObject.activeSelf, who.Hero.Id);
+                Assert.AreSame(screen.FaceOf(who.Hero, HeroFace.Shape.Tall), View.Card.PortraitFace.sprite);
+                Assert.IsFalse(View.Card.PortraitLetters.gameObject.activeSelf);
+                Assert.IsNotNull(View.Card.SideBadge, "the side badge stays");
+                Canvas.ForceUpdateCanvases();
+                PortraitArtTests.AssertInsideItsMask(View.Card.PortraitFace.rectTransform, who.Hero.Id);
+            }
         }
 
         [Test]
         public void ThePortraitFace_TakesNoTaps()
         {
             View.ShowCard(HeroCard.Of(Real(), Kal(RealFight()), false));
-            Assert.IsFalse(View.Card.PortraitFace.raycastTarget, "the card shows only while held; taps pass through");
+            Assert.IsFalse(View.Card.PortraitFace.raycastTarget);
         }
 
-        // ---- the turn bar and the acting corner ------------------------------------------------------------------------
-
         [Test]
-        public void TheTurnBar_ShowsKalsFace_AndEveryoneElsesLetters()
+        public void TheTurnBar_ShowsEveryHerosFace_InsideTheMask()
         {
             var fight = RealFight();
             View.ShowFight(fight, fight.Data.Board);
             View.ShowBar(fight.PredictTurns(12));
-            var kals = View.Bar.Where(e => e.Who.Hero.Id == "kal").ToList();
-            Assert.IsNotEmpty(kals, "set-up: Kal is in the bar");
+            Canvas.ForceUpdateCanvases();
             foreach (var entry in View.Bar)
             {
-                if (entry.Who.Hero.Id == "kal")
-                {
-                    Assert.IsNotNull(entry.Face, "Kal's entry has a face");
-                    Assert.AreSame(screen.FaceOf(entry.Who.Hero, HeroFace.Shape.Square), entry.Face.sprite);
-                    Assert.IsFalse(entry.Initials.gameObject.activeSelf, "no letters over it");
-                }
-                else
-                {
-                    Assert.IsNull(entry.Face, entry.Who.Hero.Id);
-                    Assert.IsTrue(entry.Initials.gameObject.activeSelf);
-                    Assert.AreEqual(BattleView.Initials(entry.Who.Hero.Name), entry.Initials.text);
-                }
+                Assert.IsNotNull(entry.Face, entry.Who.Hero.Id);
+                Assert.AreSame(screen.FaceOf(entry.Who.Hero, HeroFace.Shape.Square), entry.Face.sprite);
+                PortraitArtTests.AssertInsideItsMask(entry.Face.rectTransform, entry.Who.Hero.Id);
             }
         }
 
         [Test]
-        public void TheCorner_ShowsKalsFaceWhenHeActs_AndLettersWhenAnotherDoes()
+        public void TheCorner_ShowsTheActingHerosFace_InsideTheMask()
         {
             var fight = RealFight();
             View.ShowFight(fight, fight.Data.Board);
-            View.ShowActing(Kal(fight));
-            Assert.IsTrue(View.CornerFace.gameObject.activeSelf);
-            Assert.AreSame(screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Square), View.CornerFace.sprite);
-            Assert.IsFalse(View.CornerInitials.gameObject.activeSelf);
-
-            View.ShowActing(NotKal(fight));
-            Assert.IsFalse(View.CornerFace.gameObject.activeSelf);
-            Assert.IsTrue(View.CornerInitials.gameObject.activeSelf);
-            Assert.AreEqual(BattleView.Initials(NotKal(fight).Hero.Name), View.CornerInitials.text);
+            foreach (var who in new[] { Kal(fight), NotKal(fight) })
+            {
+                View.ShowActing(who);
+                Assert.IsTrue(View.CornerFace.gameObject.activeSelf, who.Hero.Id);
+                Assert.AreSame(screen.FaceOf(who.Hero, HeroFace.Shape.Square), View.CornerFace.sprite);
+                Assert.IsFalse(View.CornerInitials.gameObject.activeSelf);
+                Canvas.ForceUpdateCanvases();
+                PortraitArtTests.AssertInsideItsMask(View.CornerFace.rectTransform, who.Hero.Id);
+            }
         }
 
         // ---- the Leader skill row on every card ------------------------------------------------------------------------

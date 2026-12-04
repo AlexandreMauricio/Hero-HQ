@@ -19,6 +19,8 @@ namespace HeroHQ.Screens.Editor
         /// <summary>The battle figures (03 Architecture 8.11), named by hero id, and the shader that draws their rims and dimming.</summary>
         public const string FigureArtFolder = "Assets/Art/Figures";
         /// <summary>The two painted backgrounds (03 Architecture 11.2), battle and team select.</summary>
+        /// <summary>The eight hero portraits, 640 x 960, named by hero id (03 Architecture 11.1 D1c).</summary>
+        public const string PortraitArtFolder = "Assets/Art/Portraits";
         public const string BackgroundArtFolder = "Assets/Art/Backgrounds";
         public const string FigureShaderPath = "Assets/Art/Shaders/FigureLook.shader";
         /// <summary>The cut-in lettering's font, Bangers (OFL; its licence sits beside it).</summary>
@@ -65,6 +67,7 @@ namespace HeroHQ.Screens.Editor
             screen.labelFont = LabelFont();
             screen.figureArt = FigureArt();
             screen.figureShader = FigureShader();
+            screen.portraitArt = PortraitArt();
             screen.backgroundArt = BackgroundArt();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -87,10 +90,15 @@ namespace HeroHQ.Screens.Editor
 
         // Every picture in the figures folder, as sprites: the scene refers to them so a build carries them (8.11 F5). A
         // picture that did not import as a sprite stops the build.
-        public static Sprite[] FigureArt()
+        public static Sprite[] FigureArt() => SpritesIn(FigureArtFolder);
+
+        // The portraits (D1c), loaded the same way: the scene refers to them so a build carries them.
+        public static Sprite[] PortraitArt() => SpritesIn(PortraitArtFolder);
+
+        static Sprite[] SpritesIn(string folder)
         {
-            if (!Directory.Exists(FigureArtFolder)) return new Sprite[0];
-            var paths = Directory.GetFiles(FigureArtFolder, "*.png").Select(p => p.Replace('\\', '/')).OrderBy(p => p).ToArray();
+            if (!Directory.Exists(folder)) return new Sprite[0];
+            var paths = Directory.GetFiles(folder, "*.png").Select(p => p.Replace('\\', '/')).OrderBy(p => p).ToArray();
             return paths.Select(path =>
             {
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);

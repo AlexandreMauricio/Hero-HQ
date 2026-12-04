@@ -119,6 +119,18 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void TheBattleScene_HoldsTheEightPortraits_SetByTheBuilder()
+        {
+            // D1c: the scene refers to the portraits so a build carries them.
+            WithBattleScene(scene =>
+            {
+                var s = All<BattleScreen>(scene)[0];
+                Assert.AreEqual(8, s.portraitArt.Count(p => p != null), "run tools/make-scene.sh");
+                Assert.IsTrue(s.portraitArt.All(p => AssetDatabase.GetAssetPath(p).StartsWith(BattleSceneBuilder.PortraitArtFolder + "/")));
+            });
+        }
+
+        [Test]
         public void TheBattleScene_HasOneCamera_AndAnEventSystemOnTheInputSystem()
         {
             WithBattleScene(scene =>

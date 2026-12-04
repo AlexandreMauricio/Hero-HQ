@@ -556,6 +556,7 @@ namespace HeroHQ.Screens
             var face = BattleView.Panel("Face", parent, BattleView.Blue);
             if (picture != null)
             {
+                face.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c): the picture never shows past its frame
                 BattleView.Panel("Picture", face.rectTransform, Color.white, picture);
                 return face;
             }

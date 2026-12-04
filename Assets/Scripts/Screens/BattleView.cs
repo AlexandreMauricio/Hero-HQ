@@ -692,6 +692,7 @@ namespace HeroHQ.Screens
             face.anchoredPosition = Vector2.zero;
             var inside = Panel("Inside", face, Body).rectTransform;
             inside.Inset(6);
+            inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c): the face stops at the frame's inner edge
             CornerInitials = Label("Initials", inside, "", 64, Color.white, TextAnchor.MiddleCenter);
             CornerInitials.fontStyle = FontStyle.Bold;
             CornerFace = Panel("Face picture", inside, Color.white);
@@ -1078,7 +1079,11 @@ namespace HeroHQ.Screens
             // badge are drawn on top of it); every other hero keeps the two letters.
             var faceSprite = FaceOf(who.Hero, HeroFace.Shape.Square);
             Image face = null;
-            if (faceSprite != null) face = Panel("Face picture", inside, Color.white, faceSprite);
+            if (faceSprite != null)
+            {
+                inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c)
+                face = Panel("Face picture", inside, Color.white, faceSprite);
+            }
             var initials = Label("Initials", inside, Initials(who.Hero.Name),
                                  now ? 56 : 48, Color.white, TextAnchor.MiddleCenter);
             initials.fontStyle = FontStyle.Bold;
