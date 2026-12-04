@@ -47,7 +47,7 @@ namespace HeroHQ.Screens
         /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the crown, the "+".</summary>
         public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CrownSize = 44, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
-        public const float Ring = 134, RingRim = 18, RingTop = 2, CrestSize = 150;
+        public const float Ring = 132, RingRim = 18, RingTop = 4, CrestSize = 160;
         public const float SquareTabWidth = 84, SquareTabHeight = 40, LevelWidth = 66, LevelHeight = 28, StarSize = 16;
         public const float StripWidth = 150, StripHeight = 36, ShieldWidth = 32, ShieldHeight = 38;
         /// <summary>
@@ -501,6 +501,8 @@ namespace HeroHQ.Screens
                 rect.gameObject.AddComponent<PressShrink>();   // Q2
                 var group = rect.gameObject.AddComponent<CanvasGroup>();
 
+                var halo = Box("Halo", rect, (CardWidth - Ring) / 2 - 4, RingTop - 2, Ring + 8, Ring + 10);   // g2: a soft shadow lifts the ring off the floor
+                BattleView.Panel("Shadow", halo, new Color(0.02f, 0.04f, 0.12f, 0.45f), BattleView.Rounded);
                 var faceArea = Box("Face", rect, (CardWidth - Ring) / 2 + RingRim, RingTop + RingRim, Ring - 2 * RingRim, Ring - 2 * RingRim);
                 faceArea.gameObject.AddComponent<RectMask2D>();   // the inset rule (D1c): never past the ring's inner edge
                 var circle = BattleView.Panel("Circle", faceArea, Color.white, BattleView.Rounded);   // an exact circle at the ring's inner edge (owner: faces stuck out of the disc mask)
@@ -529,14 +531,14 @@ namespace HeroHQ.Screens
                 var check = CheckMark(rect);
 
                 var name = BattleView.Lettering(BattleView.Label("Name", rect, hero.ShortName, LineSize, Color.white, TextAnchor.MiddleCenter));
-                name.rectTransform.Band(RingTop + Ring - 8, RingTop + Ring + 24, left: 0, right: 0);
+                name.rectTransform.Band(RingTop + Ring - 6, RingTop + Ring + 24, left: 0, right: 0);
                 name.fontSize = 32;
                 if (name.preferredWidth > CardWidth - 4) name.fontSize = 28;
                 var outline = name.gameObject.AddComponent<Outline>();
                 outline.effectColor = new Color(0, 0, 0, 0.85f);
                 outline.effectDistance = new Vector2(2, -2);
                 var note = BattleView.Label("Note", rect, "", 26, BattleView.MissGrey, TextAnchor.MiddleCenter);
-                note.rectTransform.Band(RingTop + Ring + 20, CardHeight + 4, left: 0, right: 0);
+                note.rectTransform.Band(RingTop + Ring + 20, CardHeight - 2, left: 0, right: 0);
                 note.color = new Color(0.82f, 0.86f, 0.95f);
                 note.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
 
@@ -653,9 +655,10 @@ namespace HeroHQ.Screens
             if (BattleView.Ui("btn_main") != null)
             {
                 // Sprite Swap: off = not interactable, so Unity draws btn_main_off (a tap did nothing before either).
-                StartFrame.color = Color.white;
+                // L2 look (g2): off is the dim steel button tinted blue, white words; on is the gold one with navy words.
+                StartFrame.color = Picker.CanStart ? Color.white : new Color(0.55f, 0.72f, 1f);
                 StartButton.interactable = Picker.CanStart;
-                StartText.color = StartTitle.color = Picker.CanStart ? Navy : BattleView.MissGrey;
+                StartText.color = StartTitle.color = Picker.CanStart ? Navy : Color.white;
             }
         }
 
@@ -689,7 +692,7 @@ namespace HeroHQ.Screens
                 {
                     // L2 (OWNER "Yes, use crests"; g2): a gold winged crest, dimmer than a placed card, so the square still reads as empty.
                     var crest = Box("Crest", slot.Content, (SlotWidth - CrestSize) / 2, (FaceHeight - CrestSize) / 2 + 4, CrestSize, CrestSize);
-                    BattleView.Panel("Crest", crest, new Color(1, 1, 1, 0.8f), BattleView.Ui("crest")).preserveAspect = true;
+                    BattleView.Panel("Crest", crest, new Color(1, 1, 1, 0.9f), BattleView.Ui("crest")).preserveAspect = true;
                 }
                 slot.EmptyName = BattleView.Label("Square", slot.Content, slot.Square, TagTextSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.EmptyName.fontStyle = FontStyle.Bold;
