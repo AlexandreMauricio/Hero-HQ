@@ -149,45 +149,82 @@ namespace HeroHQ.Tests
                                 "F above B, as the battle's lines run");
             }
             Assert.GreaterOrEqual(TeamSelectView.SlotWidth, 144f, "17.1's 144 px");
-            Assert.AreEqual(TeamSelectView.ColumnWidth, 5 * TeamSelectView.SlotWidth + 4 * TeamSelectView.SlotGap, 1e-3, "five cards fill the column");
+            Assert.LessOrEqual(5 * TeamSelectView.SlotWidth + 4 * TeamSelectView.SlotGap, TeamSelectView.MiddleWidth, "five cards fit the middle column");
             StringAssert.Contains("FRONT ROW", View.FrontLabel.text);
-            StringAssert.Contains("closer to the enemy", View.FrontLabel.text);
+            Assert.AreEqual("Closer to the enemy", View.CloserLabel.text, "L1 change 4: its own line between the rows");
             StringAssert.Contains("BACK ROW", View.BackLabel.text);
             StringAssert.StartsWith("Drag heroes to the squares, or tap a hero and then a square.", View.Hint.text);
         }
 
-        [Test]
-        public void NothingLeavesTheColumns_TheColumnsKeep90PxFromTheSides_AndNothingCrossesY1056()
+        // L1's QA list (02 GDD 17.2): at 1920, 2340 and 2400 no part crosses the 90 px margins of the centred 1920 frame or
+        // y 1056, and no two columns (nor the bottom band) overlap. Every card is at least 144 px.
+        [TestCase(1920f)]
+        [TestCase(2340f)]
+        [TestCase(2400f)]
+        public void L1_NothingCrossesThe90PxMarginsOrY1056_AndNoColumnsOverlap(float width)
         {
             PlaceGreekStrike();
             View.TapSlot("F2");   // a lifted card rises: the worst case for the top
-            // Column boxes: anchored to their own side, 90 px in, from y 178; the two never meet on the narrowest screen (1920),
-            // and a wider one (2340, 2400) only adds room between them.
-            Assert.AreEqual(new Vector2(0, 1), View.Left.anchorMin);
-            Assert.AreEqual(TeamSelectView.Side, View.Left.anchoredPosition.x, 1e-3);
-            Assert.AreEqual(new Vector2(1, 1), View.Right.anchorMin);
-            Assert.AreEqual(-TeamSelectView.Side, View.Right.anchoredPosition.x, 1e-3);
-            Assert.LessOrEqual(2 * TeamSelectView.Side + TeamSelectView.ColumnWidth + TeamSelectView.RightWidth, 1920f - 24);
-            Assert.LessOrEqual(TeamSelectView.Top + TeamSelectView.ColumnHeight, 1056f);
-
-            foreach (var column in new[] { View.Left, View.Right })
+            var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
+            canvas.sizeDelta = new Vector2(width, 1080);
+            Rect InCanvas(RectTransform rect)
             {
-                var size = column.sizeDelta;
-                foreach (var rect in column.GetComponentsInChildren<RectTransform>(true))
-                {
-                    if (rect.name == "Glow" || rect.IsChildOf(View.RowsContent)) continue;   // the halo may glow into the margin; rows are masked
-                    var corners = new Vector3[4];
-                    rect.GetWorldCorners(corners);
-                    foreach (var world in corners)
-                    {
-                        var p = column.InverseTransformPoint(world);   // column space: pivot at the top corner of its own side
-                        var x = p.x + column.pivot.x * size.x;
-                        Assert.GreaterOrEqual(x, -0.5f, $"{rect.name} in {column.name}");
-                        Assert.LessOrEqual(x, size.x + 0.5f, $"{rect.name} in {column.name}");
-                        Assert.LessOrEqual(-p.y, size.y + 0.5f, $"{rect.name} below y 1040");
-                        Assert.GreaterOrEqual(-p.y, -40f, $"{rect.name} above the column (a crown's half and a lift at most)");
-                    }
-                }
+                var corners = new Vector3[4];
+                rect.GetWorldCorners(corners);
+                var min = canvas.InverseTransformPoint(corners[0]);
+                var max = canvas.InverseTransformPoint(corners[2]);
+                // canvas space → screen pixels from the top-left corner (x right, y down)
+                return Rect.MinMaxRect(min.x + width / 2, 540 - max.y, max.x + width / 2, 540 - min.y);
+            }
+            var left = (width - 1920) / 2 + TeamSelectView.Side;
+            var right = (width + 1920) / 2 - TeamSelectView.Side;
+            foreach (var rect in View.Root.GetComponentsInChildren<RectTransform>(true))
+            {
+                if (rect == View.Root.transform || rect == View.Frame || rect.name == "Glow" || rect.IsChildOf(View.RowsContent)
+                    || rect.IsChildOf(View.Ghost)) continue;   // the back fills the screen; the halo may glow into the margin; rows are masked
+                var r = InCanvas(rect);
+                Assert.GreaterOrEqual(r.xMin, left - 0.5f, $"{rect.name} at {width}");
+                Assert.LessOrEqual(r.xMax, right + 0.5f, $"{rect.name} at {width}");
+                Assert.LessOrEqual(r.yMax, 1056.5f, $"{rect.name} below y 1056 at {width}");
+            }
+            var parts = new[] { View.Left, View.Middle, View.Right, View.Hint.rectTransform, View.StartFrame.rectTransform };
+            for (int i = 0; i < parts.Length; i++)
+                for (int j = i + 1; j < parts.Length; j++)
+                    Assert.IsFalse(InCanvas(parts[i]).Overlaps(InCanvas(parts[j])), $"{parts[i].name} and {parts[j].name} at {width}");
+            foreach (var card in View.Cards)
+            {
+                Assert.GreaterOrEqual(card.Rect.rect.width, 144f, card.Hero);
+                Assert.GreaterOrEqual(card.Rect.rect.height, 144f, card.Hero);
+            }
+            foreach (var slot in View.Slots.Values) Assert.GreaterOrEqual(slot.Rect.rect.width, 144f, slot.Square);
+        }
+
+        [Test]
+        public void L1_TheRosterIsThreeAcross_TheSynergyRowsWrapWithoutCuttingText()
+        {
+            PlaceGreekStrike();
+            for (int i = 0; i < View.Cards.Count; i++)
+            {
+                var at = View.Cards[i].Rect.anchoredPosition;
+                Assert.AreEqual((i % 3) * (TeamSelectView.CardWidth + TeamSelectView.CardGap), at.x, 1e-3);
+                Assert.AreEqual(-(i / 3) * (TeamSelectView.CardHeight + TeamSelectView.CardRowGap), at.y, 1e-3);
+            }
+            Assert.AreEqual("5 / 5", View.RosterCount.text);
+            Assert.IsNotEmpty(View.Rows);
+            foreach (var row in View.Rows)
+            {
+                var words = row.Words;
+                Assert.GreaterOrEqual(words.rectTransform.sizeDelta.y + 0.5f, words.preferredHeight, $"{row.Data.Title}: words cut");
+                var title = row.Title.rectTransform;
+                if (row.Title.horizontalOverflow == HorizontalWrapMode.Overflow)
+                    Assert.GreaterOrEqual(row.Rect.sizeDelta.x + title.offsetMax.x - title.offsetMin.x + 0.5f, row.Title.preferredWidth, $"{row.Data.Title}: title cut");
+                else
+                    Assert.GreaterOrEqual(title.offsetMax.y - title.offsetMin.y + 0.5f, row.Title.preferredHeight, $"{row.Data.Title}: wrapped title cut");
+                var chipBeside = Mathf.Approximately(row.State.rectTransform.offsetMax.y, title.offsetMax.y);
+                if (chipBeside)
+                    Assert.LessOrEqual(row.Rect.sizeDelta.x + title.offsetMax.x, row.State.rectTransform.offsetMin.x + 0.5f, $"{row.Data.Title}: title runs into the chip");
+                Assert.LessOrEqual(-words.rectTransform.anchoredPosition.y + 0.5f, row.Rect.sizeDelta.y - words.rectTransform.sizeDelta.y, row.Data.Title);
+                Assert.GreaterOrEqual(-words.rectTransform.anchoredPosition.y + 0.5f, -row.State.rectTransform.offsetMin.y, $"{row.Data.Title}: words under the chip");
             }
         }
 
@@ -321,11 +358,9 @@ namespace HeroHQ.Tests
         [Test]
         public void ADropGoesToTheCardOrSpotUnderTheFinger_AndAnywhereElseLetsGo()
         {
-            // With no window the canvas is not 1920 wide, so the two columns would overlap: give it the reference size.
+            // With no window the canvas is not 1920 wide: give it the reference size.
             var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
             canvas.sizeDelta = new Vector2(1920, 1080);
-            Assert.Greater(canvas.InverseTransformPoint(View.Right.position).x - canvas.InverseTransformPoint(View.Left.position).x,
-                           TeamSelectView.ColumnWidth, "set-up: the columns stand apart (reference px)");
             Assert.AreEqual(TeamSelectView.LeaderSpotName, View.TargetAt(ScreenPoint(View.LeaderSpot)));
             foreach (var slot in View.Slots.Values)
                 Assert.AreEqual(slot.Square, View.TargetAt(ScreenPoint(slot.Rect)));

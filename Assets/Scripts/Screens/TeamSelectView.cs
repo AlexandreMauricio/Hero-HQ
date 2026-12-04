@@ -14,11 +14,11 @@ namespace HeroHQ.Screens
     /// <see cref="TeamPicker"/> and <see cref="Synergies"/> and sends the picker your taps, drags and drops; every placing rule
     /// lives there. The battle keeps the perspective board; team select has none.
     ///
-    /// Left column: the roster (the eight heroes of heroes.json; class icon, and a check mark and the square's name once
-    /// placed), then your ten squares as <b>two rows of five hero cards</b> (front row on top, F1–F5 above B1–B5) with row
-    /// labels, then the hint bar. Right column: the <b>Squad Leader</b> panel, whose face frame is the <b>leader spot</b>
+    /// Three columns (L1, OWNER 2026-12-03). Left: the roster, three across (the eight heroes of heroes.json; class icon,
+    /// and a check mark and the square's name once placed). Middle: your ten squares as <b>two rows of five hero cards</b>
+    /// (front row on top, F1–F5 above B1–B5) with row tabs. Bottom band: the hint bar and Start fight. Right: the <b>Squad Leader</b> panel, whose face frame is the <b>leader spot</b>
     /// (drop a placed card there, or tap a placed card and then the spot: that hero leads and stays on their square), the
-    /// <b>Team synergies</b> rows (they scroll; a tap on one lights its heroes), and <b>Start fight</b>. A card whose hero gets
+    /// <b>Team synergies</b> rows (they scroll; a tap on one lights its heroes). A card whose hero gets
     /// a bonus ON wears a green "BONUS n" strip (T1, OWNER 2026-11-28).
     ///
     /// Sizes are 17.2's PROPOSAL, judged on screen. Press-and-hold on any card opens the hero card and places nothing.
@@ -27,31 +27,45 @@ namespace HeroHQ.Screens
     {
         // ---- sizes (1920 x 1080 reference pixels; 17.1, 17.2) ----------------------------------------------------------
         //
-        // Two fixed-size columns, each anchored to its own side 90 px in and starting under the 170 px top strip at y 178, so
-        // a wider phone only adds room in the middle. Every y below is measured down from the column's top (y 178).
+        // L1 (02 GDD 17.2, OWNER 2026-12-03 "3 wide, as concept"; D1a, 03 Architecture 11.1): three fixed-size columns and a
+        // bottom band inside one 1920 x 1080 frame centred on the screen, so a wider phone (2340, 2400) only adds background
+        // at the sides (17.1 Screen shapes). x is measured from the frame's left edge; a column's y from its top (y 178); the
+        // bottom band's y from the frame's top.
 
-        public const float Side = 90, Top = 178, ColumnWidth = 846, RightWidth = 870, ColumnHeight = 1040 - Top;
-        /// <summary>Roster cards (as built in P2b-11): two rows of four, y 178–478.</summary>
-        public const float CardWidth = 200, CardHeight = 144, CardGap = 14, CardRowGap = 12;
-        /// <summary>The grid: labels 38 high, cards 158 x 190 with 14 px between, front at y 524, back at y 756, hint 964–1040.</summary>
-        public const float SlotWidth = 158, SlotHeight = 190, SlotGap = 14, LabelHeight = 38, FaceHeight = 146, BandHeight = 44;
-        public const float FrontLabelTop = 486 - Top, FrontTop = 524 - Top, BackLabelTop = 718 - Top, BackTop = 756 - Top;
-        public const float HintTop = 964 - Top, HintHeight = 76;
+        public const float Side = 90, Top = 178, FrameWidthPx = 1920, FrameHeightPx = 1080;
+        /// <summary>Roster column x 90–562, y 178–786: header 56 ("YOUR HEROES", "n / 5"), cards 144 x 176, 3 across, gap 8.</summary>
+        public const float RosterX = 90, RosterWidth = 472, RosterHeight = 786 - Top, RosterHeader = 56;
+        public const float CardWidth = 144, CardHeight = 176, CardGap = 8, CardRowGap = 8;
+        /// <summary>Squares column x 578–1394, y 178–890: FRONT ROW tab, cards 230–460, "Closer to the enemy" 468–508, BACK ROW tab, cards 568–798.</summary>
+        public const float MiddleX = 578, MiddleWidth = 816, MiddleHeight = 890 - Top;
+        public const float SlotWidth = 155, SlotHeight = 230, SlotGap = 10, LabelHeight = 44, TabWidth = 260, FaceHeight = 186, BandHeight = 44;
+        public const float FrontLabelTop = 0, FrontTop = 230 - Top, CloserTop = 468 - Top, CloserHeight = 40, BackLabelTop = 516 - Top, BackTop = 568 - Top;
+        /// <summary>Bottom band: the hint bar x 90–1250, y 960–1040 (two lines at 32); Start fight x 1270–1830, y 900–1056.</summary>
+        public const float HintX = 90, HintTop = 960, HintWidth = 1160, HintHeight = 80;
         /// <summary>A card's frame, its glow's halo, and how far a lifted card rises.</summary>
         public const float FrameWidth = 4, Halo = 10, Lift = 10;
         /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the crown, the "+".</summary>
         public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CrownSize = 44, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
         public const float StripWidth = 150, StripHeight = 36, ShieldWidth = 32, ShieldHeight = 38;
-        /// <summary>The right column: Squad Leader panel y 178–458 (face frame 160 = the leader spot), synergies 466–868, Start 884.</summary>
-        public const float LeaderHeight = 280, PanelHeader = 56, SpotSize = 160, SynergyTop = 466 - Top, SynergyHeight = 868 - 466;
-        public const float StartTop = 884 - Top, StartWidth = 560, StartHeight = 156;
+        /// <summary>
+        /// Right column x 1410–1830: Squad Leader panel y 178–482 (header 48, face frame 160 = the leader spot at y 236, the
+        /// skill under it at 32 px, 16 px margins, two lines), TEAM SYNERGIES 486–884 (header 48; the last 44 px fade).
+        /// </summary>
+        public const float RightX = 1410, RightWidth = 420, RightHeight = 884 - Top;
+        public const float LeaderHeight = 482 - Top, PanelHeader = 48, SpotSize = 160, SpotTop = 236 - Top, SkillMargin = 16;
+        public const float SynergyTop = 486 - Top, SynergyHeight = 884 - 486, FadeHeight = 44;
+        public const float StartX = 1270, StartTop = 900, StartWidth = 560, StartHeight = 156;
+        /// <summary>Start fight's words: 64 px; with "Pick n more" at 40 under a grey START FIGHT (stills, departure 6).</summary>
+        public const int StartSize = 64;
         public const float GhostWidth = 220, GhostHeight = 64;
         /// <summary>17.1: names, skill text and bonus lines at least 40 px; tags and chips at least 32.</summary>
         public const int LineSize = 40, TagTextSize = 32;
         /// <summary>A synergy row's tag symbol: a 40 px disc with a 32 px letter (OWNER 2026-11-20, 02 GDD 17.12 question 3).</summary>
         public const float TagSymbol = 40;
-        const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 60;
+        /// <summary>A synergy row: 4 px top and bottom, a 38 px title line, then the words (two 40 px lines make a 142 px row).</summary>
+        public const float RowTop = 4, RowLead = 38;
+        const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 60, StateWidth = 160;
 
         public static readonly Color OnGreen = new Color32(0x6F, 0xE0, 0x9E, 0xFF);   // ACTIVE words: the green of 17.1, lightened for the dark panel
         static readonly Color LitWhite = new Color(1, 1, 1, 0.6f);
@@ -126,6 +140,13 @@ namespace HeroHQ.Screens
 
         public RectTransform Left { get; private set; }
         public RectTransform Right { get; private set; }
+        /// <summary>L1's middle column: the ten squares, their row tabs and "Closer to the enemy".</summary>
+        public RectTransform Middle { get; private set; }
+        /// <summary>The 1920 x 1080 frame the columns and the bottom band sit in, centred on the screen.</summary>
+        public RectTransform Frame { get; private set; }
+        /// <summary>The roster header's "n / 5".</summary>
+        public Text RosterCount { get; private set; }
+        public Text CloserLabel { get; private set; }
         public RectTransform RosterBox { get; private set; }
         public Text FrontLabel { get; private set; }
         public Text BackLabel { get; private set; }
@@ -151,6 +172,8 @@ namespace HeroHQ.Screens
         public UnityEngine.UI.Button StartButton { get; private set; }
         public Image StartFrame { get; private set; }
         public Text StartText { get; private set; }
+        /// <summary>The grey START FIGHT over "Pick n more" while the team is not full (stills, departure 6).</summary>
+        public Text StartTitle { get; private set; }
         /// <summary>The box that follows the finger during a drag (the hero's short name).</summary>
         public RectTransform Ghost { get; private set; }
         Text ghostText;
@@ -189,13 +212,21 @@ namespace HeroHQ.Screens
             cardRoot = card;
             if (card != null) root.SetSiblingIndex(card.GetSiblingIndex());
 
-            Title = BattleView.Label("Title", root, "PICK YOUR FIVE", 64, Color.white, TextAnchor.MiddleLeft);
+            Frame = BattleView.NewRect("Frame", root);
+            Frame.anchorMin = Frame.anchorMax = Frame.pivot = new Vector2(0.5f, 0.5f);
+            Frame.sizeDelta = new Vector2(FrameWidthPx, FrameHeightPx);
+            Title = BattleView.Label("Title", Frame, "PICK YOUR FIVE", 64, Color.white, TextAnchor.MiddleLeft);
             Title.fontStyle = FontStyle.Bold;
             Title.rectTransform.Band(24, 170, left: Side, right: Side + 200);
-
-            Left = Column("Left column", root, left: true, ColumnWidth);
-            Right = Column("Right column", root, left: false, RightWidth);
-            RosterBox = Box("Roster", Left, 0, 0, ColumnWidth, 2 * CardHeight + CardRowGap);
+            Left = Box("Left column", Frame, RosterX, Top, RosterWidth, RosterHeight);
+            Middle = Box("Middle column", Frame, MiddleX, Top, MiddleWidth, MiddleHeight);
+            Right = Box("Right column", Frame, RightX, Top, RightWidth, RightHeight);
+            var rosterHeader = BattleView.Label("Header", Box("Roster header", Left, 0, 0, RosterWidth, RosterHeader),
+                                                "YOUR HEROES", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
+            rosterHeader.fontStyle = FontStyle.Bold;
+            RosterCount = BattleView.Label("Count", rosterHeader.rectTransform.parent, "", LineSize, Color.white, TextAnchor.MiddleRight);
+            RosterCount.fontStyle = FontStyle.Bold;
+            RosterBox = Box("Roster", Left, 0, RosterHeader, RosterWidth, RosterHeight - RosterHeader);
             BuildGrid();
             BuildLeaderPanel();
             BuildSynergies();
@@ -211,17 +242,6 @@ namespace HeroHQ.Screens
             Ghost.gameObject.SetActive(false);
 
             Root.SetActive(false);
-        }
-
-        // A fixed-size column under the top strip, 90 px in from the left or the right side.
-        static RectTransform Column(string name, Transform parent, bool left, float width)
-        {
-            var rect = BattleView.NewRect(name, parent);
-            rect.anchorMin = rect.anchorMax = new Vector2(left ? 0 : 1, 1);
-            rect.pivot = new Vector2(left ? 0 : 1, 1);
-            rect.sizeDelta = new Vector2(width, ColumnHeight);
-            rect.anchoredPosition = new Vector2(left ? Side : -Side, -Top);
-            return rect;
         }
 
         // A fixed-size box at (x, y) down from its parent's top-left corner.
@@ -245,16 +265,19 @@ namespace HeroHQ.Screens
 
         void BuildGrid()
         {
-            FrontLabel = BattleView.Label("Front row", Box("Front row label", Left, 0, FrontLabelTop, ColumnWidth, LabelHeight),
-                                          "<b>FRONT ROW</b> · closer to the enemy", TagTextSize, Color.white, TextAnchor.MiddleLeft);
-            BackLabel = BattleView.Label("Back row", Box("Back row label", Left, 0, BackLabelTop, ColumnWidth, LabelHeight),
-                                         "<b>BACK ROW</b>", TagTextSize, Color.white, TextAnchor.MiddleLeft);
+            // L1 change 4: FRONT ROW, "Closer to the enemy" between the rows, BACK ROW; row tabs 260 x 44 with 40 px words and
+            // the line on a dark strip at 32 px (stills, departures 2, 3). The tab picture comes with D1d.
+            FrontLabel = Tab("Front row", FrontLabelTop, "FRONT ROW");
+            BackLabel = Tab("Back row", BackLabelTop, "BACK ROW");
+            var strip = Box("Closer strip", Middle, (MiddleWidth - 360) / 2, CloserTop, 360, CloserHeight);
+            BattleView.Panel("Strip", strip, BattleView.Body, BattleView.Rounded).type = Image.Type.Sliced;
+            CloserLabel = BattleView.Label("Closer", strip, "Closer to the enemy", TagTextSize, Color.white, TextAnchor.MiddleCenter);
 
             foreach (var square in Rules.Board.Squares)
             {
                 var front = Rules.Board.IsFront(square);
                 var index = Rules.Board.Squares.ToList().IndexOf(square) % 5;
-                var rect = Box(square, Left, index * (SlotWidth + SlotGap), front ? FrontTop : BackTop, SlotWidth, SlotHeight);
+                var rect = Box(square, Middle, index * (SlotWidth + SlotGap), front ? FrontTop : BackTop, SlotWidth, SlotHeight);
 
                 var glow = BattleView.Panel("Glow", rect, LitWhite, BattleView.Rounded);
                 glow.type = Image.Type.Sliced;
@@ -289,9 +312,18 @@ namespace HeroHQ.Screens
                 slots[square] = slot;
             }
 
-            Hint = BattleView.Label("Hint", Box("Hint bar", Left, 0, HintTop, ColumnWidth, HintHeight), "", TagTextSize,
+            Hint = BattleView.Label("Hint", Box("Hint bar", Frame, HintX, HintTop, HintWidth, HintHeight), "", TagTextSize,
                                     BattleView.MissGrey, TextAnchor.UpperLeft);
             Hint.horizontalOverflow = HorizontalWrapMode.Wrap;
+        }
+
+        Text Tab(string name, float y, string words)
+        {
+            var tab = Box(name + " tab", Middle, 0, y, TabWidth, LabelHeight);
+            BattleView.Panel("Back", tab, BattleView.Body, BattleView.Rounded).type = Image.Type.Sliced;
+            var text = BattleView.Label(name, tab, words, LineSize, Color.white, TextAnchor.MiddleCenter);
+            text.fontStyle = FontStyle.Bold;
+            return text;
         }
 
         void BuildLeaderPanel()
@@ -303,7 +335,7 @@ namespace HeroHQ.Screens
             header.fontStyle = FontStyle.Bold;
             header.rectTransform.Band(4, PanelHeader, left: Pad, right: Pad);
 
-            LeaderSpot = Box("Leader spot", LeaderPanel, Pad, PanelHeader + 4, SpotSize, SpotSize);
+            LeaderSpot = Box("Leader spot", LeaderPanel, SkillMargin, SpotTop, SpotSize, SpotSize);
             var spotFrame = LeaderSpot.gameObject.AddComponent<Image>();
             spotFrame.color = BattleView.Gold;
             LeaderSpotButton = MakeButton(LeaderSpot.gameObject, spotFrame);
@@ -311,25 +343,28 @@ namespace HeroHQ.Screens
             spotFace = BattleView.NewRect("Face", LeaderSpot);
             spotFace.Inset(FrameWidth);
 
-            const float textX = Pad + SpotSize + Pad;
+            // L1 is 420 wide: the name, then the LEADER tag under it, beside the face (no room for both on one line).
+            const float textX = SkillMargin + SpotSize + SkillMargin;
             LeaderName = BattleView.Label("Name", LeaderPanel, "", LineSize, Color.white, TextAnchor.MiddleLeft);
             LeaderName.fontStyle = FontStyle.Bold;
-            LeaderName.rectTransform.Band(PanelHeader + 4, PanelHeader + 52, left: textX, right: Pad);
+            LeaderName.rectTransform.Band(SpotTop, SpotTop + 52, left: textX, right: SkillMargin);
 
-            LeaderTag = Box("LEADER tag", LeaderPanel, textX, PanelHeader + 8, 130, 40);
+            LeaderTag = Box("LEADER tag", LeaderPanel, textX, SpotTop + 52, 130, 36);
             BattleView.Panel("Back", LeaderTag, BattleView.Gold, BattleView.Rounded).type = Image.Type.Sliced;
             var tagText = BattleView.Label("Text", LeaderTag, "LEADER", 28, BattleView.Body, TextAnchor.MiddleCenter);
             tagText.fontStyle = FontStyle.Bold;
 
             LeaderHint = BattleView.Label("Drag here", LeaderPanel, "Drag a hero here to lead", TagTextSize, BattleView.Gold, TextAnchor.MiddleLeft);
-            LeaderHint.rectTransform.Band(PanelHeader + 52, PanelHeader + 90, left: textX, right: Pad);
+            LeaderHint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            LeaderHint.rectTransform.Band(SpotTop + 92, SpotTop + SpotSize + 4, left: textX, right: SkillMargin);   // under the tag
 
-            LeaderSkill = BattleView.Label("Leader skill", LeaderPanel, "", LineSize, Color.white, TextAnchor.UpperLeft);
+            // Under the face at 32 px, 16 px margins, two lines (stills, departure 1; D1a in 03 Architecture 11.1).
+            LeaderSkill = BattleView.Label("Leader skill", LeaderPanel, "", TagTextSize, Color.white, TextAnchor.UpperLeft);
             LeaderSkill.horizontalOverflow = HorizontalWrapMode.Wrap;
             LeaderSkill.verticalOverflow = VerticalWrapMode.Truncate;
-            LeaderSkill.resizeTextForBestFit = true;   // three lines at most (17.2); a longer sentence shrinks, never below 32
             LeaderSkill.resizeTextMinSize = TagTextSize;
-            LeaderSkill.resizeTextMaxSize = LineSize;
+            LeaderSkill.resizeTextMaxSize = TagTextSize;
+            LeaderSkill.rectTransform.Band(SpotTop + SpotSize + 4, LeaderHeight - 4, left: SkillMargin, right: SkillMargin);
         }
 
         void BuildSynergies()
@@ -346,6 +381,15 @@ namespace HeroHQ.Screens
             var catcher = viewport.gameObject.AddComponent<Image>();
             catcher.color = Color.clear;   // takes the finger, so the list can be scrolled by dragging
             viewport.gameObject.AddComponent<RectMask2D>();
+
+            // The last 44 px fade into the panel, so a cut third row reads as "more below" (stills, departure 4): four strips
+            // of the panel's colour, more solid towards the bottom; they take no tap.
+            for (int i = 0; i < 4; i++)
+            {
+                var fade = BattleView.Panel("Fade " + i, SynergyPanel, new Color(BattleView.Body.r, BattleView.Body.g, BattleView.Body.b, 0.2f + 0.2f * i));
+                fade.raycastTarget = false;
+                fade.rectTransform.Band(SynergyHeight - 4 - FadeHeight + i * FadeHeight / 4, SynergyHeight - 4 - FadeHeight + (i + 1) * FadeHeight / 4, left: 4, right: 4);
+            }
 
             RowsContent = BattleView.NewRect("Rows", viewport);
             RowsContent.anchorMin = RowsContent.anchorMax = new Vector2(0.5f, 1);
@@ -368,12 +412,15 @@ namespace HeroHQ.Screens
 
         void BuildStart()
         {
-            var rect = Box("Start fight", Right, RightWidth - StartWidth, StartTop, StartWidth, StartHeight);
+            var rect = Box("Start fight", Frame, StartX, StartTop, StartWidth, StartHeight);
             StartFrame = rect.gameObject.AddComponent<Image>();
             StartButton = MakeButton(rect.gameObject, StartFrame);
             StartButton.onClick.AddListener(TapStart);
             BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(6);
-            StartText = BattleView.Label("Label", rect, "", 56, Color.white, TextAnchor.MiddleCenter);
+            StartTitle = BattleView.Label("Title", rect, "Start fight", StartSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
+            StartTitle.fontStyle = FontStyle.Bold;
+            StartTitle.rectTransform.Band(12, 92, 6, 6);
+            StartText = BattleView.Label("Label", rect, "", StartSize, Color.white, TextAnchor.MiddleCenter);
             StartText.fontStyle = FontStyle.Bold;
         }
 
@@ -417,7 +464,7 @@ namespace HeroHQ.Screens
             {
                 var id = roster[i];
                 var hero = data.Heroes[id];
-                var rect = Box(hero.Name, RosterBox, (i % 4) * (CardWidth + CardGap), (i / 4) * (CardHeight + CardRowGap), CardWidth, CardHeight);
+                var rect = Box(hero.Name, RosterBox, (i % 3) * (CardWidth + CardGap), (i / 3) * (CardHeight + CardRowGap), CardWidth, CardHeight);
                 var frame = rect.gameObject.AddComponent<Image>();
                 var button = MakeButton(rect.gameObject, frame);
                 var group = rect.gameObject.AddComponent<CanvasGroup>();
@@ -429,9 +476,7 @@ namespace HeroHQ.Screens
                 var name = BattleView.Label("Name", rect, hero.ShortName, LineSize, Color.white, TextAnchor.MiddleCenter);
                 name.fontStyle = FontStyle.Bold;
                 name.rectTransform.Band(36, 86, left: 8, right: 8);
-                name.resizeTextForBestFit = true;   // "Doc Nefer" at 40 is about as wide as the card; never below 32
-                name.resizeTextMinSize = TagTextSize;
-                name.resizeTextMaxSize = LineSize;
+                FitOneLine(name, CardWidth - 16);   // "Doc Nefer" at 40 is wider than the card: 32, never below
                 var note = BattleView.Label("Note", rect, "", TagTextSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
                 note.rectTransform.Band(88, 136, left: 8, right: 8);
 
@@ -531,7 +576,12 @@ namespace HeroHQ.Screens
             DrawLeader();
             DrawRows();
             Hint.text = "Drag heroes to the squares, or tap a hero and then a square." + (Picker.LeaderChosen ? "" : " Drag a hero onto the leader spot to lead.");
+            RosterCount.text = Picker.Count + " / " + (Picker.Count + Picker.Missing);
             StartText.text = Picker.StartLabel;
+            StartTitle.gameObject.SetActive(!Picker.CanStart);
+            StartText.fontSize = Picker.CanStart ? StartSize : LineSize;
+            if (Picker.CanStart) StartText.rectTransform.Inset(0);
+            else StartText.rectTransform.Band(92, StartHeight - 12, 6, 6);
             StartText.color = Picker.CanStart ? Color.white : BattleView.MissGrey;
             StartFrame.color = Picker.CanStart ? BattleView.Green : BattleView.Grey;
         }
@@ -663,6 +713,7 @@ namespace HeroHQ.Screens
                 var plus = BattleView.Label("Plus", empty.rectTransform, "+", (int)PlusSize, BattleView.Gold, TextAnchor.MiddleCenter);
                 plus.fontStyle = FontStyle.Bold;
                 LeaderName.text = "No leader yet";
+                FitOneLine(LeaderName, RightWidth - 3 * SkillMargin - SpotSize);
                 LeaderName.color = BattleView.MissGrey;
                 LeaderTag.gameObject.SetActive(false);
                 LeaderSkill.text = "Place heroes on the squares; the first one leads until you drag another here.";
@@ -673,14 +724,19 @@ namespace HeroHQ.Screens
                 var def = data.Heroes[leader];
                 Face(spotFace, def, 72, FaceFor?.Invoke(def, HeroFace.Shape.Square));
                 LeaderName.text = def.Name;
+                FitOneLine(LeaderName, RightWidth - 3 * SkillMargin - SpotSize);
                 LeaderName.color = Color.white;
                 LeaderTag.gameObject.SetActive(true);
-                LeaderTag.anchoredPosition = new Vector2(Pad + SpotSize + Pad + LeaderName.preferredWidth + 28, LeaderTag.anchoredPosition.y);
                 LeaderSkill.text = SkillText.LeaderSentence(def.Leader);
                 LeaderSkill.color = Color.white;
             }
-            var skillTop = PanelHeader + (Picker.LeaderChosen ? 52 : 90);
-            LeaderSkill.rectTransform.Band(skillTop, LeaderHeight - 12, left: Pad + SpotSize + Pad, right: Pad);
+        }
+
+        /// <summary>One line at 40 px, or at 32 (17.1's floor) when 40 is wider than the space; never wrapped mid-word.</summary>
+        static void FitOneLine(Text text, float width)
+        {
+            text.fontSize = LineSize;
+            if (text.preferredWidth > width) text.fontSize = TagTextSize;
         }
 
         void DrawRows()
@@ -717,17 +773,32 @@ namespace HeroHQ.Screens
                                               s.Tag == null && s.State != SynergyState.None ? BattleView.Spiked : BattleView.Rounded).rectTransform;
                 symbol.anchorMin = symbol.anchorMax = symbol.pivot = new Vector2(0, 1);
                 symbol.sizeDelta = new Vector2(TagSymbol, TagSymbol);
-                symbol.anchoredPosition = new Vector2(RowPad + 4, -(RowPad + 4));   // centred on the title line (RowPad to RowPad + 48)
+                symbol.anchoredPosition = new Vector2(RowPad + 4, -(RowTop + (RowLead - TagSymbol) / 2));   // centred on the title line
                 if (s.Tag != null)
                     BattleView.Label("Letter", symbol, s.Tag.Substring(0, 1).ToUpperInvariant(), TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
 
                 var title = BattleView.Label("Title", rect, s.Title, LineSize, Color.white, TextAnchor.MiddleLeft);
                 title.fontStyle = FontStyle.Bold;
-                title.rectTransform.Band(RowPad, RowPad + 48, left: RowPad + 4 + TagSymbol + 12, right: 190);
+                // L1's 420 px column: a title too long to sit left of the chip ("Leader · Skipjack") takes the whole
+                // first line and the chip drops to a line of its own under it; nothing is cut or shrunk below 40.
+                var titleX = RowPad + 4 + TagSymbol + 12;
+                var beside = title.preferredWidth <= RowWidth - titleX - StateWidth - Pad;
+                var titleHeight = RowLead;
+                if (!beside)
+                {
+                    // Full width, wrapped at word breaks ("Tech · Kal & Talos" is two lines at 40); measured a little narrower
+                    // than drawn, as the words are below.
+                    title.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    title.rectTransform.Band(RowTop, RowTop + RowLead, left: titleX, right: Pad + MeasureSlack);
+                    titleHeight = Mathf.Max(RowLead, title.preferredHeight);
+                }
+                title.rectTransform.Band(RowTop, RowTop + titleHeight, left: titleX, right: beside ? StateWidth + Pad : Pad);
+                if (!beside) titleHeight += RowLead;   // the chip's own line
                 var state = BattleView.Label("State", rect, s.State == SynergyState.Active ? "ACTIVE" : s.State == SynergyState.Inactive ? "INACTIVE" : "",
                                              TagTextSize, s.State == SynergyState.Active ? OnGreen : BattleView.MissGrey, TextAnchor.MiddleRight);
                 state.fontStyle = FontStyle.Bold;
-                state.rectTransform.Band(RowPad, RowPad + 48, left: RowWidth - 190, right: Pad);
+                var stateTop = beside ? RowTop : RowTop + titleHeight - RowLead;
+                state.rectTransform.Band(stateTop, stateTop + RowLead, left: RowWidth - StateWidth - Pad, right: Pad);
 
                 var words = BattleView.Label("Words", rect, s.Words, LineSize, s.State == SynergyState.Inactive ? BattleView.MissGrey : Color.white, TextAnchor.UpperLeft);
                 words.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -739,9 +810,9 @@ namespace HeroHQ.Screens
                 wr.sizeDelta = new Vector2(wordsWidth - MeasureSlack, LineSize);
                 var wordsHeight = Mathf.Max(LineSize, words.preferredHeight);
                 wr.sizeDelta = new Vector2(wordsWidth, wordsHeight);
-                wr.anchoredPosition = new Vector2(RowPad + 4 + TagSymbol + 12, -(RowPad + 52));
+                wr.anchoredPosition = new Vector2(RowPad + 4 + TagSymbol + 12, -(RowTop + titleHeight));
 
-                var height = RowPad + 52 + wordsHeight + RowPad;
+                var height = RowTop + titleHeight + wordsHeight + RowTop;
                 rect.sizeDelta = new Vector2(RowWidth, height);
                 rows.Add(new Row { Data = s, Rect = rect, Button = button, Back = back, Title = title, Words = words, State = state, Top = y });
                 y += height + RowGap;
