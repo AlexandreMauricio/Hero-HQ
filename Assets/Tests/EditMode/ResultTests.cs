@@ -160,6 +160,29 @@ namespace HeroHQ.Tests
 
         // ---- taps ---------------------------------------------------------------------------------------------------
 
+        // Bug B2 (owner's S24 screenshot): with a camera-hole cutout the shade still darkens the whole screen, while the
+        // word, the panel and Play again stay inside the safe area.
+        [Test]
+        public void TheShade_CoversTheWholeScreen_WhenTheSafeAreaIsSmaller()
+        {
+            // a 2340 x 1080 phone with a 100 px camera-hole band on the left and 40 px on the right
+            View.FitSafeArea(new Rect(100, 0, 2340 - 100 - 40, 1080), new Vector2(2340, 1080));
+            var fight = AtP0();
+            Decide(fight, Outcome.Won);
+            screen.ShowResult();
+            Canvas.ForceUpdateCanvases();
+            Vector3[] Corners(RectTransform r) { var c = new Vector3[4]; r.GetWorldCorners(c); return c; }
+            var screenCorners = Corners((RectTransform)View.Canvas.transform);
+            var shade = Corners(View.Result.Shade.rectTransform);
+            for (int i = 0; i < 4; i++)
+                Assert.That(Vector3.Distance(screenCorners[i], shade[i]), Is.LessThan(0.01f), $"shade corner {i} on the screen's corner");
+            var safe = Corners(View.SafeArea);
+            Assert.Greater(safe[0].x, screenCorners[0].x + 1, "set-up: the safe area really is smaller");
+            Assert.IsTrue(View.Result.Box.transform.IsChildOf(View.SafeArea), "the panel stays in the safe area");
+            Assert.IsTrue(View.Result.PlayAgainRect.IsChildOf(View.SafeArea), "and so does Play again");
+            Assert.AreEqual(0, View.Result.Shade.transform.GetSiblingIndex(), "the shade is drawn under the word and the panel");
+        }
+
         [Test]
         public void OnlyPlayAgainIsPressable_TheRestOfTheScreenTakesTheTapAndDoesNothing()
         {
@@ -170,9 +193,9 @@ namespace HeroHQ.Tests
 
             Assert.IsNull(result.GetComponent<UnityEngine.UI.Button>(), "no tap-anywhere box");
             Assert.IsTrue(result.Shade.raycastTarget, "the shade takes the taps");
-            var shade = (RectTransform)result.transform;
-            Assert.AreEqual(Vector2.zero, shade.anchorMin);
-            Assert.AreEqual(Vector2.one, shade.anchorMax, "over the whole safe area");
+            var root = (RectTransform)result.transform;
+            Assert.AreEqual(Vector2.zero, root.anchorMin);
+            Assert.AreEqual(Vector2.one, root.anchorMax, "the word and the panel in the whole safe area");
             var presses = result.GetComponentsInChildren<UnityEngine.UI.Button>(true);
             Assert.AreEqual(1, presses.Length, "one button");
             Assert.AreSame(result.PlayAgain, presses[0]);

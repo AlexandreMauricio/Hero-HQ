@@ -36,7 +36,7 @@ namespace HeroHQ.Screens
         public UnityEngine.UI.Button PlayAgain { get; private set; }
         public RectTransform PlayAgainRect { get; private set; }
         public Text PlayAgainText { get; private set; }
-        /// <summary>The dark shade over the whole safe area: it takes every tap, so nothing under the panel can be pressed.</summary>
+        /// <summary>The dark shade over the whole screen, camera-hole band included (bug B2): it takes every tap, so nothing under the panel can be pressed.</summary>
         public Image Shade { get; private set; }
 
         /// <summary>Seconds of game time since <see cref="Show"/>.</summary>
@@ -50,12 +50,27 @@ namespace HeroHQ.Screens
             var root = BattleView.NewRect("End", parent);
             root.Inset(0);
             var panel = root.gameObject.AddComponent<ResultPanel>();
-            panel.Shade = root.gameObject.AddComponent<Image>();
+            panel.Shade = BattleView.Panel("Shade", root, Color.black);   // first child: drawn under the word and the panel
             panel.Shade.color = new Color(0, 0, 0, 0.75f);
             panel.Shade.raycastTarget = true;
             panel.BuildParts(root);
             root.gameObject.SetActive(false);
             return panel;
+        }
+
+        /// <summary>
+        /// Stretches the shade past the safe area to the whole screen (bug B2): the result screen's root fills the safe area,
+        /// whose anchors in the screen are <paramref name="safeMin"/>–<paramref name="safeMax"/>, so the shade's anchors are the
+        /// screen's corners measured in the safe area's own 0–1 units.
+        /// </summary>
+        public void CoverScreen(Vector2 safeMin, Vector2 safeMax)
+        {
+            var size = safeMax - safeMin;
+            if (Shade == null || size.x <= 0 || size.y <= 0) return;
+            var shade = Shade.rectTransform;
+            shade.anchorMin = new Vector2(-safeMin.x / size.x, -safeMin.y / size.y);
+            shade.anchorMax = new Vector2((1 - safeMin.x) / size.x, (1 - safeMin.y) / size.y);
+            shade.offsetMin = shade.offsetMax = Vector2.zero;
         }
 
         void BuildParts(RectTransform root)

@@ -184,6 +184,7 @@ namespace HeroHQ.Screens
 
             BuildBottomBand();
             Result = ResultPanel.Build(SafeArea);   // a plain child, no sorting of its own: the gear and panel (own Canvas) stay above it
+            Result.CoverScreen(SafeArea.anchorMin, SafeArea.anchorMax);
             Card.Build(SafeArea);   // last, so it draws over everything in the safe area
             Settings.Build(TopStrip, Canvas.transform);   // P2b-05: both carry their own sorting, so they stay above a cut-in
         }
@@ -1196,6 +1197,7 @@ namespace HeroHQ.Screens
             SafeArea.anchorMin = new Vector2(safe.xMin / screen.x, safe.yMin / screen.y);
             SafeArea.anchorMax = new Vector2(safe.xMax / screen.x, safe.yMax / screen.y);
             SafeArea.offsetMin = SafeArea.offsetMax = Vector2.zero;
+            if (Result != null) Result.CoverScreen(SafeArea.anchorMin, SafeArea.anchorMax);
         }
 
         // A full-width band of the safe area between two heights measured down from the top of the 1080 reference
