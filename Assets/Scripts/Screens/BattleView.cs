@@ -425,7 +425,13 @@ namespace HeroHQ.Screens
             public Text Name;
             /// <summary>The big line: the turns left, the charge, READY, or nothing.</summary>
             public Text State;
-            public RectTransform ChargeFill;
+            /// <summary>D1e: the Ultimate's charge, a gold radial arc on the rim (filled 0–1).</summary>
+            public Image ChargeArc;
+            /// <summary>D1e: the skill's emblem on top (fist, burst, flame).</summary>
+            public Image Emblem;
+            /// <summary>D1e: a second btn_skill_ready that pulses and turns while the Ultimate is ready.</summary>
+            public GameObject ReadyShine;
+            public Image Body;
             public GameObject Outline;
             public CanvasGroup Group;
             public Hold Hold;
@@ -454,6 +460,14 @@ namespace HeroHQ.Screens
 
         void BuildBottomBand()
         {
+            // D1e: the kit's band behind the whole bottom band, full width (none without the kit).
+            if (Ui("band") != null)
+            {
+                var band = Kit("Band", BottomBand, "band", 0, Color.clear);
+                band.rectTransform.offsetMin = new Vector2(-ReferenceWidth, 0);   // past the safe area's sides to the screen's
+                band.rectTransform.offsetMax = new Vector2(ReferenceWidth, 0);
+                band.transform.SetAsFirstSibling();
+            }
             // Left part: the turn line and the info strip, clear of the buttons.
             var buttonsWidth = 2 * ButtonWidth + UltimateWidth + 3 * ButtonGap;
             TurnLine = Label("Turn", BottomBand, "", 44, Blue, TextAnchor.MiddleLeft);
@@ -499,45 +513,71 @@ namespace HeroHQ.Screens
             rect.anchoredPosition = new Vector2(-fromRight, restY);
             var group = rect.gameObject.AddComponent<CanvasGroup>();
 
-            // The armed outline sits behind the frame, so it shows as a thick white edge.
+            // The armed outline sits behind the frame, so it shows as a thick white edge (only without the kit: the kit's
+            // btn_skill_armed has its own edge).
             var outline = Panel("Armed outline", rect, Color.white);
             outline.rectTransform.Inset(-8);
             outline.gameObject.SetActive(false);
 
+            // D1e: one round kit button whose sprite the state picks (SkillSprite); without the kit, the old boxes.
+            var kit = Ui(SkillSprite(ButtonLook.Ready, kind)) != null;
+            if (kit) outline.color = Color.clear;
+            var shine = Panel("Ready shine", rect, Color.white, Ui("btn_skill_ready"));
+            shine.preserveAspect = true;
+            shine.gameObject.AddComponent<Pulse>().Turn = true;
+            shine.gameObject.SetActive(false);
             var frame = Panel("Frame", rect, Blue);
+            frame.preserveAspect = true;
             frame.raycastTarget = true;   // the frame catches the tap
             var ui = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
             ui.targetGraphic = frame;
             ui.transition = Selectable.Transition.None;
+            if (kit) rect.gameObject.AddComponent<PressShrink>();   // every kit button (D1d Q2)
             var hold = rect.gameObject.AddComponent<Hold>();   // P2b-03 (17.5): a hold reads the sentence and arms nothing
             ui.onClick.AddListener(() => { if (!hold.ConsumeClick()) ButtonTapped?.Invoke(kind); });
             hold.Started = () => ButtonHeld?.Invoke(kind);
             hold.Ended = () => HoldEnded?.Invoke();
-            var body = Panel("Body", frame.rectTransform, Body).rectTransform;
+            var bodyImage = Panel("Body", frame.rectTransform, kit ? Color.clear : Body);
+            var body = bodyImage.rectTransform;
             body.Inset(6);
 
-            var name = Label("Name", body, "", 32, Color.white, TextAnchor.UpperCenter);
-            name.fontStyle = FontStyle.Bold;
-            name.horizontalOverflow = HorizontalWrapMode.Wrap;
-            name.rectTransform.Band(6, 82, left: 8, right: 8);
+            // The charge: a gold arc filling round the rim, clockwise from the top (code, like the old groove fill).
+            var arc = Panel("Charge arc", rect, Gold, Ring);
+            arc.preserveAspect = true;
+            arc.type = Image.Type.Filled;
+            arc.fillMethod = Image.FillMethod.Radial360;
+            arc.fillOrigin = (int)Image.Origin360.Top;
+            arc.fillClockwise = true;
+            arc.fillAmount = 0;
+            arc.rectTransform.Inset(4);
+            arc.gameObject.SetActive(kind == HeroHQ.Rules.Button.Ultimate);
+
+            // Top: the emblem, with the big state line (turns left, charge, READY) over it.
+            var emblem = Panel("Emblem", body, Color.white, Ui(EmblemFor(kind)));
+            emblem.preserveAspect = true;
+            emblem.rectTransform.Band(8, size.y - 122, left: 0, right: 0);
+            emblem.gameObject.SetActive(emblem.sprite != null);
             var state = Label("State", body, "", 56, Color.white, TextAnchor.MiddleCenter);
             state.fontStyle = FontStyle.Bold;
-            state.rectTransform.Band(82, size.y - 70, left: 0, right: 0);
+            state.rectTransform.Band(8, size.y - 122, left: 0, right: 0);
+            state.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);
 
-            // P2b-02: the symbols row, 28 px tall, just above the charge bar's place (the body is size.y - 12 tall and the
-            // charge bar sits at size.y - 30 to size.y - 18, so the row is at size.y - 66 to size.y - 38).
+            // The symbols row (P2b-02), 28 px tall, between the emblem and the word.
             var symbolRow = NewRect("Symbols", body);
-            symbolRow.Band(size.y - 66, size.y - 38, left: SymbolSide, right: SymbolSide);
+            symbolRow.Band(size.y - 118, size.y - 90, left: SymbolSide, right: SymbolSide);
 
-            var charge = Panel("Charge bar", body, Track).rectTransform;
-            charge.Band(size.y - 30, size.y - 18, left: 10, right: 10);
-            var fill = Panel("Charge", charge, Gold).rectTransform;
-            fill.Span(0, 0);
-            charge.gameObject.SetActive(kind == HeroHQ.Rules.Button.Ultimate);
+            // Bottom: the word on label_plate, two lines at 32 px, hanging a little past the round's sides.
+            var plate = Kit("Label plate", body, "label_plate", 0, Color.clear);
+            plate.rectTransform.Band(size.y - 88, size.y - 12, left: -14, right: -14);
+            var name = Label("Name", plate.rectTransform, "", 32, Color.white, TextAnchor.MiddleCenter);
+            name.fontStyle = FontStyle.Bold;
+            name.horizontalOverflow = HorizontalWrapMode.Wrap;
+            name.rectTransform.Inset(4);
 
             return new SkillButton
             {
-                Kind = kind, Ui = ui, Rect = rect, Frame = frame, Name = name, State = state, ChargeFill = fill,
+                Kind = kind, Ui = ui, Rect = rect, Frame = frame, Name = name, State = state, ChargeArc = arc, Emblem = emblem,
+                ReadyShine = shine.gameObject, Body = bodyImage,
                 Outline = outline.gameObject, Group = group, RestY = restY, SymbolRow = symbolRow, Hold = hold,
             };
         }
@@ -685,7 +725,8 @@ namespace HeroHQ.Screens
             Corner.sizeDelta = new Vector2(CornerWidth, CornerHeight);
             Corner.anchoredPosition = new Vector2(0, 10);
 
-            cornerFrame = Panel("Face", Corner, Blue);
+            cornerFrame = Panel("Face", Corner, Blue, Ui("face_slant"));   // D1e: the kit's slanted face frame, tinted by side
+            if (cornerFrame.sprite != null && cornerFrame.sprite.border != Vector4.zero) cornerFrame.type = Image.Type.Sliced;
             var face = cornerFrame.rectTransform;
             face.anchorMin = face.anchorMax = new Vector2(1, 0.5f);
             face.pivot = new Vector2(1, 0.5f);
@@ -747,8 +788,31 @@ namespace HeroHQ.Screens
             b.Group.alpha = 1;
             b.Outline.SetActive(look == ButtonLook.Armed);
             b.Rect.anchoredPosition = new Vector2(b.Rect.anchoredPosition.x, b.RestY + (look == ButtonLook.Armed ? 16 : 0));
-            b.ChargeFill.Span(0, charge);
+            b.ChargeArc.fillAmount = charge;
+            // D1e: the kit's round button for this state (the colours above stay as the no-kit fallback).
+            SetKit(b.Frame, SkillSprite(look, b.Kind));
+            b.ReadyShine.SetActive(look == ButtonLook.UltimateReady && Ui("btn_skill_ready") != null);
         }
+
+        /// <summary>
+        /// The kit sprite for a skill button's state (03 Architecture 11.1 D1e): btn_skill at rest and while the Ultimate
+        /// charges, btn_skill_armed when tapped and waiting for a target, btn_skill_cool while the Special cools down,
+        /// btn_skill_ready when the Ultimate is ready.
+        /// </summary>
+        public static string SkillSprite(ButtonLook look, HeroHQ.Rules.Button kind)
+        {
+            switch (look)
+            {
+                case ButtonLook.Armed: return "btn_skill_armed";
+                case ButtonLook.Waiting: return "btn_skill_cool";
+                case ButtonLook.UltimateReady: return "btn_skill_ready";
+                default: return "btn_skill";   // Ready, Charging, Hidden
+            }
+        }
+
+        /// <summary>The emblem on a skill button: a fist for the Basic, a burst for the Special, a flame for the Ultimate.</summary>
+        public static string EmblemFor(HeroHQ.Rules.Button kind) =>
+            kind == HeroHQ.Rules.Button.Basic ? "emblem_fist" : kind == HeroHQ.Rules.Button.Special ? "emblem_burst" : "emblem_flame";
 
         /// <summary>Not choosing any more: every glow, dim, outline and hit chip off, the buttons slide out.</summary>
         public void ClearChoosing()
@@ -1059,7 +1123,9 @@ namespace HeroHQ.Screens
             var who = turn.Who;
             var mine = who.Side == Side.Player;
 
-            var frame = Panel(who.Hero.Name, BarRow, mine ? Blue : Red);
+            // D1e: the kit's frame on top, round for yours, a diamond for the rival's; without the kit, the side's box.
+            var kitFrame = Ui(mine ? "frame_round" : "frame_diamond");
+            var frame = Panel(who.Hero.Name, BarRow, kitFrame != null ? Color.clear : mine ? Blue : Red);
             var rect = frame.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(size, size);
@@ -1074,7 +1140,7 @@ namespace HeroHQ.Screens
             hold.Started = () => HeroHeld?.Invoke(who, true);
             hold.Ended = () => HoldEnded?.Invoke();
             var inside = Panel("Inside", rect, Body).rectTransform;
-            inside.Inset(6);
+            inside.Inset(kitFrame != null ? size * 0.14f : 6);
 
             // A hero with drawn art shows a face crop over the whole square instead of the letters (the NOW tag and the
             // badge are drawn on top of it); every other hero keeps the two letters.
@@ -1095,11 +1161,23 @@ namespace HeroHQ.Screens
                 var tag = Label("NOW", inside, "NOW", 32, Gold, TextAnchor.MiddleCenter);
                 tag.fontStyle = FontStyle.Bold;
                 tag.rectTransform.Band(84, 124, left: 0, right: 0);
+                if (Ui("tag_now") != null)   // D1e: the kit's NOW tag behind the word
+                {
+                    var back = Kit("NOW tag", inside, "tag_now", 0, Color.clear);
+                    back.rectTransform.Band(84, 124, left: 0, right: 0);
+                    tag.transform.SetAsLastSibling();
+                    tag.color = Color.white;
+                }
                 if (face != null) tag.gameObject.AddComponent<Outline>().effectColor = Color.black;   // readable over the picture
             }
 
             // The side's badge in the top-left corner: a circle for yours, a square turned 45 degrees for the rival.
             SideBadge(inside, mine, 24, new Vector2(18, -18));
+            if (kitFrame != null)
+            {
+                var over = Panel("Kit frame", rect, Color.white, kitFrame);
+                over.preserveAspect = true;
+            }
 
             var strike = Panel("Struck through", rect, Color.white);
             strike.rectTransform.anchorMin = strike.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
@@ -1270,7 +1348,7 @@ namespace HeroHQ.Screens
 
         static readonly Dictionary<string, Sprite> uiArt = new Dictionary<string, Sprite>();
         /// <summary>Loads the kit by file name; the first of a name wins (the builder lists frames first).</summary>
-        internal static void SetUiArt(IEnumerable<Sprite> sprites)
+        public static void SetUiArt(IEnumerable<Sprite> sprites)
         {
             uiArt.Clear();
             if (sprites == null) return;

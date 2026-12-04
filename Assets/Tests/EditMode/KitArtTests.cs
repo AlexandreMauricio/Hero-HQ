@@ -85,5 +85,40 @@ namespace HeroHQ.Tests
             Assert.AreEqual(74, art.Select(s => s.name).Distinct().Count());
             Assert.AreEqual("btn_main", art.Take(26).Single(s => s.name == "btn_main").name);
         }
+
+        // D1e (03 Architecture 11.1): each skill-button state shows its kit sprite, and every sprite it names is in the kit.
+        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Ready, HeroHQ.Rules.Button.Basic, "btn_skill")]
+        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Charging, HeroHQ.Rules.Button.Ultimate, "btn_skill")]
+        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Armed, HeroHQ.Rules.Button.Special, "btn_skill_armed")]
+        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Waiting, HeroHQ.Rules.Button.Special, "btn_skill_cool")]
+        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.UltimateReady, HeroHQ.Rules.Button.Ultimate, "btn_skill_ready")]
+        public void EachSkillState_ShowsItsKitSprite(HeroHQ.Screens.BattleView.ButtonLook look, HeroHQ.Rules.Button kind, string sprite)
+        {
+            Assert.AreEqual(sprite, HeroHQ.Screens.BattleView.SkillSprite(look, kind));
+            var names = BattleSceneBuilder.UiArt().Select(x => x.name).ToList();
+            CollectionAssert.Contains(names, sprite);
+            CollectionAssert.Contains(names, HeroHQ.Screens.BattleView.EmblemFor(kind));
+        }
+
+        [Test]
+        public void TheBattleButtons_WearTheStateSprite_WhenTheKitIsLoaded()
+        {
+            HeroHQ.Screens.BattleView.SetUiArt(BattleSceneBuilder.UiArt());
+            var root = new GameObject("Kit battle test");
+            try
+            {
+                var view = new HeroHQ.Screens.BattleView();
+                view.Build(root.transform);
+                var ultimate = view.Buttons[2];
+                Assert.AreEqual("btn_skill", ultimate.Frame.sprite.name, "hidden / rest");
+                Assert.AreEqual("emblem_flame", ultimate.Emblem.sprite.name);
+                Assert.AreEqual("emblem_fist", view.Buttons[0].Emblem.sprite.name);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                HeroHQ.Screens.BattleView.SetUiArt(null);
+            }
+        }
     }
 }

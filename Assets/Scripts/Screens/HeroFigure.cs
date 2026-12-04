@@ -23,23 +23,27 @@ namespace HeroHQ.Screens
     {
         /// <summary>A figure is 330 x scale tall (17.3.1) and its body box 0.38 of that wide.</summary>
         public const float BaseHeight = 330, BodyShare = 0.38f;
-        /// <summary>The plate: one size near and far (OWNER, grill Q2), 180 x 120 with its bottom on the head (OWNER 2026-11-20, 17.12: was 114 high and 6 px above the head; the top did not move).</summary>
-        public const float PlateWidth = 180, PlateHeight = 120, PlateGap = 0;
-        /// <summary>Plate rows, down from its top (OWNER, grill Q3; sizes OWNER 2026-11-20): Health 0–36, charge 37–44, name 46–80, icons 80–120.</summary>
-        public const float HealthBottom = 36, ChargeTop = 37, ChargeBottom = 44, NameTop = 46, IconsTop = 80;
-        /// <summary>The text floor on a plate, tag or chip (17.1, 17.12): every text on the plate is this size or more.</summary>
-        public const int TextSize = 32;
-        /// <summary>The effect icons (four slots of 40 px, 2 px apart, from the plate's outer end) and the hit chip (156 x 38).</summary>
-        public const float IconSize = 40, IconGap = 2, HitChipWidth = 156, HitChipHeight = 38;
-        /// <summary>Four slots; with more than four effects the fourth reads "+N" (17.3.1).</summary>
-        public const int MaxIcons = 4;
+        /// <summary>The compact plate (02 GDD 17.3.1, OWNER 2026-12-04 "B: compact bars"; D1e): no box, no words, one size near
+        /// and far, 132 x 58 with its bottom (the charge line's) 34 px above the head.</summary>
+        public const float PlateWidth = 132, PlateHeight = 58, PlateGap = 34;
+        /// <summary>Plate rows, down from its top: effect icons 0–32, 4 px gap, Health bar 36–50, 2 px gap, charge line 52–58.</summary>
+        public const float IconsTop = 0, HealthTop = 36, HealthBottom = 50, ChargeTop = 52, ChargeBottom = 58;
+        /// <summary>The Health bar's ten cells, 12 x 14 with 1 px gaps (a cell is 10 % of max Health).</summary>
+        public const int Cells = 10;
+        public const float CellWidth = 12, CellGap = 1;
+        /// <summary>The "+N" on the third icon: white bold, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
+        public const int TextSize = 32, MoreSize = 24;
+        /// <summary>The effect icons (three slots of 32 px, 4 px apart, from the plate's outer end), the crown (24 px) and the hit chip.</summary>
+        public const float IconSize = 32, IconGap = 4, CrownSize = 24, HitChipWidth = 156, HitChipHeight = 38;
+        /// <summary>Three slots; with four or more effects the third reads "+N" (17.3.1).</summary>
+        public const int MaxIcons = 3;
         /// <summary>The shield sticker's size; where it and the hit chip sit, as a share of the height above the feet (17.3.1).</summary>
         public const float ShieldWidth = 40, ShieldHeight = 48, WaistShare = 0.48f, LegsShare = 0.22f;
         /// <summary>The ground ring: 0.55 x the height wide, 0.28 as tall as wide, a 3 px line (17.3.1).</summary>
         public const float RingShare = 0.55f, RingFlat = 0.28f, RingLine = 3;
         /// <summary>The glow, aim and acting outlines: 6 px round the figure (17.5, 17.3.1).</summary>
         public const float OutlineWidth = 6;
-        const int MarkSize = 20, DigitSize = TextSize, MoreSize = TextSize;
+        const int MarkSize = 18;
 
         /// <summary>
         /// A picture's size (8.11 F5): 640 x 800 px, the body 700 of the 800 (head top y 60, soles y 760), so on screen the
@@ -80,8 +84,6 @@ namespace HeroHQ.Screens
             public Image Frame;
             /// <summary>The short mark, or "+N" on the last slot.</summary>
             public Text Mark;
-            /// <summary>Turns left, bold in the lower-right corner; empty for Stun and Momentum, which have no turn count.</summary>
-            public Text Turns;
             public bool Bad;
             public bool IsMore => Kind == null;
         }
@@ -89,7 +91,8 @@ namespace HeroHQ.Screens
         readonly RectTransform iconRow;
         readonly List<Icon> icons = new List<Icon>();
         readonly List<(Image image, Color colour)> painted = new List<(Image, Color)>();   // the figure's pieces, for dimming
-        readonly Image plateFrame;
+        readonly Image chargeLine;
+        readonly Pulse readyGlow;
         readonly ArtLook art;
         readonly Color side;
         readonly float facing;   // +1: faces right (yours); -1: faces left (the rival's)
@@ -165,77 +168,64 @@ namespace HeroHQ.Screens
 
             var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
             chip.type = Image.Type.Sliced;
+            BattleView.SetKit(chip, "chip_gold");   // D1e: the kit's gold chip over the aimed enemy
             At(chip.rectTransform, new Vector2(0, LegsShare * Height), new Vector2(HitChipWidth, HitChipHeight), new Vector2(0.5f, 0.5f));
             HitText = BattleView.Label("Text", chip.rectTransform, "", 32, BattleView.Body, TextAnchor.MiddleCenter);
             HitText.fontStyle = FontStyle.Bold;
             HitChip = chip.gameObject;
             HitChip.SetActive(false);
 
-            // ---- the plate over the head (180 x 120, its bottom on the head) ----
+            // ---- the compact plate over the head (132 x 58, its bottom 34 px above the head; D1e, 17.3.1) ----
             PlateRoot = Part(who.Hero.Name, layers.Plates, feet);
             var plate = BattleView.NewRect("Plate", PlateRoot);
             At(plate, new Vector2(0, Height + PlateGap), new Vector2(PlateWidth, PlateHeight), new Vector2(0.5f, 0));
             Plate = plate.gameObject;
 
-            // Health, charge and name sit on a framed dark box (rows 0–74); the frame turns gold when the ultimate is ready.
-            plateFrame = BattleView.Panel("Frame", plate, side);
-            plateFrame.rectTransform.Band(0, IconsTop, left: 0, right: 0);
-            var inside = BattleView.Panel("Inside", plateFrame.rectTransform, BattleView.Body).rectTransform;
-            inside.Inset(3);
-
-            var health = BattleView.Panel("Health bar", plate, BattleView.Track).rectTransform;
-            health.Band(3, HealthBottom, left: 3, right: 3);
-            HealthFill = BattleView.Panel("Health", health, BattleView.HealthColor).rectTransform;
+            // The Health bar: the trough (lost Health shows dark), then ten cells in the side colour. The cells sit in a box
+            // that spans 0 → Health and clips them, so the last cell drains part-way (exact, not stepped).
+            var health = BattleView.Kit("Health bar", plate, "bar_trough", 0, BattleView.Track).rectTransform;
+            health.Band(HealthTop, HealthBottom, left: 0, right: 0);
+            HealthFill = BattleView.NewRect("Health", health);
+            HealthFill.gameObject.AddComponent<RectMask2D>();
+            var barWidth = Cells * CellWidth + (Cells - 1) * CellGap;
+            var pad = (PlateWidth - barWidth) / 2;
+            for (int i = 0; i < Cells; i++)
+            {
+                var cell = BattleView.Panel("Cell " + (i + 1), HealthFill, side, BattleView.Ui("bar_fill"));
+                if (cell.sprite != null) cell.color = side;
+                var r = cell.rectTransform;
+                r.anchorMin = new Vector2(0, 0);
+                r.anchorMax = new Vector2(0, 1);
+                r.pivot = new Vector2(0, 0.5f);
+                r.sizeDelta = new Vector2(CellWidth, -2);
+                r.anchoredPosition = new Vector2(pad + i * (CellWidth + CellGap), 0);
+            }
             BarrierFill = BattleView.Panel("Barrier", health, BattleView.LightBlue).rectTransform;
-            HealthNumber = BattleView.Label("Number", health, "", TextSize, Color.white, TextAnchor.MiddleCenter);
-            HealthNumber.fontStyle = FontStyle.Bold;
-            HealthNumber.gameObject.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
             HealthRow = health;
 
-            var charge = BattleView.Panel("Charge bar", plate, BattleView.Track).rectTransform;
-            charge.Band(ChargeTop, ChargeBottom, left: 3, right: 3);
-            ChargeFill = BattleView.Panel("Charge", charge, BattleView.Gold).rectTransform;
+            // The charge line under it: pale cyan, solid gold with a pulsing glow at 100 (no ULT word, OWNER 2026-12-04).
+            var charge = BattleView.Panel("Charge line", plate, BattleView.Track).rectTransform;
+            charge.Band(ChargeTop, ChargeBottom, left: 0, right: 0);
+            var glow = BattleView.Panel("Ready glow", charge, BattleView.Gold);
+            glow.rectTransform.Inset(-4);
+            readyGlow = glow.gameObject.AddComponent<Pulse>();
+            glow.gameObject.SetActive(false);
+            chargeLine = BattleView.Panel("Charge", charge, ChargeCyan);
+            ChargeFill = chargeLine.rectTransform;
 
-            // The name row: the class badge at the outer end (left on yours, right on the rival's), then the short name.
-            var outer = mine ? 0f : 1f;
-            var badge = BattleView.Panel("Class badge", plate, side, BattleView.Rounded);
-            badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = new Vector2(outer, 1);
-            badge.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            badge.rectTransform.sizeDelta = new Vector2(28, 28);
-            badge.rectTransform.anchoredPosition = new Vector2(mine ? 20 : -20, -(NameTop + IconsTop - 3) / 2);
-            var classLetter = string.IsNullOrEmpty(who.Hero.Class) ? "?" : who.Hero.Class.Substring(0, 1).ToUpperInvariant();
-            BattleView.Label("Letter", badge.rectTransform, classLetter, 20, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
-            ClassBadge = badge;
-
-            Name = BattleView.Label("Name", plate, who.Hero.ShortName, TextSize, Color.white, mine ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
-            Name.fontStyle = FontStyle.Bold;
-            Name.rectTransform.Band(NameTop, IconsTop - 3, left: mine ? 40 : 8, right: mine ? 8 : 40);
-            Name.resizeTextForBestFit = true;   // 32 px fixed (17.12): up to 9 characters fit; best fit is kept so the floor is the same number
-            Name.resizeTextMinSize = TextSize;
-            Name.resizeTextMaxSize = TextSize;
-
-            // The ULT tag hangs off the inner end of the Health row (17.3.1), a gold word, never colour alone.
-            var ult = BattleView.Panel("ULT", plate, BattleView.Gold, BattleView.Rounded);
-            ult.type = Image.Type.Sliced;
-            var ultRect = ult.rectTransform;
-            ultRect.anchorMin = ultRect.anchorMax = new Vector2(mine ? 1 : 0, 1);
-            ultRect.pivot = new Vector2(mine ? 0 : 1, 1);
-            ultRect.sizeDelta = new Vector2(72, HealthBottom);   // "ULT" at 32 px bold is about 60 px across
-            ultRect.anchoredPosition = new Vector2(mine ? 2 : -2, 0);
-            BattleView.Label("Text", ultRect, "ULT", TextSize, BattleView.Body, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
-            UltTag = ult.gameObject;
-
-            // The leader's crown on the plate's top inner corner, half outside (17.3.1). Off unless told.
-            var crown = BattleView.Panel("Crown", plate, BattleView.Gold, BattleView.Spiked);
+            // The leader's crown: 24 px gold, above the Health bar's inner end (right on yours, left on the rival's), in the
+            // icon row's free inner corner, so it never covers an icon. Off unless told.
+            var crown = BattleView.Panel("Crown", plate, BattleView.Gold, BattleView.Ui("crown") ?? BattleView.Spiked);
+            if (BattleView.Ui("crown") != null) crown.color = Color.white;
             crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(mine ? 1 : 0, 1);
-            crown.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            crown.rectTransform.sizeDelta = new Vector2(28, 28);
-            crown.rectTransform.anchoredPosition = Vector2.zero;
+            crown.rectTransform.pivot = new Vector2(mine ? 1 : 0, 1);
+            crown.rectTransform.sizeDelta = new Vector2(CrownSize, CrownSize);
+            crown.rectTransform.anchoredPosition = new Vector2(0, -(HealthTop - CrownSize) / 2);
             Crown = crown.gameObject;
             Crown.SetActive(false);
 
             iconRow = BattleView.NewRect("Effect icons", plate);
-            iconRow.Band(IconsTop, PlateHeight, left: 0, right: 0);
+            iconRow.Band(IconsTop, IconsTop + IconSize, left: 0, right: 0);
 
             ShowHealth(who.MaxHealth, who.MaxHealth, 0);   // a fight starts at full Health and no charge (reading R22)
             ShowCharge(0);
@@ -386,7 +376,7 @@ namespace HeroHQ.Screens
         public RectTransform PlateRoot { get; }
         /// <summary>The plate: Health, charge, name and icons. Hidden when the hero falls.</summary>
         public GameObject Plate { get; }
-        /// <summary>The Health row of the plate (the bar with the number in it).</summary>
+        /// <summary>The Health bar of the plate (the trough with the ten cells).</summary>
         public RectTransform HealthRow { get; }
         /// <summary>The solid ring under a standing hero.</summary>
         public GameObject Shadow { get; }
@@ -397,19 +387,21 @@ namespace HeroHQ.Screens
         /// <summary>The picture's image; null for a placeholder.</summary>
         public Image Drawing { get; }
         public Text Initial { get; private set; }
-        public Image ClassBadge { get; }
         public GameObject Crown { get; }
-        public GameObject UltTag { get; }
-        public Text Name { get; }
-        public Text HealthNumber { get; }
+        /// <summary>The Health the bar shows (the plate has no number since D1e; the hero card has it).</summary>
+        public int ShownHealth { get; private set; }
         public RectTransform HealthFill { get; }
         public RectTransform BarrierFill { get; }
         public RectTransform ChargeFill { get; }
         /// <summary>The effect icons in the order the effects were put on, the "+N" slot last when there are more than four.</summary>
         public IReadOnlyList<Icon> Icons => icons;
         public bool KnockedOut { get; private set; }
-        /// <summary>The plate's frame colour: the side's, or gold when the ultimate is ready.</summary>
-        public Color PlateFrameColour => plateFrame.color;
+        /// <summary>The charge line's colour: pale cyan, or gold when the ultimate is ready.</summary>
+        public Color ChargeColour => chargeLine.color;
+        /// <summary>The gold glow round the charge line, pulsing while the ultimate is ready.</summary>
+        public GameObject ReadyGlow => readyGlow.gameObject;
+        /// <summary>The charge line's pale cyan (17.3.1).</summary>
+        public static readonly Color ChargeCyan = new Color32(0x9F, 0xE8, 0xF2, 0xFF);
 
         /// <summary>
         /// The Health bar: the number is the Health; a Barrier is a light-blue stretch right after the Health. When
@@ -417,7 +409,7 @@ namespace HeroHQ.Screens
         /// </summary>
         public void ShowHealth(int health, int maxHealth, int barrier)
         {
-            HealthNumber.text = health.ToString();
+            ShownHealth = health;
             float whole = Mathf.Max(maxHealth, health + barrier);
             float end = whole > 0 ? health / whole : 0;
             HealthFill.Span(0, end);
@@ -425,23 +417,23 @@ namespace HeroHQ.Screens
             BarrierFill.Span(end, whole > 0 ? (health + barrier) / whole : 0);
         }
 
-        /// <summary>The gold charge bar, 0–100; at 100 the ULT tag and a gold plate frame (both sides, 17.3.1).</summary>
+        /// <summary>The charge line, 0–100; at 100 solid gold with a pulsing gold glow (both sides, 17.3.1).</summary>
         public void ShowCharge(double charge)
         {
             ChargeFill.Span(0, Mathf.Clamp01((float)(charge / 100)));
             var ready = charge >= 100;
-            UltTag.SetActive(ready);
-            plateFrame.color = ready ? BattleView.Gold : side;
+            chargeLine.color = ready ? BattleView.Gold : ChargeCyan;
+            ReadyGlow.SetActive(ready);
         }
 
         /// <summary>The leader's crown on the plate (17.3.1).</summary>
         public void ShowCrown(bool leader) => Crown.SetActive(leader);
 
         /// <summary>
-        /// The effect icons (02 GDD 17.3.1), in the order the effects were put on, from the plate's outer end: a rounded green
-        /// frame for a buff, a spiked red one for a bad effect, a short mark inside and the turns left in the corner (none for
-        /// Stun and Momentum, which have no turn count). Up to four slots; with five or more effects the fourth slot reads
-        /// "+N", N being the effects not shown, so the icons plus N are all of them. The words are in the hero card (P2b-03).
+        /// The effect icons (02 GDD 17.3.1, D1e), in the order the effects were put on, from the plate's outer end: the kit's
+        /// rounded green frame for a buff, spiked red for a bad effect (a shape, not only a colour), the effect's picture inside.
+        /// Up to three slots; with four or more effects the third reads "+N" (24 px, OWNER 2026-12-04), N being the effects
+        /// not shown. No turns-left digit on the plate (OWNER 2026-12-04): the hero card has the turns and the words.
         /// </summary>
         public void ShowEffects(IReadOnlyList<Effect> effects, int turnsStarted)
         {
@@ -454,45 +446,51 @@ namespace HeroHQ.Screens
             for (int i = 0; i < slots; i++)
             {
                 var fromOuter = i * (IconSize + IconGap);
-                icons.Add(i < shown ? EffectIcon(effects[i], turnsStarted, fromOuter) : MoreIcon(effects.Count - shown, fromOuter));
+                icons.Add(i < shown ? EffectIcon(effects[i], fromOuter) : MoreIcon(effects.Count - shown, fromOuter));
             }
         }
 
-        Icon EffectIcon(Effect effect, int turnsStarted, float fromOuter)
+        Icon EffectIcon(Effect effect, float fromOuter)
         {
             var look = EffectLook.For(effect.Kind);
             var rect = BattleView.NewRect(effect.Kind, iconRow);
             Place(rect, fromOuter);
 
-            // Buff: a rounded green frame. Bad: a spiked red one. A shape as well as a colour, so it reads without colour.
-            var frame = BattleView.Panel("Frame", rect, look.Bad ? BattleView.Red : BattleView.Green,
-                                         look.Bad ? BattleView.Spiked : BattleView.Rounded);
-            if (!look.Bad) frame.type = Image.Type.Sliced;
-            var inside = BattleView.Panel("Inside", rect, BattleView.Body, BattleView.Rounded);
-            inside.rectTransform.Inset(look.Bad ? 8 : 4);
-            if (!look.Bad) inside.type = Image.Type.Sliced;
+            // The kit's frame when loaded; without it (tests), the code-drawn rounded / spiked shapes in green / red.
+            var kitFrame = BattleView.Ui(look.Bad ? "fx_frame_bad" : "fx_frame_buff");
+            var frame = BattleView.Panel("Frame", rect, kitFrame != null ? Color.white : look.Bad ? BattleView.Red : BattleView.Green,
+                                         kitFrame ?? (look.Bad ? BattleView.Spiked : BattleView.Rounded));
+            if (kitFrame == null && !look.Bad) frame.type = Image.Type.Sliced;
 
-            var mark = BattleView.Label("Mark", rect, look.Mark, MarkSize, Color.white, TextAnchor.UpperLeft);
-            mark.fontStyle = FontStyle.Bold;
-            mark.rectTransform.offsetMin = new Vector2(7, 0);
-            mark.rectTransform.offsetMax = new Vector2(0, -6);
-
-            var turns = BattleView.Label("Turns", rect, "", DigitSize, Color.white, TextAnchor.LowerRight);
-            turns.fontStyle = FontStyle.Bold;
-            turns.gameObject.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
-            if (effect.EndsAfterTurn != Effects.NoEnd) turns.text = (effect.EndsAfterTurn - turnsStarted).ToString();
-
-            return new Icon { Kind = effect.Kind, Rect = rect, Frame = frame, Mark = mark, Turns = turns, Bad = look.Bad };
+            // The effect's picture (fx_<kind>); without the kit, its short mark in letters.
+            var picture = BattleView.Ui("fx_" + effect.Kind);
+            Text mark = null;
+            if (picture != null)
+            {
+                var image = BattleView.Panel("Picture", rect, Color.white, picture);
+                image.preserveAspect = true;
+                image.rectTransform.Inset(5);
+            }
+            else
+            {
+                var inside = BattleView.Panel("Inside", rect, BattleView.Body, BattleView.Rounded);
+                inside.rectTransform.Inset(look.Bad ? 7 : 3);
+                if (!look.Bad) inside.type = Image.Type.Sliced;
+                mark = BattleView.Label("Mark", rect, look.Mark, MarkSize, Color.white, TextAnchor.MiddleCenter);
+                mark.fontStyle = FontStyle.Bold;
+            }
+            return new Icon { Kind = effect.Kind, Rect = rect, Frame = frame, Mark = mark, Bad = look.Bad };
         }
 
         Icon MoreIcon(int more, float fromOuter)
         {
             var rect = BattleView.NewRect("More", iconRow);
             Place(rect, fromOuter);
-            var frame = BattleView.Panel("Frame", rect, BattleView.Grey, BattleView.Rounded);
+            var frame = BattleView.Panel("Frame", rect, BattleView.Body, BattleView.Rounded);   // a dark chip
             frame.type = Image.Type.Sliced;
             var mark = BattleView.Label("Mark", rect, "+" + more, MoreSize, Color.white, TextAnchor.MiddleCenter);
             mark.fontStyle = FontStyle.Bold;
+            mark.horizontalOverflow = HorizontalWrapMode.Overflow;
             return new Icon { Rect = rect, Frame = frame, Mark = mark };
         }
 

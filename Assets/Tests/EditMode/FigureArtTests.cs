@@ -207,7 +207,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void ThePlate_SitsOnTheHead_AtFeetPlusH_ForKalAndAPlaceholderAlike()
+        public void ThePlate_Sits34PxOverTheHead_ForKalAndAPlaceholderAlike()
         {
             var fight = Show();
             foreach (var hero in fight.Players.Concat(fight.Enemies))
@@ -216,7 +216,7 @@ namespace HeroHQ.Tests
                 var (feet, scale) = BattleView.Place(fight.Data.Board[hero.Square], hero.Side);
                 var h = 330 * scale;
                 var plate = InField((RectTransform)figure.Plate.transform);
-                Assert.AreEqual(feet.y + h, plate.yMin, 0.01f, $"{hero.Hero.Id} ({hero.Side}): the plate's bottom on the head, at feet + H (17.12), whatever the figure is");
+                Assert.AreEqual(feet.y + h + HeroFigure.PlateGap, plate.yMin, 0.01f, $"{hero.Hero.Id} ({hero.Side}): the plate 34 px over the head (D1e, 17.3.1), whatever the figure is");
                 Assert.AreEqual(feet.x, plate.center.x, 0.01f);
             }
         }
