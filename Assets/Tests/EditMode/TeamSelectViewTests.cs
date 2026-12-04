@@ -707,5 +707,18 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEquivalent(team.Placed, Picker.Placed);
             Assert.AreEqual(team.Leader, Picker.Leader);
         }
+
+        [Test]
+        public void EveryLeaderPanelSentence_FitsTwoLines_AndTheShortOnesAreUsed()
+        {
+            // 02 GDD 8 (OWNER 2026-12-04): the leader panel holds two 32 px Barlow lines, about 66 characters.
+            foreach (var hero in Real().Heroes.Values)
+            {
+                var sentence = TeamSelectView.LeaderPanelSentence(hero);
+                Assert.LessOrEqual(sentence.Length, 66, $"{hero.Id}'s leader sentence is too long for two lines: {sentence}");
+                if (!string.IsNullOrWhiteSpace(hero.LeaderShort)) Assert.AreEqual(hero.LeaderShort, sentence);
+            }
+            Assert.AreEqual(3, Real().Heroes.Values.Count(h => !string.IsNullOrWhiteSpace(h.LeaderShort)), "Skipjack, Ibis and Doc Nefer");
+        }
     }
 }

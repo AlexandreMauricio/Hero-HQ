@@ -35,6 +35,9 @@ namespace HeroHQ.Rules.Data
         [JsonProperty("special")] public SkillDef Special { get; private set; }
         [JsonProperty("ultimate")] public SkillDef Ultimate { get; private set; }
         [JsonProperty("leader")] public BonusSkillDef Leader { get; private set; }
+        /// <summary>A shorter wording of the leader skill for team select's two-line leader panel (02 GDD 8, OWNER 2026-12-04):
+        /// left out for most heroes, whose generated sentence fits. Words only; the rules come from <see cref="Leader"/>.</summary>
+        [JsonProperty("leader_short")] public string LeaderShort { get; private set; }
         [JsonProperty("passive")] public BonusSkillDef Passive { get; private set; }
         [JsonProperty("cutin")] public CutinDef Cutin { get; private set; }
     }

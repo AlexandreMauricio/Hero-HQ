@@ -429,6 +429,11 @@ namespace HeroHQ.Screens
 
         // ---- showing ------------------------------------------------------------------------------------------------
 
+        /// <summary>The leader panel's sentence: the hero's <c>leader_short</c> if the data has one, else the generated one (02 GDD 8).</summary>
+        public static string LeaderPanelSentence(HeroDef def) =>
+            string.IsNullOrWhiteSpace(def.LeaderShort) ? SkillText.LeaderSentence(def.Leader) : def.LeaderShort;
+
+
         /// <summary>
         /// Shows team select for this picker (kept by BattleScreen, so Quit fight and Play again come back with the same five on
         /// the same squares and the same leader). The roster is made once, from the data.
@@ -730,7 +735,7 @@ namespace HeroHQ.Screens
                 FitOneLine(LeaderName, RightWidth - 3 * SkillMargin - SpotSize);
                 LeaderName.color = Color.white;
                 LeaderTag.gameObject.SetActive(true);
-                LeaderSkill.text = SkillText.LeaderSentence(def.Leader);
+                LeaderSkill.text = LeaderPanelSentence(def);
                 LeaderSkill.color = Color.white;
             }
         }
