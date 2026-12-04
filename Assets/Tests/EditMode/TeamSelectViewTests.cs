@@ -42,6 +42,8 @@ namespace HeroHQ.Tests
             screen.cutInArt = BattleSceneBuilder.CutInArt();
             screen.portraitArt = BattleSceneBuilder.PortraitArt();
             screen.uiArt = BattleSceneBuilder.UiArt();   // D1d: team select drawn in UI kit v2
+            screen.labelFont = BattleSceneBuilder.LabelFont();   // B3: words are measured in the font the phone draws
+            screen.letteringFont = BattleSceneBuilder.LetteringFont();
             screen.BuildView();
             screen.Data = Real();
             screen.ShowTeamSelect();
@@ -629,6 +631,46 @@ namespace HeroHQ.Tests
             var pictures = View.Root.GetComponentsInChildren<RectTransform>(true).Where(r => r.name == "Picture").ToArray();
             Assert.Greater(pictures.Length, 0);
             foreach (var picture in pictures) PortraitArtTests.AssertInsideItsMask(picture, $"{picture.parent.name} at {width}");
+        }
+
+        // B3 and 02 GDD 17.2 L2: with no leader, the leader sentence fits its well; the synergy text is one line.
+        [TestCase(1920f)]
+        [TestCase(2340f)]
+        public void EmptyPanels_TheLeaderWordsFitTheirWell_AndTheSynergyWordsAreOneLine(float width)
+        {
+            var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
+            canvas.sizeDelta = new Vector2(width, 1080);
+            Canvas.ForceUpdateCanvases();
+            Assert.IsNull(Picker.Leader);
+            Assert.AreEqual(TeamSelectView.EmptyLeaderWords, View.LeaderSkill.text);
+            var skill = View.LeaderSkill;
+            var settings = skill.GetGenerationSettings(skill.rectTransform.rect.size);
+            Assert.LessOrEqual(skill.cachedTextGeneratorForLayout.GetPreferredHeight(skill.text, settings) / skill.pixelsPerUnit,
+                               skill.rectTransform.rect.height + 0.5f, "the whole sentence inside the well at " + width);
+            var well = View.LeaderPanel.Find("Well");
+            Assert.IsNotNull(well);
+            var wc = new Vector3[4]; ((RectTransform)well).GetWorldCorners(wc);
+            var tc = new Vector3[4]; skill.rectTransform.GetWorldCorners(tc);
+            Assert.GreaterOrEqual(tc[0].y, wc[0].y - 0.01f, "text box bottom inside the well");
+            Assert.LessOrEqual(tc[1].y, wc[1].y + 0.01f, "text box top inside the well");
+            var none = View.RowsContent.Find("Nothing yet").GetComponent<Text>();
+            Assert.AreEqual(TeamSelectView.EmptySynergyWords, none.text);
+            Assert.LessOrEqual(none.preferredHeight, TeamSelectView.LineSize * 1.5f, "one line");
+        }
+
+        // L2 option B (OWNER 2026-12-04): every roster card shows LVL 1 and one star; empty squares carry their name on a tab.
+        [Test]
+        public void RosterCards_ShowLvl1AndOneStar_AndEmptySquares_TheirNameOnATab()
+        {
+            foreach (var card in View.Cards)
+            {
+                var level = card.Rect.Find("Level");
+                Assert.IsNotNull(level, card.Hero);
+                Assert.AreEqual("LVL 1", level.Find("Text").GetComponent<Text>().text);
+                Assert.AreEqual(TeamSelectView.Stars, level.GetComponentsInChildren<Transform>().Count(x => x.name == "Star"));
+            }
+            foreach (var slot in View.Slots.Values)
+                Assert.AreEqual("Square tab", slot.EmptyName.transform.parent.name, slot.Square);
         }
 
         [Test]

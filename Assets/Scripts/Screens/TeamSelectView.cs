@@ -47,6 +47,7 @@ namespace HeroHQ.Screens
         /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the crown, the "+".</summary>
         public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CrownSize = 44, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
+        public const float SquareTabWidth = 84, SquareTabHeight = 40, LevelWidth = 66, LevelHeight = 28, StarSize = 16;
         public const float StripWidth = 150, StripHeight = 36, ShieldWidth = 32, ShieldHeight = 38;
         /// <summary>
         /// Right column x 1410–1830: Squad Leader panel y 178–482 (header 48, face frame 160 = the leader spot at y 236, the
@@ -512,6 +513,20 @@ namespace HeroHQ.Screens
                     shade.anchoredPosition = Vector2.zero;
                 }
 
+                // L2 option B (OWNER): "LVL 1" on the portrait's top edge, centred, with one gold star (look only; growth parked).
+                var level = Box("Level", rect, (CardWidth - LevelWidth) / 2, FrameWidth + 2, LevelWidth, LevelHeight);
+                BattleView.Kit("Back", level, "tag_pill", 0, BattleView.Body).color = BattleView.Body;   // between the class icon and the check
+                var levelText = BattleView.Label("Text", level, LevelWords, 18, Color.white, TextAnchor.MiddleLeft);
+                levelText.fontStyle = FontStyle.Bold;
+                levelText.rectTransform.offsetMin = new Vector2(7, 0);
+                for (int s = 0; s < Stars; s++)
+                {
+                    var star = BattleView.Panel("Star", level, BattleView.Gold, BattleView.Spiked).rectTransform;   // code star until a star icon exists
+                    star.anchorMin = star.anchorMax = star.pivot = new Vector2(1, 0.5f);
+                    star.sizeDelta = new Vector2(StarSize, StarSize);
+                    star.anchoredPosition = new Vector2(-6 - s * (StarSize + 2), 0);
+                }
+
                 var classIcon = ClassBadge(rect, hero, 10, 10, BattleView.Blue);
                 var check = CheckMark(rect);
 
@@ -663,7 +678,11 @@ namespace HeroHQ.Screens
                 if (BattleView.Ui("card_empty") != null) slot.Plus.color = Color.clear;   // card_empty draws its own glass plus (D1d)
                 slot.EmptyName = BattleView.Label("Square", slot.Content, slot.Square, TagTextSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
                 slot.EmptyName.fontStyle = FontStyle.Bold;
-                slot.EmptyName.rectTransform.Band(FaceHeight, SlotHeight, 0, 0);
+                // L2 (OWNER): the square's name on a small tab at the card's foot, as in the Gemini picture.
+                var tab = Box("Square tab", slot.Content, (SlotWidth - SquareTabWidth) / 2, SlotHeight - SquareTabHeight - 6, SquareTabWidth, SquareTabHeight);
+                BattleView.Kit("Tab", tab, "tag_pill", 0, BattleView.Body).color = BattleView.Body;   // tag_pill is a tint row
+                slot.EmptyName.transform.SetParent(tab, false);
+                slot.EmptyName.rectTransform.Inset(0);
                 return;
             }
 
@@ -760,6 +779,13 @@ namespace HeroHQ.Screens
             }
         }
 
+        /// <summary>02 GDD 17.2 L2 (OWNER 2026-12-04): the empty panels' words, short enough for their wells (B3).</summary>
+        public const string EmptyLeaderWords = "The first hero placed leads until you drag another here.";
+        public const string EmptySynergyWords = "Place heroes to see bonuses.";
+        /// <summary>L2 option B (OWNER 2026-12-04): every hero shows LVL 1 and one star; they do nothing until growth is designed.</summary>
+        public const string LevelWords = "LVL 1";
+        public const int Stars = 1;
+
         /// <summary>Navy for the word on a gold kit button (UI Kit v2).</summary>
         public static readonly Color Navy = new Color32(0x14, 0x1E, 0x3C, 0xFF);
 
@@ -793,7 +819,7 @@ namespace HeroHQ.Screens
                 FitOneLine(LeaderName, RightWidth - 3 * SkillMargin - SpotSize);
                 LeaderName.color = BattleView.MissGrey;
                 LeaderTag.gameObject.SetActive(false);
-                LeaderSkill.text = "Place heroes on the squares; the first one leads until you drag another here.";
+                LeaderSkill.text = EmptyLeaderWords;   // B3: fits the well at both widths (L2 empty-panel text)
                 LeaderSkill.color = BattleView.MissGrey;
             }
             else
@@ -825,9 +851,10 @@ namespace HeroHQ.Screens
             if (LitRow >= synergies.Count) { LitRow = -1; lit.Clear(); }
             if (synergies.Count == 0)
             {
-                var none = BattleView.Label("Nothing yet", RowsContent, "Place heroes to see what their leader skill and passives switch on.",
+                var none = BattleView.Label("Nothing yet", RowsContent, EmptySynergyWords,   // L2: one line
                                             LineSize, BattleView.MissGrey, TextAnchor.UpperLeft);
                 none.horizontalOverflow = HorizontalWrapMode.Wrap;
+                FitOneLine(none, RowWidth - 2 * Pad);   // L2: one line, 32 if 40 is too wide
                 var r = none.rectTransform;
                 r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
                 r.sizeDelta = new Vector2(RowWidth - 2 * Pad, LineSize);
