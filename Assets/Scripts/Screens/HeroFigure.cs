@@ -166,10 +166,10 @@ namespace HeroHQ.Screens
             Marks = Part(who.Hero.Name, layers.Marks, feet);
             var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
             chip.type = Image.Type.Sliced;
-            BattleView.SetKit(chip, "chip_gold");   // D1e: the kit's gold chip over the aimed enemy
+            BattleView.SetKit(chip, "chip_gold_graphite");   // D1e: the kit's gold chip over the aimed enemy (B4 C2: its glass graphite)
             At(chip.rectTransform, new Vector2(0, LegsShare * Height), new Vector2(HitChipWidth, HitChipHeight), new Vector2(0.5f, 0.5f));
             // B8: the kit chip has a navy face, so its words are white (the v2 still); the no-kit amber chip keeps navy words.
-            var kitChip = BattleView.Ui("chip_gold") != null;
+            var kitChip = BattleView.Ui("chip_gold_graphite") != null;
             HitText = BattleView.Label("Text", chip.rectTransform, "", 32, kitChip ? Color.white : BattleView.Body, TextAnchor.MiddleCenter);
             HitText.fontStyle = FontStyle.Bold;
             HitChip = chip.gameObject;

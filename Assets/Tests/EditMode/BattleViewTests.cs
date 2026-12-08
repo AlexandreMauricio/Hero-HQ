@@ -742,7 +742,7 @@ namespace HeroHQ.Tests
             Show(fight);
             var figure = view.Figures[fight.Enemies[0]];
             figure.ShowChoosing(true, false, false, 85);
-            Assert.AreEqual("chip_gold", figure.HitChip.GetComponent<UnityEngine.UI.Image>().sprite.name);
+            Assert.AreEqual("chip_gold_graphite", figure.HitChip.GetComponent<UnityEngine.UI.Image>().sprite.name);
             Assert.AreEqual(Color.white, figure.HitText.color, "white words, as in the v2 still");
             var contrast = (Luminance(figure.HitText.color) + 0.05f) / (Luminance(BattleView.Body) + 0.05f);
             Assert.GreaterOrEqual(contrast, 4.5f, "against the chip's navy face (the Body navy)");
