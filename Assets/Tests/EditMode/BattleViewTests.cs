@@ -112,8 +112,8 @@ namespace HeroHQ.Tests
                 // The ring: 0.55 H wide, 0.28 as tall as wide, centred on the feet.
                 var ring = new Vector2(0.55f * h, 0.55f * h * 0.28f);
                 Near(new Rect(feet - ring / 2, ring), InField((RectTransform)figure.Shadow.transform), name + " ring");
-                // Shield on the waist (48 %), hit chip on the legs (22 %), both centred on the body.
-                Close(new Vector2(feet.x, feet.y + 0.48f * h), InField((RectTransform)figure.Shield.transform).center, name + " shield");
+                // Hit chip on the legs (22 %), centred on the body; the cover shield is no longer on the body (B14).
+                Assert.AreNotEqual(figure.Marks, figure.Shield.transform.parent, name + ": the shield is not on the body");
                 Close(new Vector2(feet.x, feet.y + 0.22f * h), InField((RectTransform)figure.HitChip.transform).center, name + " chip");
                 Assert.IsTrue(figure.Shadow.activeSelf, name + ": a standing hero has a solid ring");
             }
@@ -597,6 +597,30 @@ namespace HeroHQ.Tests
             Effects.Apply(fight.Enemies[0], "ward", 2);
             rival.ShowEffects(fight.Enemies[0].Effects, 0);
             Assert.AreEqual(InField((RectTransform)rival.Plate.transform).xMin - 4, InField(rival.Icons[0].Rect).xMax, 1e-3, "the rival's: 4 px before the left (inner) end");
+        }
+
+        [Test]
+        public void TheCoverShield_IsEffectSlotZero_InASteelFrame_AndTheEffectsMoveOneAlong()
+        {
+            // B14 option B (OWNER 2026-12-08, UI Kit "Cover shield"): slot 0 of the effect row, 32 x 32, the steel-tinted buff
+            // frame; other effects one slot along; still three slots at most (shield + "+N" past one effect).
+            var fight = TestFight();
+            Show(fight);
+            var figure = WithEffects(fight, ("offense_up", 2), ("defense_up", 2), ("taunt", 2), ("ward", 2));
+            figure.ShowShield(true);
+            var plate = InField((RectTransform)figure.Plate.transform);
+            var shield = InField((RectTransform)figure.Shield.transform);
+            Assert.AreEqual(new Vector2(32, 32), shield.size);
+            Assert.AreEqual(plate.xMax + 4, shield.xMin, 1e-3, "slot 0: 4 px after the bar's inner end");
+            Assert.AreEqual(plate.center.y, shield.center.y, 1e-3, "centred on the strip");
+            Assert.AreEqual(2, figure.Icons.Count, "shield + two slots");
+            Assert.AreEqual(4f, InField(figure.Icons[0].Rect).xMin - shield.xMax, 1e-3, "the first effect is one slot along");
+            Assert.IsTrue(figure.Icons[1].IsMore);
+            Assert.AreEqual("+3", figure.Icons[1].Mark.text, "one effect shown, three more");
+
+            figure.ShowShield(false);
+            Assert.AreEqual(3, figure.Icons.Count, "uncovered: the three slots are the effects' again");
+            Assert.AreEqual(plate.xMax + 4, InField(figure.Icons[0].Rect).xMin, 1e-3);
         }
 
         [Test]

@@ -38,12 +38,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has78Rows()
+        public void TheManifest_Has79Rows()
         {
             var rows = Rows();
             Assert.AreEqual(31, rows.Count(r => r.Folder.EndsWith("Frames")));
             Assert.AreEqual(19, rows.Count(r => r.Folder.EndsWith("Kit")));
-            Assert.AreEqual(28, rows.Count(r => r.Folder.EndsWith("Icons")));
+            Assert.AreEqual(29, rows.Count(r => r.Folder.EndsWith("Icons")));
         }
 
         [Test]
@@ -78,11 +78,11 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly78_FramesFirst()
+        public void TheBuildersList_HoldsExactly79_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt();
-            Assert.AreEqual(78, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage)");
-            Assert.AreEqual(78, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual(79, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield)");
+            Assert.AreEqual(79, art.Select(s => s.name).Distinct().Count());
             Assert.AreEqual("btn_main", art.Take(31).Single(s => s.name == "btn_main").name);
         }
 

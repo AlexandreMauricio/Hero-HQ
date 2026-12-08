@@ -38,7 +38,7 @@ namespace HeroHQ.Screens
         /// <summary>Three slots; with four or more effects the third reads "+N" (17.3.1).</summary>
         public const int MaxIcons = 3;
         /// <summary>The shield sticker's size; where it and the hit chip sit, as a share of the height above the feet (17.3.1).</summary>
-        public const float ShieldWidth = 40, ShieldHeight = 48, WaistShare = 0.48f, LegsShare = 0.22f;
+        public const float LegsShare = 0.22f;
         /// <summary>The ground ring: 0.55 x the height wide, 0.28 as tall as wide, a 3 px line (17.3.1).</summary>
         public const float RingShare = 0.55f, RingFlat = 0.28f, RingLine = 3;
         /// <summary>The glow, aim and acting outlines: 6 px round the figure (17.5, 17.3.1).</summary>
@@ -90,6 +90,9 @@ namespace HeroHQ.Screens
 
         readonly RectTransform iconRow;
         readonly List<Icon> icons = new List<Icon>();
+        IReadOnlyList<Effect> shownEffects;
+        /// <summary>The steel tint of the cover shield's frame (UI Kit B14: 150, 175, 225).</summary>
+        public static readonly Color ShieldSteel = new Color32(150, 175, 225, 255);
         readonly List<(Image image, Color colour)> painted = new List<(Image, Color)>();   // the figure's pieces, for dimming
         readonly Image chargeLine;
         readonly Pulse readyGlow;
@@ -159,13 +162,8 @@ namespace HeroHQ.Screens
                 Box = picture.gameObject;
             }
 
-            // ---- the shield on the waist and the hit chip on the legs ----
+            // ---- the hit chip on the legs (the cover shield is effect slot 0 on the plate, B14) ----
             Marks = Part(who.Hero.Name, layers.Marks, feet);
-            var shield = BattleView.Panel("Shield", Marks, BattleView.ShieldColor, BattleView.ShieldShape);
-            At(shield.rectTransform, new Vector2(0, WaistShare * Height), new Vector2(ShieldWidth, ShieldHeight), new Vector2(0.5f, 0.5f));
-            Shield = shield.gameObject;
-            Shield.SetActive(false);
-
             var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
             chip.type = Image.Type.Sliced;
             BattleView.SetKit(chip, "chip_gold");   // D1e: the kit's gold chip over the aimed enemy
@@ -234,6 +232,22 @@ namespace HeroHQ.Screens
             iconRow.pivot = new Vector2(mine ? 0 : 1, 0.5f);
             iconRow.sizeDelta = Vector2.zero;
             iconRow.anchoredPosition = Vector2.zero;
+
+            // B14 option B (OWNER 2026-12-08, UI Kit "Cover shield"): a covered hero's shield is the first effect icon, in the
+            // round buff frame tinted steel (cover is not a buff), the kit's cover_shield inside. Its own row so ShowEffects keeps it.
+            var shieldRow = BattleView.NewRect("Cover shield row", plate);
+            shieldRow.anchorMin = iconRow.anchorMin; shieldRow.anchorMax = iconRow.anchorMax; shieldRow.pivot = iconRow.pivot;
+            shieldRow.sizeDelta = Vector2.zero;
+            var shieldRect = BattleView.NewRect("Shield", shieldRow);
+            Place(shieldRect, 0);
+            var steelFrame = BattleView.Ui("fx_frame_buff");
+            var shieldFrame = BattleView.Panel("Frame", shieldRect, steelFrame != null ? ShieldSteel : BattleView.ShieldColor, steelFrame ?? BattleView.Rounded);
+            if (steelFrame == null) shieldFrame.type = Image.Type.Sliced;
+            var shieldPicture = BattleView.Panel("Picture", shieldRect, Color.white, BattleView.Ui("cover_shield") ?? BattleView.ShieldShape);
+            shieldPicture.preserveAspect = true;
+            shieldPicture.rectTransform.Inset(5);
+            Shield = shieldRect.gameObject;
+            Shield.SetActive(false);
 
             ShowHealth(who.MaxHealth, who.MaxHealth, 0);   // a fight starts at full Health and no charge (reading R22)
             ShowCharge(0);
@@ -445,15 +459,19 @@ namespace HeroHQ.Screens
         /// </summary>
         public void ShowEffects(IReadOnlyList<Effect> effects, int turnsStarted)
         {
+            shownEffects = effects;
             BattleView.Clear(iconRow);
             icons.Clear();
-            var overflow = effects.Count > MaxIcons;
-            var shown = overflow ? MaxIcons - 1 : effects.Count;
+            // B14: the cover shield takes slot 0; the row still shows three at most (shield + two effects).
+            var first = Shield.activeSelf ? 1 : 0;
+            var room = MaxIcons - first;
+            var overflow = effects.Count > room;
+            var shown = overflow ? room - 1 : effects.Count;
             var slots = shown + (overflow ? 1 : 0);
 
             for (int i = 0; i < slots; i++)
             {
-                var fromOuter = i * (IconSize + IconGap);
+                var fromOuter = (i + first) * (IconSize + IconGap);
                 icons.Add(i < shown ? EffectIcon(effects[i], fromOuter) : MoreIcon(effects.Count - shown, fromOuter));
             }
         }
@@ -605,7 +623,14 @@ namespace HeroHQ.Screens
         /// </summary>
         public static string HitWords(double hitChance) => $"Hit {Mathf.FloorToInt((float)hitChance)} %";
 
-        public void ShowShield(bool covered) => Shield.SetActive(covered && !KnockedOut);
+        /// <summary>The cover shield as effect slot 0 (B14 option B); the effects move one slot along while it shows.</summary>
+        public void ShowShield(bool covered)
+        {
+            var on = covered && !KnockedOut;
+            if (on == Shield.activeSelf) return;
+            Shield.SetActive(on);
+            if (shownEffects != null) ShowEffects(shownEffects, 0);
+        }
 
         /// <summary>
         /// The hero fell: the figure slides off, the plate and the ring go, and the square shows nothing (OWNER 2026-12-03);

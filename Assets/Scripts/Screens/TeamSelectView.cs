@@ -777,7 +777,10 @@ namespace HeroHQ.Screens
             // The shield under the class icon (covered back heroes only); the green "BONUS n" strip across the face's bottom, none at 0 (T1).
             if (Picker.IsShielded(slot.Square))
             {
-                var shield = BattleView.Panel("Shield", slot.Content, BattleView.ShieldColor, BattleView.ShieldShape).rectTransform;
+                var kitShield = BattleView.Ui("cover_shield");   // B14: the kit piece, untinted; the code shape without the kit
+                var shieldImage = BattleView.Panel("Shield", slot.Content, kitShield != null ? Color.white : BattleView.ShieldColor, kitShield ?? BattleView.ShieldShape);
+                shieldImage.preserveAspect = true;
+                var shield = shieldImage.rectTransform;
                 shield.anchorMin = shield.anchorMax = shield.pivot = new Vector2(0, 1);
                 shield.sizeDelta = new Vector2(ShieldWidth, ShieldHeight);
                 shield.anchoredPosition = new Vector2(FrameWidth + 4, -(FrameWidth + 4 + ClassIcon + 4));
