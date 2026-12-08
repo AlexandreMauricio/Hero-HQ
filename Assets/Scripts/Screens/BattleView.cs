@@ -427,6 +427,10 @@ namespace HeroHQ.Screens
             public Text State;
             /// <summary>D1e: the Ultimate's charge, a gold radial arc on the rim (filled 0–1).</summary>
             public Image ChargeArc;
+            /// <summary>B12: the charge's track under the arc, a full gold ring at 32 % (shows at every charge, 0 included).</summary>
+            public Image ChargeTrack;
+            /// <summary>The emblem's black shadow (off while charging: B12's faint emblem has none).</summary>
+            public Image EmblemShadow;
             /// <summary>D1e: the skill's emblem on top (fist, burst, flame).</summary>
             public Image Emblem;
             /// <summary>D1e: a second btn_skill_ready that pulses and turns while the Ultimate is ready.</summary>
@@ -469,6 +473,8 @@ namespace HeroHQ.Screens
                            UltimateCentreFromRight = 135, ArmedLift = 12, NameTop = 92, NamePlateMax = 210, OneLineMax = 196;
         public static readonly Color SkillGold = new Color32(0xFF, 0xD2, 0x3F, 0xFF), SkillPale = new Color32(0xD6, 0xE0, 0xF4, 0xFF),
                                      SkillDim = new Color32(0xA9, 0xBC, 0xE0, 0xFF);
+        /// <summary>B12: the charging Ultimate's faint emblem, pale steel blue at 24 %.</summary>
+        public static readonly Color FaintEmblem = new Color32(150, 175, 225, 61);
 
         void BuildBottomBand()
         {
@@ -479,6 +485,18 @@ namespace HeroHQ.Screens
                 band.rectTransform.offsetMin = new Vector2(-ReferenceWidth, 0);   // past the safe area's sides to the screen's
                 band.rectTransform.offsetMax = new Vector2(ReferenceWidth, 0);
                 band.transform.SetAsFirstSibling();
+            }
+            // B13: a step of the panel behind the skill group, so the bigger pills sit inside the band: left edge at x 1136
+            // (784 from the right on 16:9), top at y 756 (44 above the band), 370 tall, past the screen's right edge.
+            if (Ui("panel") != null)
+            {
+                var step = Kit("Band step", BottomBand, "panel", 0, Color.clear);
+                var sr = step.rectTransform;
+                sr.anchorMin = sr.anchorMax = new Vector2(1, 1);
+                sr.pivot = new Vector2(0, 1);
+                sr.anchoredPosition = new Vector2(-BandStepFromRight, BandStepRise);
+                sr.sizeDelta = new Vector2(BandStepFromRight + ReferenceWidth, BandStepHeight);
+                step.transform.SetSiblingIndex(Ui("band") != null ? 1 : 0);
             }
             // Left part: the turn line and the info strip, clear of the buttons.
             var buttonsWidth = 2 * ButtonWidth + UltimateWidth + 3 * ButtonGap;
@@ -545,6 +563,8 @@ namespace HeroHQ.Screens
             shine.gameObject.AddComponent<Pulse>().Turn = true;
             shine.gameObject.SetActive(false);
             // 4 the charge arc on the rim: outer edge = the round, line 11 / 176 of it; gold replaces the steel as it fills.
+            var track = Centred("Charge track", d, new Color(SkillGold.r, SkillGold.g, SkillGold.b, 0.32f), SoftRing(11f / 176f, 0));
+            track.gameObject.SetActive(false);   // B12: the track under the fill, so a charge of 0 reads "filling"
             var arc = Centred("Charge arc", d, SkillGold, SoftRing(11f / 176f, 0));
             arc.type = Image.Type.Filled;
             arc.fillMethod = Image.FillMethod.Radial360;
@@ -580,12 +600,12 @@ namespace HeroHQ.Screens
             hold.Started = () => ButtonHeld?.Invoke(kind);
             hold.Ended = () => HoldEnded?.Invoke();
 
-            // 7 the symbol pill: 40 px tall, centred on x, its top 22 px above the round's top (straddling the rim).
+            // 7 the symbol pill (B13): 56 px tall, centred on x, its top 30 px above the round's top (straddling the rim).
             var pill = Kit("Symbol pill", lift, "chip", 0, Body);
             var pr = pill.rectTransform;
             pr.anchorMin = pr.anchorMax = new Vector2(0.5f, 0.5f);
             pr.pivot = new Vector2(0.5f, 1);
-            pr.anchoredPosition = new Vector2(0, d / 2 + 22);
+            pr.anchoredPosition = new Vector2(0, d / 2 + PillRise);
             pr.sizeDelta = new Vector2(80, PillHeight);
             var symbolRow = NewRect("Symbols", pr);
             symbolRow.Inset(0);
@@ -605,7 +625,7 @@ namespace HeroHQ.Screens
 
             return new SkillButton
             {
-                Kind = kind, Ui = ui, Rect = lift, Frame = round, Name = name, State = state, ChargeArc = arc, Emblem = emblem,
+                Kind = kind, Ui = ui, Rect = lift, Frame = round, Name = name, State = state, ChargeArc = arc, ChargeTrack = track, Emblem = emblem, EmblemShadow = shadow,
                 ReadyShine = shine.gameObject, Outline = light.gameObject, Group = group, RestY = 0, SymbolRow = symbolRow,
                 Hold = hold, Lift = lift, Pill = pill, NamePlate = plate, Diameter = d,
             };
@@ -639,9 +659,13 @@ namespace HeroHQ.Screens
             b.NamePlate.rectTransform.sizeDelta = new Vector2(Mathf.Min(widest + 60, NamePlateMax), 4 + 34 * lines);
         }
 
-        /// <summary>The pill (B11): 40 px tall; symbols 34 px apart from x 14 (sym_damage 30 px; framed 32 px with a 22 px
-        /// icon); a 2 x 20 divider 12 px after; dots 9 px, 12 apart, or a 14 px self ring; 14 px end margin.</summary>
-        public const float PillHeight = 40, SymbolStep = 34, PillMargin = 14, DividerGap = 12, DotSize = 9, DotStep = 12, SelfRing = 14;
+        /// <summary>The pill (B13): 56 px tall, top 30 px above the round; symbols 47 px apart from x 16 (framed 44 px with a
+        /// 30 px icon; sym_damage 38 px at +4, +9); a 3 x 28 divider 8 px after the last symbol, dots 9 px after it; dots
+        /// 12 px, 16 apart, or a 20 px self ring (4 px line), the mark counted 2 px wider; 16 px end margin (widest 221).</summary>
+        public const float PillHeight = 56, PillRise = 30, SymbolStep = 47, SymbolSize = 44, PillMargin = 16, DividerGap = 8,
+                           DividerWidth = 3, DividerAfter = 9, MarkEnd = 2, DotSize = 12, DotStep = 16, SelfRing = 20;
+        /// <summary>B13: the band's step behind the skill group (from the safe area's right, above the band's top, tall).</summary>
+        public const float BandStepFromRight = 784, BandStepRise = 44, BandStepHeight = 370;
         public static readonly Color BuffTint = new Color32(90, 220, 120, 255), BadTint = new Color32(255, 84, 84, 255);
 
         // The fx picture inside a framed symbol: the skill's first effect of that kind (INFERENCE: the spec says "the fx icon";
@@ -688,17 +712,17 @@ namespace HeroHQ.Screens
             foreach (var symbol in EffectLook.Symbols(skill))
             {
                 b.Symbols.Add(symbol);
-                var centre = x + SymbolStep / 2;
+                var centre = x + SymbolSize / 2;
                 if (symbol == EffectLook.Symbol.Damage)
                 {
-                    var rect = At(symbol.ToString(), centre, 30);
+                    var rect = At(symbol.ToString(), x + 4 + 38 / 2f, 38);   // 4 px into its slot, 9 px below the pill's top
                     var image = Panel("Picture", rect, Color.white, Ui("sym_damage") ?? Spiked);
                     image.preserveAspect = true;
                 }
                 else
                 {
                     var bad = symbol == EffectLook.Symbol.BadEffect;
-                    var rect = At(symbol.ToString(), centre, 32);
+                    var rect = At(symbol.ToString(), centre, SymbolSize);
                     var frame = Panel("Frame", rect, bad ? BadTint : BuffTint, Ui(bad ? "fx_frame_bad" : "fx_frame_buff") ?? (bad ? Spiked : Rounded));
                     frame.preserveAspect = true;
                     var icon = Ui(SymbolIcon(symbol, skill));
@@ -706,20 +730,20 @@ namespace HeroHQ.Screens
                     {
                         var picture = Panel("Picture", rect, Color.white, icon);
                         picture.preserveAspect = true;
-                        picture.rectTransform.Inset(5);
+                        picture.rectTransform.Inset((SymbolSize - 30) / 2);
                     }
-                    else Label("Mark", rect, EffectLook.Mark(symbol), 20, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+                    else Label("Mark", rect, EffectLook.Mark(symbol), 26, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
                 }
                 x += SymbolStep;
             }
 
-            // The divider, then the target mark.
-            x += DividerGap;
+            // The divider, then the target mark (the last step's 3 px gap is not the symbol's).
+            x += DividerGap - (SymbolStep - SymbolSize);
             var divider = Panel("Divider", b.SymbolRow, SkillDim);
             divider.rectTransform.anchorMin = divider.rectTransform.anchorMax = new Vector2(0, 0.5f);
-            divider.rectTransform.sizeDelta = new Vector2(2, 20);
+            divider.rectTransform.sizeDelta = new Vector2(DividerWidth, 28);
             divider.rectTransform.anchoredPosition = new Vector2(x, 0);
-            x += 2 + DividerGap;
+            x += DividerWidth + DividerAfter;
 
             var reach = EffectLook.ReachOf(skill);
             b.Reach = reach;
@@ -730,13 +754,13 @@ namespace HeroHQ.Screens
                 var size = self ? SelfRing : DotSize;
                 var rect = At(self ? "Self ring" : "Dot", x + size / 2, size);
                 var dot = rect.gameObject.AddComponent<Image>();
-                dot.sprite = self ? SoftRing(3 / SelfRing, 0) : Rounded;
+                dot.sprite = self ? SoftRing(4 / SelfRing, 0) : Rounded;
                 dot.color = Color.white;
                 dot.raycastTarget = false;
                 b.Dots.Add(dot);
                 x += self ? size : (i < count - 1 ? DotStep : DotSize);
             }
-            b.Pill.rectTransform.sizeDelta = new Vector2(x + PillMargin, PillHeight);
+            b.Pill.rectTransform.sizeDelta = new Vector2(x + MarkEnd + PillMargin, PillHeight);
         }
 
         /// <summary>
@@ -884,8 +908,11 @@ namespace HeroHQ.Screens
             b.State.text = state;
             b.State.fontSize = state.Length >= 2 ? 72 : 88;
             var number = state.Length > 0;
-            b.Emblem.gameObject.SetActive(!number && b.Emblem.sprite != null);
-            b.Emblem.transform.parent.Find("Emblem shadow").gameObject.SetActive(!number && b.Emblem.sprite != null);
+            // B12: a charging Ultimate keeps a faint steel-blue emblem behind its number, without the shadow.
+            var faint = look == ButtonLook.Charging;
+            b.Emblem.gameObject.SetActive((!number || faint) && b.Emblem.sprite != null);
+            b.Emblem.color = faint ? FaintEmblem : Color.white;
+            b.EmblemShadow.gameObject.SetActive(!number && !faint && b.Emblem.sprite != null);
             var grey = look == ButtonLook.Waiting || look == ButtonLook.Charging || look == ButtonLook.Hidden;
             // Without the kit (tests), the round's tint says the state.
             b.Frame.color = look == ButtonLook.UltimateReady || (look == ButtonLook.Armed && b.Kind == HeroHQ.Rules.Button.Ultimate) ? Gold
@@ -896,6 +923,7 @@ namespace HeroHQ.Screens
             b.Outline.SetActive(look == ButtonLook.Armed);
             b.Lift.anchoredPosition = new Vector2(0, look == ButtonLook.Armed ? ArmedLift : 0);
             b.ChargeArc.gameObject.SetActive(look == ButtonLook.Charging);
+            b.ChargeTrack.gameObject.SetActive(look == ButtonLook.Charging);
             b.ChargeArc.fillAmount = charge;
             // The kit's round for this state (B11 mapping), Simple, never sliced.
             var sprite = Ui(SkillSprite(look, b.Kind));

@@ -511,6 +511,42 @@ namespace HeroHQ.Tests
             Assert.AreEqual(EffectLook.Reach.All, ultimate.Reach);
             Assert.AreEqual(5, ultimate.Dots.Count, "all dots");
             Assert.AreEqual(3, basic.SymbolRow.childCount, "one symbol, the divider and one dot, nothing else in the pill");
+            // B13 widths: 16 + 47 n - 3 + 20 + dots (14 / 46 / 78) + 16; the widest (2 symbols, 5 dots) is 221.
+            Assert.AreEqual(16 + 47 - 3 + 20 + 14 + 16, basic.Pill.rectTransform.sizeDelta.x, 0.01f);
+            Assert.AreEqual(16 + 94 - 3 + 20 + 46 + 16, special.Pill.rectTransform.sizeDelta.x, 0.01f);
+            Assert.AreEqual(221, ultimate.Pill.rectTransform.sizeDelta.x, 0.01f);
+            foreach (var b in View.Buttons)
+                foreach (RectTransform child in b.SymbolRow)
+                    if (child.name != "Divider") Assert.LessOrEqual(child.sizeDelta.y, 44, $"{b.Kind}: {child.name} inside the 56 px pill");
+            Assert.AreEqual(44, special.SymbolRow.Find("BadEffect").GetComponent<RectTransform>().sizeDelta.x, 0.01f, "framed symbols 44 px");
+            Assert.AreEqual(38, basic.SymbolRow.Find("Damage").GetComponent<RectTransform>().sizeDelta.x, 0.01f, "sym_damage 38 px");
+        }
+
+        [Test]
+        public void ChargingUltimate_B12_AtZeroShowsTheDimGoldTrackAndAFaintEmblem()
+        {
+            var fight = AtP0();
+            fight.Players[0].Charge = 0;
+            screen.BeginYourTurn(fight);
+            var ultimate = View.Buttons[2];
+            Assert.AreEqual(Look.Charging, ultimate.Look);
+            Assert.AreEqual("0", ultimate.State.text, "still the number");
+            Assert.IsTrue(ultimate.ChargeTrack.gameObject.activeSelf, "the track shows at 0");
+            Assert.AreEqual(0.32f, ultimate.ChargeTrack.color.a, 0.01f);
+            Assert.AreEqual(BattleView.SkillGold.r, ultimate.ChargeTrack.color.r, 0.01f, "gold track");
+            Assert.AreEqual(0, ultimate.ChargeArc.fillAmount, 0.001f);
+            if (ultimate.Emblem.sprite != null)
+            {
+                Assert.IsTrue(ultimate.Emblem.gameObject.activeSelf, "a faint emblem behind the number");
+                Assert.IsFalse(ultimate.EmblemShadow.gameObject.activeSelf, "no shadow on the faint emblem");
+            }
+            Assert.AreEqual(BattleView.FaintEmblem, ultimate.Emblem.color);
+            Assert.AreEqual(0.24f, BattleView.FaintEmblem.a, 0.01f);
+            // Ready again: the track goes and the emblem is white.
+            fight.Players[0].Charge = 100;
+            screen.BeginYourTurn(fight);
+            Assert.IsFalse(ultimate.ChargeTrack.gameObject.activeSelf);
+            Assert.AreEqual(Color.white, ultimate.Emblem.color);
         }
 
         [Test]
@@ -680,7 +716,7 @@ namespace HeroHQ.Tests
         [Test]
         public void ButtonSymbols_ThePillStraddlesTheRimTop_ClearOfTheNameAndTheNumber()
         {
-            // B11: the pill is 40 px tall, centred on x, its top 22 px above the round's top; nothing else of the button under it.
+            // B13: the pill is 56 px tall, centred on x, its top 30 px above the round's top; nothing else of the button under it.
             var fight = AtP0();
             fight.Players[0].Cooldown = 2;
             screen.BeginYourTurn(fight);
@@ -689,9 +725,9 @@ namespace HeroHQ.Tests
                 var pill = Within(b, b.Pill.rectTransform);
                 var round = b.Diameter;
                 var centre = Within(b, b.Rect).center;
-                Assert.AreEqual(40, pill.height, 0.01f, $"{b.Kind}: 40 px tall");
+                Assert.AreEqual(56, pill.height, 0.01f, $"{b.Kind}: 56 px tall");
                 Assert.AreEqual(centre.x, pill.center.x, 0.01f, $"{b.Kind}: centred on x");
-                Assert.AreEqual(centre.y + round / 2 + 22, pill.yMax, 0.01f, $"{b.Kind}: top 22 px above the round's top");
+                Assert.AreEqual(centre.y + round / 2 + 30, pill.yMax, 0.01f, $"{b.Kind}: top 30 px above the round's top");
                 Assert.IsFalse(pill.Overlaps(Within(b, b.NamePlate.rectTransform)), $"{b.Kind}: the pill over the name");
                 if (b.State.text != "") Assert.IsFalse(pill.Overlaps(Within(b, b.State.rectTransform)), $"{b.Kind}: the pill over the number");
             }
