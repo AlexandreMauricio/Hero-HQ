@@ -157,6 +157,10 @@ namespace HeroHQ.Screens
             Banner = Zone("Banner", 170, 240);
             BottomBand = Zone("Bottom band", 800, 1050);
 
+            // B19 (UI Kit row 4): one dark track behind the row, round-ended, sized to the entries in ShowBar.
+            BarTrack = Panel("Turn track", TopStrip, new Color(Track.r, Track.g, Track.b, 0.92f), Rounded).rectTransform;
+            BarTrack.GetComponent<Image>().type = Image.Type.Sliced;
+            BarTrack.anchorMin = BarTrack.anchorMax = new Vector2(0.5f, 0.5f);
             BarRow = NewRect("Turn-order bar", TopStrip);
             BarRow.Inset(0);
 
@@ -546,11 +550,9 @@ namespace HeroHQ.Screens
             stroke.effectDistance = new Vector2(3, -3);
             SkillName = Label("Skill name", BottomBand, "", 32, SkillGold, TextAnchor.MiddleLeft);
             SkillName.fontStyle = FontStyle.Bold;
-            InfoStrip = Label("Info strip", BottomBand, "", 40, RailWords, TextAnchor.MiddleLeft);
-            InfoStrip.horizontalOverflow = HorizontalWrapMode.Wrap;
-            InfoStrip.resizeTextForBestFit = true;   // a long sentence shrinks a little, never under 32 px (17.1), and may take two lines
-            InfoStrip.resizeTextMinSize = 32;
-            InfoStrip.resizeTextMaxSize = 40;
+            InfoStrip = Label("Info strip", BottomBand, "", HintMax, RailWords, TextAnchor.MiddleLeft);
+            if (SentenceFont != null) InfoStrip.font = SentenceFont;   // B20: the plain sans, as the still
+            InfoStrip.horizontalOverflow = HorizontalWrapMode.Wrap;   // HintSize picks the size; two lines only past 32 px
 
             // Right part: the corner (the acting hero's face and turn, shown while the buttons are away), then the three
             // buttons on top of it, in one box that slides them in and out together (P2b-04).
@@ -586,7 +588,10 @@ namespace HeroHQ.Screens
 
         // The rail's line, laid out from its words: the title from x 252, the gold name 26 px after it, the hint 12 px after
         // that (or 26 after the title), up to 86 px before the Basic round; the hint may wrap to two lines.
-        void LayoutRail()
+        void LayoutRail() => LayoutRail(BottomBand.rect.width);
+
+        /// <summary>Lays the rail out in a band <paramref name="bandWidth"/> wide: the hint box is the one the device draws.</summary>
+        public void LayoutRail(float bandWidth)
         {
             void Place(Text t, float x, float cy)
             {
@@ -607,10 +612,29 @@ namespace HeroHQ.Screens
                 x += SkillName.preferredWidth + NameGap;
             }
             var h = InfoStrip.rectTransform;
-            h.anchorMin = new Vector2(0, 1);
-            h.anchorMax = new Vector2(1, 1);
-            h.offsetMin = new Vector2(x, -(HintCentreY + 52));
-            h.offsetMax = new Vector2(-(BasicFromRight + WordsEndBeforeBasic), -(HintCentreY - 52));
+            h.anchorMin = h.anchorMax = new Vector2(0, 1);
+            h.pivot = new Vector2(0, 0.5f);
+            var room = bandWidth - x - (BasicFromRight + WordsEndBeforeBasic);
+            h.sizeDelta = new Vector2(room, 104);
+            h.anchoredPosition = new Vector2(x, -HintCentreY);
+            InfoStrip.fontSize = HintSize(InfoStrip, room);
+        }
+
+        /// <summary>The hint's largest and smallest size (17.1: never under 32 px).</summary>
+        public const int HintMax = 40, HintMin = 32;
+
+        /// <summary>B20: the largest size from 40 down to 32 that keeps <paramref name="t"/>'s text on one line in
+        /// <paramref name="width"/>; 32 (and two lines) when none does. Unity's best fit took two lines at 40 instead.</summary>
+        public static int HintSize(Text t, float width)
+        {
+            var settings = t.GetGenerationSettings(Vector2.zero);
+            settings.horizontalOverflow = HorizontalWrapMode.Overflow;
+            for (var size = HintMax; size > HintMin; size -= 2)
+            {
+                settings.fontSize = size;
+                if (t.cachedTextGeneratorForLayout.GetPreferredWidth(t.text, settings) / t.pixelsPerUnit <= width) return size;
+            }
+            return HintMin;
         }
 
         /// <summary>OWNER 2026-12-08: after the gold name the rail shows only the sentence's first clause, cut at ", then" and
@@ -746,6 +770,17 @@ namespace HeroHQ.Screens
         /// <summary>The badge's dark glass without the kit (tests).</summary>
         static readonly Color BadgeGlass = new Color32(14, 18, 30, 255);
 
+        /// <summary>B21: the gap the still keeps between the target mark's chip and the badge before it.</summary>
+        public const float MarkGap = 6;
+        /// <summary>The target mark's centre, last of <paramref name="n"/> slots: a chip wider than a badge moves right so
+        /// its left edge keeps <see cref="MarkGap"/> from the badge before it (B21).</summary>
+        public static Vector2 MarkAt(int n, float width, float d)
+        {
+            var at = BadgeAt(n - 1, n, d);
+            if (n > 1 && width > BadgeSize) at.x = BadgeAt(n - 2, n, d).x + BadgeSize / 2 + MarkGap + width / 2;
+            return at;
+        }
+
         /// <summary>The target mark's chip width for a number of dots (the self ring sits on the one-dot chip).</summary>
         public static float MarkWidth(int dots) => dots <= 1 ? 46 : dots == 3 ? 62 : 80;
 
@@ -830,7 +865,7 @@ namespace HeroHQ.Screens
             // The target mark: its own chip, last.
             var self = reach == EffectLook.Reach.Self;
             var width = MarkWidth(self ? 1 : count);
-            var mark = At("Target mark", b.SymbolRow, BadgeAt(n - 1, n, UltimateD), width, MarkHeight);
+            var mark = At("Target mark", b.SymbolRow, MarkAt(n, width, UltimateD), width, MarkHeight);
             Kit("Chip", mark, "chip", 4, BadgeGlass);
             for (int i = 0; i < count; i++)
             {
@@ -1324,6 +1359,13 @@ namespace HeroHQ.Screens
         /// <summary>How long the bar's entries take to slide to their new places (17.4).</summary>
         public const float BarSlideSeconds = 0.3f;
 
+        /// <summary>B19: the track's height and its reach past the first and last entry.</summary>
+        public const float TrackHeight = 56, TrackPad = 40;
+        /// <summary>The track's width under a bar of <paramref name="count"/> entries (none: no track).</summary>
+        public static float TrackWidth(int count) => count == 0 ? 0 : NowSize + (count - 1) * (EntrySize + EntryGap) + 2 * TrackPad;
+        /// <summary>The dark track behind the turn bar (B19).</summary>
+        public RectTransform BarTrack { get; private set; }
+
         /// <summary>The centre x of entry <paramref name="index"/> in a bar of <paramref name="count"/> entries: NOW larger, the bar centred.</summary>
         public static float BarX(int count, int index)
         {
@@ -1342,6 +1384,7 @@ namespace HeroHQ.Screens
         /// </summary>
         public void ShowBar(IReadOnlyList<PredictedTurn> turns)
         {
+            BarTrack.sizeDelta = new Vector2(TrackWidth(turns.Count), TrackHeight);
             var old = bar.ToList();
             bar.Clear();   // first: see ShowFight
             var same = old.Count == turns.Count;
@@ -1409,11 +1452,12 @@ namespace HeroHQ.Screens
             var insideImage = Panel("Inside", rect, Body);
             var inside = insideImage.rectTransform;
             inside.Inset(kitFrame != null ? size * 0.14f : 6);
-            // B10: in the rival's diamond frame the inside (and the face) is cut to a diamond, not a square.
-            var diamond = kitFrame != null && !mine;
-            if (diamond)
+            // B10 / B19: in the kit's frames the inside (and the face) is cut to the frame's shape, a diamond for the
+            // rival's and a circle for yours, so no square corner shows outside the ring.
+            var shaped = kitFrame != null;
+            if (shaped)
             {
-                insideImage.sprite = Diamond;
+                insideImage.sprite = mine ? Rounded : Diamond;
                 inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             }
 
@@ -1423,7 +1467,7 @@ namespace HeroHQ.Screens
             Image face = null;
             if (faceSprite != null)
             {
-                if (!diamond) inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c); the diamond's Mask clips it
+                if (!shaped) inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c); the shaped Mask clips it
                 face = Panel("Face picture", inside, Color.white, faceSprite);
             }
             var initials = Label("Initials", inside, Initials(who.Hero.Name),
@@ -1436,12 +1480,14 @@ namespace HeroHQ.Screens
             }
 
             // The side's badge in the top-left corner: a circle for yours, a square turned 45 degrees for the rival.
-            SideBadge(inside, mine, 24, new Vector2(18, -18));
+            // B19: in the kit the frame's shape and colour say the side (blue ring yours, red diamond the rival's), as
+            // the HUD B still; the corner badge stays only on the plain boxes without the kit.
             if (kitFrame != null)
             {
-                var over = Panel("Kit frame", rect, Color.white, kitFrame);
+                var over = Panel("Kit frame", rect, mine ? Blue : Red, kitFrame);
                 over.preserveAspect = true;
             }
+            else SideBadge(inside, mine, 24, new Vector2(18, -18));
             if (now)
             {
                 // B9: NOW on the entry's bottom edge, over the frame (D1e had put it inside the inset, where the mask cut it).
@@ -1622,6 +1668,8 @@ namespace HeroHQ.Screens
         static Font font;
         /// <summary>The label font, Barlow Condensed ExtraBold Italic (look pass D1b, 03 Architecture 11.1); set by BattleScreen before Build. Empty = Unity's built-in font.</summary>
         internal static Font LabelFont;
+        /// <summary>The sentence font, plain Barlow Medium (B20); set by BattleScreen before Build. Empty = the label font.</summary>
+        public static Font SentenceFont;
         static Font Font => LabelFont != null ? LabelFont : (font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")));
 
         // ---- UI kit v2 (D1d, 03 Architecture 11.1; Hero HQ — UI Kit) ------------------------------------------------------

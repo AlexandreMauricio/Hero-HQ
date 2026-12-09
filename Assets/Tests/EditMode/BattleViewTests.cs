@@ -749,7 +749,7 @@ namespace HeroHQ.Tests
         });
 
         [Test]
-        public void B9_B10_TheBar_NowTagShowsUnclipped_AndRivalFacesAreCutToADiamond() => WithKit(() =>
+        public void B9_B10_B19_TheBar_NowTagShowsUnclipped_FacesCutToTheirFrame_OnATrack() => WithKit(() =>
         {
             var fight = TestFight();
             Show(fight);
@@ -770,8 +770,17 @@ namespace HeroHQ.Tests
                     StringAssert.Contains("Diamond", inside.GetComponent<UnityEngine.UI.Image>().sprite.texture.name);
                     Assert.IsNull(inside.GetComponent<UnityEngine.UI.RectMask2D>(), "not the square clip");
                 }
-                else Assert.IsNull(mask, $"{entry.Who}: yours stay round-framed with the square inset clip");
+                else
+                {
+                    Assert.IsNotNull(mask, $"{entry.Who}: B19, a round mask: no square corners outside the ring");
+                    StringAssert.Contains("Rounded", inside.GetComponent<UnityEngine.UI.Image>().sprite.texture.name);
+                    Assert.IsNull(inside.GetComponent<UnityEngine.UI.RectMask2D>(), "not the square clip");
+                }
+                Assert.IsNull(inside.Find("Badge"), $"{entry.Who}: B19, no team dot on the face");
+                Assert.AreEqual(entry.Diamond ? BattleView.Red : BattleView.Blue, entry.Rect.Find("Kit frame").GetComponent<UnityEngine.UI.Image>().color, "B19: the ring says the side");
             }
+            Assert.AreEqual(BattleView.TrackWidth(view.Bar.Count), view.BarTrack.sizeDelta.x, 0.01f, "B19: one track behind the row");
+            Assert.Less(view.BarTrack.GetSiblingIndex(), view.BarRow.GetSiblingIndex(), "the track behind the faces");
             Assert.IsTrue(view.Bar.Any(e => e.Diamond) && view.Bar.Any(e => !e.Diamond), "set-up: both sides in the bar");
         });
 

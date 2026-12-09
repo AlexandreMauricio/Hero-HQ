@@ -65,6 +65,8 @@ namespace HeroHQ.Screens
         public const float GhostWidth = 220, GhostHeight = 64;
         /// <summary>17.1: names, skill text and bonus lines at least 40 px; tags and chips at least 32.</summary>
         public const int LineSize = 40, TagTextSize = 32;
+        /// <summary>The leader hint's band under the LEADER tag, its bottom 8 px above the leader skill's well (QA 2026-12-09, "to lead" touched it).</summary>
+        public const float LeaderHintTop = 82, LeaderHintBottom = SpotTop + SpotSize - 10;
         /// <summary>A synergy row's tag symbol: a 40 px disc with a 32 px letter (OWNER 2026-11-20, 02 GDD 17.12 question 3).</summary>
         public const float TagSymbol = 40;
         /// <summary>A synergy row: 4 px top and bottom, a 38 px title line, then the words (two 40 px lines make a 142 px row).</summary>
@@ -360,15 +362,16 @@ namespace HeroHQ.Screens
             const float textX = SkillMargin + SpotSize + SkillMargin;
             LeaderName = BattleView.Label("Name", LeaderPanel, "", LineSize, Color.white, TextAnchor.MiddleLeft);
             LeaderName.fontStyle = FontStyle.Bold;
-            LeaderName.rectTransform.Band(SpotTop, SpotTop + 52, left: textX, right: SkillMargin);
+            LeaderName.rectTransform.Band(SpotTop - 4, SpotTop + 44, left: textX, right: SkillMargin);
 
-            LeaderTag = Box("LEADER tag", LeaderPanel, textX, SpotTop + 52, 130, 36);
+            LeaderTag = Box("LEADER tag", LeaderPanel, textX, SpotTop + 44, 130, 36);   // 8 px up (QA 2026-12-09): room for the hint
             BattleView.Panel("Back", LeaderTag, BattleView.Gold, BattleView.Rounded).type = Image.Type.Sliced;
             var tagText = BattleView.Lettering(BattleView.Label("Text", LeaderTag, "LEADER", 28, BattleView.Body, TextAnchor.MiddleCenter));
 
-            LeaderHint = BattleView.Label("Drag here", LeaderPanel, "Drag a hero here to lead", TagTextSize, BattleView.Gold, TextAnchor.MiddleLeft);
+            LeaderHint = BattleView.Label("Drag here", LeaderPanel, "Drag a hero here to lead", TagTextSize, BattleView.Gold, TextAnchor.UpperLeft);
             LeaderHint.horizontalOverflow = HorizontalWrapMode.Wrap;
-            LeaderHint.rectTransform.Band(SpotTop + 92, SpotTop + SpotSize + 4, left: textX, right: SkillMargin);   // under the tag
+            LeaderHint.lineSpacing = 0.8f;    // two lines between the tag and the well, clear of both (QA 2026-12-09)
+            LeaderHint.rectTransform.Band(SpotTop + LeaderHintTop, LeaderHintBottom, left: textX, right: SkillMargin);   // under the tag
 
             // Under the face at 32 px, 16 px margins, two lines (stills, departure 1; D1a in 03 Architecture 11.1).
             if (BattleView.Ui("well") != null)   // D1d: the leader skill sits in a sunk well

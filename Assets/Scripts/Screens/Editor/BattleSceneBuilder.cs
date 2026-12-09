@@ -27,6 +27,8 @@ namespace HeroHQ.Screens.Editor
         public const string LetteringFontPath = "Assets/Art/Fonts/Bangers-Regular.ttf";
         /// <summary>The label and number font, Barlow Condensed ExtraBold Italic (OFL; D1b, TD5: a plain Font, not TextMeshPro).</summary>
         public const string LabelFontPath = "Assets/Art/Fonts/BarlowCondensed-ExtraBoldItalic.ttf";
+        /// <summary>The sentence font, plain Barlow Medium (OFL; B20: the rail's hint, as the HUD B still).</summary>
+        public const string SentenceFontPath = "Assets/Art/Fonts/Barlow-Medium.ttf";
 
         [MenuItem("Hero HQ/Make the Battle scene")]
         static void BuildFromMenu()
@@ -65,6 +67,7 @@ namespace HeroHQ.Screens.Editor
             screen.cutInArt = CutInArt();
             screen.letteringFont = LetteringFont();
             screen.labelFont = LabelFont();
+            screen.sentenceFont = SentenceFont();
             screen.figureArt = FigureArt();
             screen.figureShader = FigureShader();
             screen.portraitArt = PortraitArt();
@@ -137,6 +140,13 @@ namespace HeroHQ.Screens.Editor
         {
             var font = AssetDatabase.LoadAssetAtPath<Font>(LabelFontPath);
             if (font == null) throw new FileNotFoundException($"{LabelFontPath} is missing or not imported as a Font", LabelFontPath);
+            return font;
+        }
+
+        public static Font SentenceFont()
+        {
+            var font = AssetDatabase.LoadAssetAtPath<Font>(SentenceFontPath);
+            if (font == null) throw new FileNotFoundException($"{SentenceFontPath} is missing or not imported as a Font", SentenceFontPath);
             return font;
         }
 

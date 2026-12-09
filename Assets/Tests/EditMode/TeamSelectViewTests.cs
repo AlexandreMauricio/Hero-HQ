@@ -371,6 +371,25 @@ namespace HeroHQ.Tests
             Assert.IsTrue(View.LeaderHint.gameObject.activeSelf, "a leader who goes back to the roster loses the crown");
         }
 
+        // Fit test (QA 2026-12-09): "Drag a hero here to lead" fits under the LEADER tag in the phone's font and keeps clear
+        // of the leader skill's well.
+        [Test]
+        public void TheLeaderHint_FitsItsBox_ClearOfTheWell()
+        {
+            View.TapRoster("hori");
+            View.TapSlot("F3");
+            var hint = View.LeaderHint;
+            var box = hint.rectTransform;
+            var top = TeamSelectView.SpotTop + TeamSelectView.LeaderHintTop;
+            var height = TeamSelectView.LeaderHintBottom - top;
+            var gen = hint.cachedTextGeneratorForLayout;
+            gen.Populate(hint.text, hint.GetGenerationSettings(new Vector2(box.rect.width > 0 ? box.rect.width : TeamSelectView.RightWidth - 2 * TeamSelectView.SkillMargin - TeamSelectView.SpotSize - TeamSelectView.SkillMargin, 0)));
+            var last = gen.lines[gen.lineCount - 1];
+            var used = (gen.lines[0].topY - (last.topY - last.height)) / hint.pixelsPerUnit;   // the drawn lines, top to bottom
+            Assert.LessOrEqual(used, height + 0.5f, $"the hint's {gen.lineCount} lines ({used:0} px) fit its {height:0} px");
+            Assert.LessOrEqual(TeamSelectView.LeaderHintBottom, TeamSelectView.SpotTop + TeamSelectView.SpotSize - 2 - 8, "8 px above the well");
+        }
+
         [Test]
         public void ADropGoesToTheCardOrSpotUnderTheFinger_AndAnywhereElseLetsGo()
         {

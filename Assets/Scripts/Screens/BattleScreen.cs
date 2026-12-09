@@ -54,6 +54,8 @@ namespace HeroHQ.Screens
 
         [Tooltip("The font of every other label and number: Barlow Condensed ExtraBold Italic (set by BattleSceneBuilder; 03 Architecture 11.1 D1b). Empty = Unity's built-in font.")]
         public Font labelFont;
+        /// <summary>Plain Barlow for the rail's hint sentence (B20).</summary>
+        public Font sentenceFont;
 
         /// <summary>
         /// The cut-in setting (02 GDD 17.8), kept between runs in PlayerPrefs (a small built-in store of named values that
@@ -123,6 +125,7 @@ namespace HeroHQ.Screens
         {
             CutIn.LetteringFont = letteringFont;
             BattleView.SetUiArt(uiArt);
+            BattleView.SentenceFont = sentenceFont;
             BattleView.LabelFont = labelFont;   // before the view: the result panel's VICTORY / DEFEAT is made in Build
             View = new BattleView();
             View.ArtFor = FigureLook;
