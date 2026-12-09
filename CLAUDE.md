@@ -28,7 +28,7 @@ Build only what an approved spec asks for. Labels in the vault: **OWNER** (appro
 | `Assets/Scenes/` | `Battle.unity`, **made by `tools/make-scene.sh`, never edited by hand** (change `BattleSceneBuilder` and run it again); `SampleScene` from the template until it's replaced. The build's scene list is unchanged: open `Battle.unity` directly in the editor |
 | `Assets/Art/` | Placeholder art and the cut-in template's pieces |
 | `Assets/Tests/EditMode/` | Automated tests (assembly `HeroHQ.Tests.EditMode`) |
-| `tools/` | `test.sh` (tests), `make-scene.sh` (remakes the Battle scene), `build-pc.sh` (Windows build into `Builds/PC/`), `build-android.sh` (Android APK into `Builds/Android/`), `install-android.sh` (puts the APK on the phone over USB) |
+| `tools/` | `test.sh` (tests), `make-scene.sh` (remakes the Battle scene), `build-pc.sh` (Windows build into `Builds/PC/`), `build-android.sh` (Android APK into `Builds/Android/`), `install-android.sh` (puts the APK on the phone over USB), `shot.sh` (BlueStacks screenshots at 1920 and 2340) |
 
 Screen: **landscape only** (Player Settings); UI on a Canvas scaled from **1920 × 1080**, kept inside the phone's safe area; **uGUI**. Test on PC first (Game view set to a landscape phone), Android later.
 
@@ -40,7 +40,7 @@ The Unity editor must be **closed** (a project can be open only once).
 tools/test.sh
 ```
 
-Starts Unity with no window, runs every EditMode test, prints `N tests: P passed, F failed`, and exits 0 only if all pass. `tools/test.sh ProjectSetupTests` runs a subset. Results and log: `TestResults/` (git-ignored). The first run after a fresh clone is slow (Unity rebuilds `Library/`).
+Starts Unity with no window, runs every EditMode test, prints `N tests: P passed, F failed`, and exits 0 only if all pass. `tools/test.sh ProjectSetupTests` runs a subset. With no Unity licence it prints `NO TESTS RAN` and exits 3 (never 0); afterwards it reconnects BlueStacks' adb, which Unity drops when it quits. Results and log: `TestResults/` (git-ignored). The first run after a fresh clone is slow (Unity rebuilds `Library/`).
 
 ## Make the scene
 
@@ -74,6 +74,8 @@ tools/install-android.sh
 `build-android.sh` opens Unity with no window already set to Android (`-buildTarget Android`) and runs `HeroHQ.Screens.Editor.AndroidBuild.Build`: it checks the Android Player Settings (package name `com.herohq.game`, IL2CPP, ARM64; committed in `ProjectSettings.asset`, guarded by `ProjectSetupTests`), then builds `Battle.unity` as an APK into `Builds/Android/HeroHQ.apk` (git-ignored, as is every `*.apk`). Release build, signed with Unity's debug key. Exits 0 only if the APK is new. Log: `TestResults/build-android.log`. Like the PC build, it puts back the settings files a build re-saves. The first build takes long (every asset imported for Android, IL2CPP compiling); later ones are minutes. Menu in an open editor: **Hero HQ > Build for Android**.
 
 `install-android.sh` uses `adb` from Unity's Android SDK (`Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe`) to install the APK on the one phone plugged in by USB (`adb install -r`: replaces the old copy, keeps its saved settings), then the owner taps **HeroHQ**. The phone needs Developer options and USB debugging on and this PC allowed (03 Architecture 9.9). The game's log while it runs: `adb logcat -s Unity`.
+
+`tools/shot.sh <folder> [name] [wait-seconds]` starts BlueStacks if it's off, reconnects adb (`127.0.0.1:5555`), launches the installed HeroHQ, waits until it's up and saves full-size `<name>-1920.png` and `<name>-2340.png` (screen size reset afterwards), in about 17 s. It shows the first screen only; it taps nothing.
 
 Touch: uGUI's Input System module treats a finger as the mouse, so no screen code reads touches directly. `BattleScreen.Start` sets 60 frames a second and the drag threshold from the screen's dpi (`DragThreshold`, 03 Architecture 9.5).
 
