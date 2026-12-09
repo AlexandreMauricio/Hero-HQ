@@ -207,8 +207,8 @@ namespace HeroHQ.Screens
         }
 
         RectTransform frame, content, rowsBox;
-        Image light, wedge, backing;
-        readonly List<Image> bands = new List<Image>();
+        Image wedge, backing;
+        bool kitLoaded;
         readonly List<StatTile> tiles = new List<StatTile>();
         readonly List<(Text, Text)> rows = new List<(Text, Text)>();
 
@@ -220,28 +220,13 @@ namespace HeroHQ.Screens
             Root.SetActive(false);
             BattleView.Panel("Dim", shade, new Color(0, 0, 0, 0.83f));   // the field darkens behind the card: the still's 0.62 (sRGB), as 0.83 in the project's linear blending
 
-            // Two side-colour light bands across the whole screen at the card's top and bottom edges (round 8).
-            foreach (var y in new[] { (1080 - Height) / 2 - 2, (1080 + Height) / 2 + 2 })
-                foreach (var (h, a) in new[] { (26f, 0.18f), (10f, 0.4f), (3f, 0.9f) })
-                {
-                    var band = BattleView.Panel("Light band", shade, Color.white);
-                    band.rectTransform.anchorMin = new Vector2(0, 1);
-                    band.rectTransform.anchorMax = new Vector2(1, 1);
-                    band.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                    band.rectTransform.anchoredPosition = new Vector2(0, -y);
-                    band.rectTransform.sizeDelta = new Vector2(0, h);
-                    band.color = new Color(1, 1, 1, a);
-                    bands.Add(band);
-                }
-
             var box = BattleView.Panel("Frame", shade, BattleView.Blue);
             frame = box.rectTransform;
             Centre(frame, Width, Height);
             if (BattleView.Ui("v3_panel") != null)
             {
-                // v3: the side's light round the frame, then the graphite panel with its title bar.
-                light = BattleView.Panel("Side light", frame, BattleView.Blue);
-                light.rectTransform.Inset(-4);
+                // v3: the graphite panel with its title bar. OWNER 2026-12-09: no light bands or side light round the card, the card alone.
+                kitLoaded = true;
                 BattleView.Kit("Panel", frame, "v3_panel", 8, BattleView.Body);
             }
             else BattleView.Panel("Body", frame, BattleView.Body).rectTransform.Inset(8);
@@ -367,10 +352,8 @@ namespace HeroHQ.Screens
             Showing = card;
             var mine = card.Side == Side.Player;
             var side = mine ? BattleView.Blue : BattleView.Red;
-            var kit = light != null;
+            var kit = kitLoaded;
             frame.GetComponent<Image>().color = kit ? Color.clear : side;   // without the kit the frame itself is the side colour
-            if (kit) light.color = new Color(side.r, side.g, side.b, 0.5f);
-            foreach (var band in bands) band.color = new Color(Mathf.Lerp(side.r, 1, 0.3f), Mathf.Lerp(side.g, 1, 0.3f), Mathf.Lerp(side.b, 1, 0.3f), band.color.a);
             wedge.color = new Color(side.r, side.g, side.b, 0.62f);
             backing.color = side;
             BattleView.SetSideBadge(SideBadge, mine);
