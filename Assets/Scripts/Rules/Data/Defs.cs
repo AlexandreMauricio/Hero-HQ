@@ -49,6 +49,8 @@ namespace HeroHQ.Rules.Data
         /// <summary>The hero's own turns before the Special can be used again; null on Basic and Ultimate.</summary>
         [JsonProperty("cooldown")] public int? Cooldown { get; private set; }
         [JsonProperty("pieces")] public IReadOnlyList<PieceDef> Pieces { get; private set; }
+        /// <summary>Shorter words for the battle rail's hint when the first clause is too long (B18, OWNER 2026-12-09). Null = the first clause.</summary>
+        [JsonProperty("rail_hint")] public string RailHint { get; private set; }
     }
 
     /// <summary>One piece of a skill or trigger (02 GDD 7.1). Which settings it needs depends on <see cref="Do"/>.</summary>

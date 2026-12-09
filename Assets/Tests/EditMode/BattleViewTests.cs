@@ -281,10 +281,10 @@ namespace HeroHQ.Tests
             }
             if (covered.Count == 0) return;
             var worst = covered.OrderBy(c => c.visible).First().at;
-            // Open (B7 handoff, UX/UI): with F1 and B1 both filled, B1's icons reach F1's bar (93 % at rest, 70 % with B1
-            // acting, at 1920). Only the all-squares case puts them together; it is ignored, loudly, until 17.3.1 settles it.
+            // Open (B15, handed back 2026-12-09): with F1 and B1 both filled, B1's icons reach F1's bar. Moving B1 out
+            // (option 1) hits the safe margin first: the rival's B1 can move 15 px, leaving F1's bar 82 % visible at 1920.
             if (mine == "F1 F2 F3 F4 F5 B1 B2 B3 B4 B5")
-                Assert.Ignore($"OPEN (UX/UI, F1 + B1): {covered.Count} covered bars; worst: {worst}");
+                Assert.Ignore($"OPEN (B15, F1 + B1): {covered.Count} covered bars; worst: {worst}");
             Assert.Fail($"{covered.Count} covered bars; worst: {worst}");
         }
 
@@ -694,8 +694,7 @@ namespace HeroHQ.Tests
 
             var kal = fight.Players.Concat(fight.Enemies).First(f => f.Hero.Id == "kal");
             Assert.AreEqual("Kal & Talos", kal.Hero.Name, "the full name stays in the data (hero card, cut-in)");
-            view.ShowActing(kal);
-            Assert.AreEqual("Kal's turn", view.CornerText.text, "the turn, in the corner (the left line is for your own turn, R42 b)");
+            Assert.AreEqual("Kal", kal.Hero.ShortName, "the rail's turn line uses the short name");
         }
 
         [Test]

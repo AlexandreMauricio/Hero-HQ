@@ -400,7 +400,7 @@ namespace HeroHQ.Screens
             foreach (var pair in figures) pair.Value.ShowActing(pair.Key == acting);
             OrderPlates();
             actingNow = acting;
-            ShowCorner();
+            ShowRailState();
         }
 
         // ---- the bottom band: whose turn, the info strip, the three buttons (P2a-09; 02 GDD 17.3, 17.5) ----------------
@@ -556,7 +556,6 @@ namespace HeroHQ.Screens
 
             // Right part: the corner (the acting hero's face and turn, shown while the buttons are away), then the three
             // buttons on top of it, in one box that slides them in and out together (P2b-04).
-            BuildCorner();
             buttonsRoot = NewRect("Buttons", BottomBand);
             buttonsRoot.Inset(0);
             buttonsGroup = buttonsRoot.gameObject.AddComponent<CanvasGroup>();
@@ -639,6 +638,9 @@ namespace HeroHQ.Screens
 
         /// <summary>OWNER 2026-12-08: after the gold name the rail shows only the sentence's first clause, cut at ", then" and
         /// ending in "…"; the full sentence stays in the press-and-hold card.</summary>
+        /// <summary>The words the rail hints with: the skill's own shorter words (B18) or its full sentence.</summary>
+        public static string RailHintOf(SkillDef skill) => skill.RailHint ?? SkillText.Sentence(skill);
+
         public static string RailClause(string sentence, string skillName)
         {
             var text = sentence ?? "";
@@ -925,7 +927,7 @@ namespace HeroHQ.Screens
             ButtonsShown = true;
             buttonsGroup.blocksRaycasts = true;
             buttonsMover.MoveTo(Vector2.zero, ButtonSlideSeconds);
-            ShowCorner();
+            ShowRailState();
         }
 
         /// <summary>
@@ -943,84 +945,21 @@ namespace HeroHQ.Screens
             foreach (var b in buttons) b.Look = ButtonLook.Hidden;
             infoText = "";
             infoName = null;
-            ShowCorner();
+            ShowRailState();
         }
 
-        // ---- the corner: whose turn it is while the buttons are away (17.3.1) ---------------------------------------------
+        // ---- whose turn: the rail's face and words on your choices; on enemy turns the rail stays empty (B16, OWNER 2026-12-09) --
 
-        /// <summary>The acting hero's face and "name's turn" in the bottom band's right corner (a placeholder block with the initials, as on the bar).</summary>
-        public RectTransform Corner { get; private set; }
-        public Text CornerText { get; private set; }
-        public Text CornerInitials { get; private set; }
-        /// <summary>The acting hero's face crop, on instead of the letters where the hero has drawn art.</summary>
-        public Image CornerFace { get; private set; }
-        Image cornerFrame, cornerBadge;
         Fighter actingNow;
-        const float CornerWidth = 600, CornerHeight = 200, FaceSize = 160;
 
-        void BuildCorner()
+        void ShowRailState()
         {
-            Corner = NewRect("Acting corner", BottomBand);
-            Corner.anchorMin = Corner.anchorMax = new Vector2(1, 0);
-            Corner.pivot = new Vector2(1, 0);
-            Corner.sizeDelta = new Vector2(CornerWidth, CornerHeight);
-            Corner.anchoredPosition = new Vector2(0, 10);
-
-            cornerFrame = Panel("Face", Corner, Blue, Ui("face_slant"));   // D1e: the kit's slanted face frame, tinted by side
-            if (cornerFrame.sprite != null && cornerFrame.sprite.border != Vector4.zero) cornerFrame.type = Image.Type.Sliced;
-            var face = cornerFrame.rectTransform;
-            face.anchorMin = face.anchorMax = new Vector2(1, 0.5f);
-            face.pivot = new Vector2(1, 0.5f);
-            face.sizeDelta = new Vector2(FaceSize, FaceSize);
-            face.anchoredPosition = Vector2.zero;
-            var inside = Panel("Inside", face, Body).rectTransform;
-            inside.Inset(6);
-            inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c): the face stops at the frame's inner edge
-            CornerInitials = Label("Initials", inside, "", 64, Color.white, TextAnchor.MiddleCenter);
-            CornerInitials.fontStyle = FontStyle.Bold;
-            CornerFace = Panel("Face picture", inside, Color.white);
-            CornerFace.gameObject.SetActive(false);
-            cornerBadge = Panel("Badge", inside, Blue, Rounded);
-            cornerBadge.rectTransform.anchorMin = cornerBadge.rectTransform.anchorMax = new Vector2(0, 1);
-            cornerBadge.rectTransform.sizeDelta = new Vector2(28, 28);
-            cornerBadge.rectTransform.anchoredPosition = new Vector2(20, -20);
-
-            CornerText = Label("Turn", Corner, "", 52, Blue, TextAnchor.MiddleRight);
-            CornerText.fontStyle = FontStyle.Bold;
-            CornerText.rectTransform.offsetMax = new Vector2(-(FaceSize + 16), 0);
-            CornerText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            CornerText.resizeTextForBestFit = true;
-            CornerText.resizeTextMinSize = 36;
-            CornerText.resizeTextMaxSize = 52;
-            Corner.gameObject.SetActive(false);
-        }
-
-        // On while somebody is acting and the buttons are away; yours blue with a round badge, the rival's red with a diamond.
-        void ShowCorner()
-        {
-            if (Corner == null) return;
-            // Never both (R42 b, OWNER 2026-11-19 "Corner only"): the rail's face and line while the buttons are in, the corner while they are away.
             var choosing = actingNow != null && ButtonsShown;
             RailFace.gameObject.SetActive(choosing);
             SeamCut.SetActive(choosing);
             SeamWhole.SetActive(!choosing);
             ShowRailWords();
-            Corner.gameObject.SetActive(actingNow != null && !ButtonsShown);
-            if (actingNow == null) return;
             if (choosing) ShowRailFace(actingNow.Hero);
-            var mine = actingNow.Side == Side.Player;
-            var name = actingNow.Hero.Name;
-            CornerInitials.text = name.Substring(0, Math.Min(2, name.Length));
-            var face = FaceOf(actingNow.Hero, HeroFace.Shape.Square);
-            CornerFace.sprite = face;
-            CornerFace.gameObject.SetActive(face != null);
-            CornerInitials.gameObject.SetActive(face == null);
-            CornerText.text = $"{actingNow.Hero.ShortName}'s turn";
-            CornerText.color = mine ? Blue : Red;
-            cornerFrame.color = mine ? Blue : Red;
-            cornerBadge.color = mine ? Blue : Red;
-            cornerBadge.sprite = mine ? Rounded : null;
-            cornerBadge.rectTransform.localRotation = mine ? Quaternion.identity : Quaternion.Euler(0, 0, 45);
         }
 
         // The rail's face: the hero's square face crop scaled to cover the circle, top kept (the head never cut); the

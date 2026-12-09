@@ -7,7 +7,7 @@
     "special":  { "name": "Return to Sender", "cooldown": 1, "pieces": [
                     { "do": "damage", "target": "enemy", "power": 150 },
                     { "do": "damage", "target": "enemy", "power": 150, "if": { "test": "target_not_acted" } } ] },
-    "ultimate": { "name": "SPECIAL DELIVERY!", "pieces": [
+    "ultimate": { "name": "SPECIAL DELIVERY!", "rail_hint": "Sure crit for 450 % on any enemy, even the back row.", "pieces": [
                     { "do": "damage", "target": "enemy", "power": 450, "always_crits": true, "reaches_back_row": true } ] },
     "leader":   { "triggers": [
                     { "when": "fight_start", "who": { "trait": "greek" },
@@ -49,7 +49,7 @@
     "stats": { "health": 5000, "armor": 500, "damage": 300, "speed": 70, "accuracy": 0, "dodge_chance": 0,
                "block_chance": 0, "block_amount": 0, "crit_chance": 5, "crit_damage": 150, "will": 0, "grit": 0 },
     "basic":    { "name": "Shield Bash", "pieces": [ { "do": "damage", "target": "enemy", "power": 100 } ] },
-    "special":  { "name": "Shield Wall", "cooldown": 1, "pieces": [
+    "special":  { "name": "Shield Wall", "cooldown": 1, "rail_hint": "Taunt and Defense Up for 1 turn; double Ultimate charge while taunting.", "pieces": [
                     { "do": "effect", "target": "self", "effect": "taunt", "turns": 1, "hurt_charge": 2 },
                     { "do": "effect", "target": "self", "effect": "defense_up", "turns": 1 } ] },
     "ultimate": { "name": "I GAVE MY WORD!", "pieces": [

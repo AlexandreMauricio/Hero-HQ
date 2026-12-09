@@ -506,7 +506,7 @@ namespace HeroHQ.Screens
         {
             if (!Choosing) return;
             var skill = fight.Options[(int)button].Skill;
-            View.ShowInfo(SkillText.Sentence(skill), skill.Name);   // B4: the name leads the hint in gold
+            View.ShowInfo(BattleView.RailHintOf(skill), skill.Name);   // B4: the name leads the hint in gold
         }
 
         /// <summary>The finger lifted: the card closes, the lights go out, and the info strip says what it said before.</summary>
@@ -664,7 +664,7 @@ namespace HeroHQ.Screens
             // played-back batches, where they equal what Playback counted (P2a-05's 60-fight test): not mid-playback.
             View.ShowButtons(options, Armed, actor.Cooldown, actor.Charge);
             var option = Armed.HasValue ? options[(int)Armed.Value] : null;
-            View.ShowInfo(Reason ?? (option == null ? "" : SkillText.Sentence(option.Skill)), Reason == null ? option?.Skill.Name : null);
+            View.ShowInfo(Reason ?? (option == null ? "" : BattleView.RailHintOf(option.Skill)), Reason == null ? option?.Skill.Name : null);
 
             var touched = option == null ? new List<Fighter>()
                         : !option.NeedsChoice ? SkillResolver.WillTouch(fight, actor, option.Button, null).ToList()

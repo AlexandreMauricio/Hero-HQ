@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full-size screenshots of HeroHQ in BlueStacks at two phone widths (retro 2026-12-09, screenshot fast lane).
 # Starts BlueStacks if it's off, reconnects adb, launches the installed app, waits until it's up, then saves
-# <folder>/<name>-1920.png (1920x1080) and <folder>/<name>-2340.png (2340x1080, S24-like). Screen size is reset after.
+# <folder>/<name>-1920.png (1920x1080) and <folder>/<name>-2340.png (2340x1080, S24-like). Screen size is reset and the app restarted after.
 # Usage: tools/shot.sh <folder> [name] [wait-seconds]   e.g. tools/shot.sh Shots/b4 teamselect
 #   wait-seconds (default 6): extra settle time after the app is up, so the first screen has drawn.
 # Install the APK first (adb -s 127.0.0.1:5555 install -r Builds/Android/HeroHQ.apk). Does not tap anything.
@@ -46,3 +46,6 @@ shoot() { # <width>
 shoot 1920
 shoot 2340
 A shell wm size reset >/dev/null
+# The battle doesn't re-lay out on a size change, so restart the app at the reset size (B19-B21 handoff).
+A shell am force-stop "$PKG"
+A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1

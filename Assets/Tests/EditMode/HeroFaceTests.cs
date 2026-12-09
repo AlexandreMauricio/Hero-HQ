@@ -137,19 +137,16 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheCorner_ShowsTheActingHerosFace_InsideTheMask()
+        public void TheRail_ShowsYourChoosingHerosFace()
         {
+            // B16: the old corner is gone; the rail's round face is the one place a turn shows a face.
             var fight = RealFight();
             View.ShowFight(fight, fight.Data.Board);
-            foreach (var who in new[] { Kal(fight), NotKal(fight) })
-            {
-                View.ShowActing(who);
-                Assert.IsTrue(View.CornerFace.gameObject.activeSelf, who.Hero.Id);
-                Assert.AreSame(screen.FaceOf(who.Hero, HeroFace.Shape.Square), View.CornerFace.sprite);
-                Assert.IsFalse(View.CornerInitials.gameObject.activeSelf);
-                Canvas.ForceUpdateCanvases();
-                PortraitArtTests.AssertInsideItsMask(View.CornerFace.rectTransform, who.Hero.Id);
-            }
+            fight.AdvanceToChoice();
+            View.ShowActing(fight.Acting);
+            View.ShowButtons(fight.Options, null, fight.Acting.Cooldown, fight.Acting.Charge);
+            Assert.IsTrue(View.RailFacePicture.enabled, fight.Acting.Hero.Id);
+            Assert.AreSame(screen.FaceOf(fight.Acting.Hero, HeroFace.Shape.Square), View.RailFacePicture.sprite);
         }
 
         // ---- the Leader skill row on every card ------------------------------------------------------------------------
