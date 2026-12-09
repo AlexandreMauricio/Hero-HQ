@@ -48,3 +48,6 @@ crashlytics-build.properties
 /TestResults/
 # Ours: the Android build's C++ scratch folder (CMake, made by tools/build-android.sh)
 /.utmp/
+
+# shot.sh output (B23)
+/Shots/

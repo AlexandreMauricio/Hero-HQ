@@ -161,6 +161,7 @@ namespace HeroHQ.Screens
             BarTrack = Panel("Turn track", TopStrip, new Color(Track.r, Track.g, Track.b, 0.92f), Rounded).rectTransform;
             BarTrack.GetComponent<Image>().type = Image.Type.Sliced;
             BarTrack.anchorMin = BarTrack.anchorMax = new Vector2(0.5f, 0.5f);
+            BarTrack.gameObject.SetActive(false);   // B23: no track until the bar has entries (team select, before turn 1)
             BarRow = NewRect("Turn-order bar", TopStrip);
             BarRow.Inset(0);
 
@@ -1324,6 +1325,7 @@ namespace HeroHQ.Screens
         public void ShowBar(IReadOnlyList<PredictedTurn> turns)
         {
             BarTrack.sizeDelta = new Vector2(TrackWidth(turns.Count), TrackHeight);
+            BarTrack.gameObject.SetActive(turns.Count > 0);   // B23: a sliced track drawn at width 0 still shows its round ends
             var old = bar.ToList();
             bar.Clear();   // first: see ShowFight
             var same = old.Count == turns.Count;

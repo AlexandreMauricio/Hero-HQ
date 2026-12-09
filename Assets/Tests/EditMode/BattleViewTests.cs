@@ -748,6 +748,20 @@ namespace HeroHQ.Tests
         });
 
         [Test]
+        public void B23_TheTurnTrack_ShowsOnlyWhileTheBarHasEntries()
+        {
+            Assert.IsFalse(view.BarTrack.gameObject.activeSelf, "no track before the first turn (team select)");
+            view.ShowBar(new PredictedTurn[0]);
+            Assert.IsFalse(view.BarTrack.gameObject.activeSelf, "no entries: no track");
+            var fight = TestFight();
+            Show(fight);
+            fight.AdvanceToChoice();
+            view.ShowBar(fight.PredictTurns((int)fight.Data.Tuning["turn_bar_length"]));
+            Assert.IsTrue(view.BarTrack.gameObject.activeSelf, "entries: the track sits under them");
+            Assert.AreEqual(BattleView.TrackWidth(view.Bar.Count), view.BarTrack.sizeDelta.x, 0.01f);
+        }
+
+        [Test]
         public void B9_B10_B19_TheBar_NowTagShowsUnclipped_FacesCutToTheirFrame_OnATrack() => WithKit(() =>
         {
             var fight = TestFight();
