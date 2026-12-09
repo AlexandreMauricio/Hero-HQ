@@ -1488,7 +1488,18 @@ namespace HeroHQ.Screens
         // ---- holds: what a hold shows (P2b-03) -------------------------------------------------------------------------
 
         /// <summary>Opens the hero card with this content.</summary>
-        public void ShowCard(HeroCard card) => Card.Show(card, FaceOf(card.Hero, HeroFace.Shape.Tall));
+        public void ShowCard(HeroCard card)
+        {
+            Card.Show(card, FaceOf(card.Hero, HeroFace.Shape.Tall));
+            ShowPromptWords(false);
+        }
+
+        /// <summary>UI Kit v3 Round 9 (V3-2, OWNER 2026-12-09): the turn prompt's words hide while a hero card is held, so the
+        /// card's bottom edge doesn't slice them; the rail itself stays. They come back when the card closes.</summary>
+        void ShowPromptWords(bool on)
+        {
+            foreach (var t in new[] { TurnLine, SkillName, InfoStrip }) if (t != null) t.enabled = on;
+        }
 
         /// <summary>
         /// A hold on a turn-bar entry (17.4): every entry of <paramref name="hero"/> lights up and their figure on the
@@ -1504,6 +1515,7 @@ namespace HeroHQ.Screens
         public void HideHold()
         {
             Card.Hide();
+            ShowPromptWords(true);
             ShowSpot(null);
         }
 

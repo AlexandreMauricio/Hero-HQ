@@ -419,12 +419,12 @@ namespace HeroHQ.Tests
             var texts = panel.CutInTexts.Concat(new[] { panel.Title, panel.CutInsLabel, panel.PausedNote, panel.ResumeText, panel.QuitText });
             foreach (var t in texts) Assert.GreaterOrEqual(t.fontSize, 40, t.text);
 
-            Assert.AreEqual("Resume", panel.ResumeText.text);
-            Assert.AreEqual("Quit fight", panel.QuitText.text);
-            Assert.AreEqual("Cut-ins", panel.CutInsLabel.text);
-            StringAssert.Contains("First time full", panel.CutInTexts[0].text);
-            Assert.AreEqual("Always full", panel.CutInTexts[1].text);
-            Assert.AreEqual("Off", panel.CutInTexts[2].text);
+            Assert.AreEqual("RESUME", panel.ResumeText.text);
+            Assert.AreEqual("QUIT FIGHT", panel.QuitText.text);
+            Assert.AreEqual("CUT-INS", panel.CutInsLabel.text);
+            StringAssert.Contains("FIRST TIME FULL", panel.CutInTexts[0].text);
+            Assert.AreEqual("ALWAYS FULL", panel.CutInTexts[1].text);
+            Assert.AreEqual("OFF", panel.CutInTexts[2].text);
 
             // Nothing sticks out of the box, and the choices don't overlap each other.
             var box = panel.Box.sizeDelta;

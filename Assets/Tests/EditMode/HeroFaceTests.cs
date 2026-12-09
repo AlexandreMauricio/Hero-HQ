@@ -64,8 +64,8 @@ namespace HeroHQ.Tests
             }
             Assert.AreEqual(HeroFace.Boxes.Square.width, HeroFace.Boxes.Square.height);
             var tall = HeroFace.Boxes.Tall;
-            Assert.AreEqual((HeroCardView.PortraitWidth - 16) / (HeroCardView.HeaderHeight - 16), (float)tall.width / tall.height, 0.01f,
-                            "the card's portrait slot shape, inside its 8 px frame");
+            Assert.LessOrEqual((float)tall.width / tall.height, (HeroCardView.PortraitWidth - 20) / (HeroCardView.PortraitHeight - 20),
+                               "v3: the tall face fills the card's portrait slot across and is clipped below, never leaving a gap");
         }
 
         [Test]
@@ -110,7 +110,12 @@ namespace HeroHQ.Tests
                 Assert.IsFalse(View.Card.PortraitLetters.gameObject.activeSelf);
                 Assert.IsNotNull(View.Card.SideBadge, "the side badge stays");
                 Canvas.ForceUpdateCanvases();
-                PortraitArtTests.AssertInsideItsMask(View.Card.PortraitFace.rectTransform, who.Hero.Id);
+                // v3: the tall face fills the slot across, top-aligned; its lower part runs below and the RectMask2D clips it.
+                var face = View.Card.PortraitFace.rectTransform;
+                var mask = face.GetComponentInParent<UnityEngine.UI.RectMask2D>(true).rectTransform;
+                Assert.AreEqual(mask.rect.width, face.rect.width, 0.01f, who.Hero.Id);
+                Assert.AreEqual(0f, face.anchoredPosition.y, 0.01f, who.Hero.Id + ": top-aligned");
+                Assert.GreaterOrEqual(face.rect.height, mask.rect.height - 0.01f, who.Hero.Id + ": no gap below");
             }
         }
 
@@ -179,7 +184,7 @@ namespace HeroHQ.Tests
                 View.ShowCard(HeroCard.Of(Real(), fight.Players[0], leader));
                 Assert.AreEqual(5, View.Card.Rows.Count, "leader " + leader);
                 Assert.AreEqual(leader, View.Card.LeaderTag.activeSelf);
-                Assert.AreEqual(leader ? "Leader skill" : HeroCard.LeaderLabelWhenNot, View.Card.Rows.Last().Label.text);
+                Assert.AreEqual("LEADER SKILL", View.Card.Rows.Last().Label.text);   // v3 tab; "WHEN LEADING" sits under it on a hero who is not leading
                 foreach (var row in View.Card.Rows)
                     Assert.IsTrue(row.Label.rectTransform.rect.height >= HeroCardView.HeightAt(row.Label, row.Label.fontSize) - 0.5f,
                                   row.Label.text + ": the label's lines fit their row");

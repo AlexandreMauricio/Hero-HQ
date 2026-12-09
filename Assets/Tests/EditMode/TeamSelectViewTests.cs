@@ -740,7 +740,7 @@ namespace HeroHQ.Tests
             Assert.IsTrue(settings.IsOpen);
             Assert.IsFalse(settings.QuitButton.gameObject.activeSelf, "no fight to quit");
             Assert.IsFalse(settings.PausedNote.gameObject.activeSelf, "no fight to pause");
-            Assert.AreEqual(SettingsPanel.CloseWords, settings.ResumeText.text);
+            Assert.AreEqual(SettingsPanel.CloseWords.ToUpperInvariant(), settings.ResumeText.text);
             View.TapRoster("kal");
             screen.HoldTeamHero("kal");
             Assert.IsFalse(screen.View.Card.Visible, "nothing under the panel answers");
