@@ -180,6 +180,7 @@ namespace HeroHQ.Screens
                 PlayerPrefs.SetString(LastTeamKey, Picker.Saved());
                 PlayerPrefs.Save();
                 TeamSelect.Hide();
+                View.BottomBand.gameObject.SetActive(true);
 
                 // A new seed every fight, printed in the corner and the Console so a strange fight can be replayed.
                 var seed = Random.Range(1, 1000000);
@@ -257,6 +258,7 @@ namespace HeroHQ.Screens
             View.HideButtons(slide: false);
             View.ShowActing(null);
             TeamSelect.Show(Picker, Data);
+            View.BottomBand.gameObject.SetActive(false);   // B40: the fight's rail is not drawn under team select's hint band
             View.ShowBackground(Background(TeamBackground));
         }
 

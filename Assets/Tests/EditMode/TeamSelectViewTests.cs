@@ -86,7 +86,7 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEqual(Real().Heroes.Keys.ToList(), View.Cards.Select(c => c.Hero).ToList(), "the eight of heroes.json, in its order");
             foreach (var card in View.Cards)
             {
-                Assert.AreEqual(Real().Heroes[card.Hero].ShortName, card.Name.text);
+                Assert.AreEqual(Real().Heroes[card.Hero].ShortName.ToUpperInvariant(), card.Name.text);   // the still: Bangers caps
                 Assert.AreEqual(1f, card.Group.alpha, "nobody placed: nobody dimmed");
                 Assert.GreaterOrEqual(card.Rect.sizeDelta.y, 144f, "a roster card is a button: at least 144 px (17.1)");
                 Assert.IsTrue(card.ClassIcon.activeSelf, "class icon (Q2)");
@@ -118,8 +118,13 @@ namespace HeroHQ.Tests
 
             var kal = CardOf("kal");
             Assert.AreEqual("B5", Picker.SquareOf("kal"));
-            Assert.Less(kal.Group.alpha, 1f, "dimmed");
-            Assert.AreEqual("B5", kal.Note.text);
+            // B40: dimmed by colour as the passed still (face, ring, class badge, chip, star), not see-through; the class word stays.
+            Assert.IsTrue(kal.Dimmed);
+            Assert.AreEqual(1f, kal.Group.alpha, "not see-through");
+            foreach (var (part, by, colour) in kal.Dims) Assert.AreEqual(colour.r * by, part.color.r, 0.01f, part.name + " dimmed");
+            CollectionAssert.IsNotEmpty(kal.Dims.Where(d => d.Part.transform.parent.name == "Class icon" || d.Part.name == "Class icon"), "the class badge dims with the face");
+            Assert.AreEqual(TeamSelectView.DimName, kal.Name.color);
+            Assert.AreEqual(Real().Classes[Real().Heroes["kal"].Class].Name, kal.Note.text);
             Assert.IsTrue(kal.Check.activeSelf);
             Assert.AreEqual("kal", View.Slots["B5"].Hero);
             Assert.AreEqual(Real().Heroes["kal"].ShortName, View.Slots["B5"].Name.text);
@@ -166,7 +171,7 @@ namespace HeroHQ.Tests
             Assert.GreaterOrEqual(TeamSelectView.SlotWidth, 144f, "17.1's 144 px");
             Assert.LessOrEqual(5 * TeamSelectView.SlotWidth + 4 * TeamSelectView.SlotGap, TeamSelectView.MiddleWidth, "five cards fit the middle column");
             StringAssert.Contains("FRONT ROW", View.FrontLabel.text);
-            Assert.AreEqual("Closer to the enemy", View.CloserLabel.text, "L1 change 4: its own line between the rows");
+            Assert.AreEqual("CLOSER TO THE ENEMY", View.CloserLabel.text, "L1 change 4: its own line between the rows");
             StringAssert.Contains("BACK ROW", View.BackLabel.text);
             StringAssert.StartsWith("Drag heroes to the squares, or tap a hero and then a square.", View.Hint.text);
         }
@@ -196,7 +201,7 @@ namespace HeroHQ.Tests
             foreach (var rect in View.Root.GetComponentsInChildren<RectTransform>(true))
             {
                 if (rect == View.Root.transform || rect == View.Frame || rect.name == "Glow" || KitPads.Contains(rect.name) || rect.IsChildOf(View.RowsContent)
-                    || rect.IsChildOf(View.Ghost)) continue;   // the back fills the screen; the halo may glow into the margin; rows are masked
+                    || rect.IsChildOf(View.Ghost) || rect.name == "Roster panel") continue;   // B40: the roster panel's frame sits 8 px out, as the OWNER-passed still   // the back fills the screen; the halo may glow into the margin; rows are masked
                 var r = InCanvas(rect);
                 Assert.GreaterOrEqual(r.xMin, left - 0.5f, $"{rect.name} at {width}");
                 Assert.LessOrEqual(r.xMax, right + 0.5f, $"{rect.name} at {width}");
@@ -221,8 +226,8 @@ namespace HeroHQ.Tests
             for (int i = 0; i < View.Cards.Count; i++)
             {
                 var at = View.Cards[i].Rect.anchoredPosition;
-                Assert.AreEqual((i % 3) * (TeamSelectView.CardWidth + TeamSelectView.CardGap), at.x, 1e-3);
-                Assert.AreEqual(-(i / 3) * (TeamSelectView.CardHeight + TeamSelectView.CardRowGap), at.y, 1e-3);
+                Assert.AreEqual(TeamSelectView.CellX + (i % 3) * (TeamSelectView.CardWidth + TeamSelectView.CardGap), at.x, 1e-3);   // B24: pitch 152 x 200
+                Assert.AreEqual(-TeamSelectView.CellY - (i / 3) * (TeamSelectView.CardHeight + TeamSelectView.CardRowGap), at.y, 1e-3);
             }
             Assert.AreEqual("5 / 5", View.RosterCount.text);
             Assert.IsNotEmpty(View.Rows);
@@ -253,7 +258,11 @@ namespace HeroHQ.Tests
                 var slot = View.Slots[square];
                 var hero = Real().Heroes[slot.Hero];
                 Assert.AreEqual("class_" + hero.Class.ToLowerInvariant(), slot.Content.Find("Class icon/Icon").GetComponent<Image>().sprite.name, "D1d: badge + class icon");
-                Assert.AreEqual(new Vector2(TeamSelectView.MarkTouch, TeamSelectView.MarkTouch), ((RectTransform)slot.RemoveButton.transform).sizeDelta);
+                // B36: the round red close, 36 px drawn in a 120 px touch box centred on it (17.1).
+                var touch = (RectTransform)slot.RemoveButton.transform;
+                Assert.AreEqual(new Vector2(TeamSelectView.RemoveTouch, TeamSelectView.RemoveTouch), touch.sizeDelta);
+                Assert.AreEqual(108 + TeamSelectView.RemoveSize / 2, touch.anchoredPosition.x + TeamSelectView.RemoveTouch / 2, 0.01f, "centred on the close");
+                Assert.AreEqual("ts_remove", slot.RemoveMark.sprite.name);
                 // T1 (OWNER 2026-11-28): a green "BONUS n" strip across the bottom of the face, nothing at 0
                 if (badges[slot.Hero] > 0)
                 {
@@ -275,7 +284,12 @@ namespace HeroHQ.Tests
                     Assert.GreaterOrEqual(-shield.anchoredPosition.y, TeamSelectView.FrameWidth + 4 + TeamSelectView.ClassIcon, square + ": below the icon");
                 }
                 Assert.AreEqual(slot.Hero == Picker.Leader, slot.Crown != null, square + ": crown");
-                if (slot.Crown != null) Assert.IsNull(slot.Crown.GetComponent<UnityEngine.UI.Button>(), "a marker, not a button");
+                if (slot.Crown != null)
+                {
+                    Assert.IsNull(slot.Crown.GetComponent<UnityEngine.UI.Button>(), "a marker, not a button");
+                    Assert.AreEqual("ts_leader", slot.Crown.GetComponentInChildren<Image>().sprite.name, "B31: the leader badge");
+                    Assert.AreEqual("card_gold", slot.Frame.sprite.name, "B31: the leader's card wears the gold frame");
+                }
             }
             CollectionAssert.IsNotEmpty(Picker.Shielded, "set-up: the Greek strike has covered back heroes");
 
@@ -293,7 +307,7 @@ namespace HeroHQ.Tests
                 var slot = SlotOf(hero);
                 Assert.AreEqual(count > 0 ? "BONUS " + count : null, slot.Count?.text, hero);
                 Assert.IsFalse(slot.Glow.gameObject.activeSelf, hero + ": no glow at rest (T1)");
-                Assert.AreEqual("card", slot.Frame.sprite.name, hero + ": the plain steel card at rest (T1, D1d)");
+                Assert.AreEqual(hero == Picker.Leader ? "card_gold" : "card", slot.Frame.sprite.name, hero + ": the plain steel card at rest (T1, D1d); gold for the leader (B31)");
                 if (slot.CountBack != null) Assert.AreEqual("tag_bonus", slot.CountBack.sprite.name, hero + ": B6 the BONUS tag is kit art");
                 Assert.AreNotEqual(BattleView.Green, slot.Frame.color, hero + ": no green frame (T1)");
             }
@@ -324,8 +338,8 @@ namespace HeroHQ.Tests
             Assert.IsNull(View.Slots["B1"].Crown, "the crown left Skipjack");
             Assert.AreEqual("Kal & Talos", View.LeaderName.text);
             Assert.IsTrue(View.LeaderTag.gameObject.activeSelf);
-            Assert.AreEqual(SkillText.LeaderSentence(Real().Heroes["kal"].Leader), View.LeaderSkill.text);
-            Assert.AreEqual("Leader · Kal & Talos", View.Rows[0].Title.text);
+            Assert.AreEqual(TeamSelectView.KeepUnits(SkillText.LeaderSentence(Real().Heroes["kal"].Leader)), View.LeaderSkill.text);
+            Assert.AreEqual("Leader", View.Rows[0].Title.text, "too long beside the chip: the tag word alone");
             Assert.GreaterOrEqual(View.LeaderSkill.resizeTextMinSize, 32);
             Assert.GreaterOrEqual(TeamSelectView.SpotSize, 144f, "the spot is a touch target");
         }
@@ -360,7 +374,8 @@ namespace HeroHQ.Tests
             View.TapSlot("F3");
             Assert.AreEqual("hori", Picker.Leader, "the first placed hero leads by default");
             Assert.IsTrue(View.LeaderHint.gameObject.activeSelf);
-            Assert.AreEqual("Drag a hero here to lead", View.LeaderHint.text);
+            Assert.AreEqual(TeamSelectView.InviteWords, View.LeaderHint.text);
+            Assert.AreEqual(TeamSelectView.Muted, View.LeaderHint.color, "B24: muted, not yellow");
             StringAssert.Contains("leader spot", View.Hint.text);
 
             View.DropOnLeader("hori");
@@ -371,7 +386,7 @@ namespace HeroHQ.Tests
             Assert.IsTrue(View.LeaderHint.gameObject.activeSelf, "a leader who goes back to the roster loses the crown");
         }
 
-        // Fit test (QA 2026-12-09): "Drag a hero here to lead" fits under the LEADER tag in the phone's font and keeps clear
+        // Fit test (QA 2026-12-09; B24): the invite fits under the LEADER tag in the phone's font and keeps clear
         // of the leader skill's well.
         [Test]
         public void TheLeaderHint_FitsItsBox_ClearOfTheWell()
@@ -380,14 +395,12 @@ namespace HeroHQ.Tests
             View.TapSlot("F3");
             var hint = View.LeaderHint;
             var box = hint.rectTransform;
-            var top = TeamSelectView.SpotTop + TeamSelectView.LeaderHintTop;
-            var height = TeamSelectView.LeaderHintBottom - top;
-            var gen = hint.cachedTextGeneratorForLayout;
-            gen.Populate(hint.text, hint.GetGenerationSettings(new Vector2(box.rect.width > 0 ? box.rect.width : TeamSelectView.RightWidth - 2 * TeamSelectView.SkillMargin - TeamSelectView.SpotSize - TeamSelectView.SkillMargin, 0)));
-            var last = gen.lines[gen.lineCount - 1];
-            var used = (gen.lines[0].topY - (last.topY - last.height)) / hint.pixelsPerUnit;   // the drawn lines, top to bottom
-            Assert.LessOrEqual(used, height + 0.5f, $"the hint's {gen.lineCount} lines ({used:0} px) fit its {height:0} px");
-            Assert.LessOrEqual(TeamSelectView.LeaderHintBottom, TeamSelectView.SpotTop + TeamSelectView.SpotSize - 2 - 8, "8 px above the well");
+            var top = -box.offsetMax.y;
+            var bottom = -box.offsetMin.y;
+            Assert.LessOrEqual(hint.preferredWidth, box.rect.width + 0.5f, "B24: one line");
+            Assert.LessOrEqual(hint.preferredHeight, bottom - top + 0.5f, "inside its band");
+            Assert.LessOrEqual(bottom, TeamSelectView.SpotTop + TeamSelectView.SpotSize - 2 - 8, "8 px above the well");
+            Assert.GreaterOrEqual(top, -((RectTransform)View.LeaderTag).offsetMin.y, "under the LEADER tag");
         }
 
         [Test]
@@ -525,7 +538,7 @@ namespace HeroHQ.Tests
         // ---- the synergy rows (Q4, Q6, Q12) ---------------------------------------------------------------------------------
 
         [Test]
-        public void TheRows_AreSynergiesOfThePicker_At40Px_ActiveGreenInactiveGrey()
+        public void TheRows_AreSynergiesOfThePicker_At32PxOrMore_ActiveGreenInactiveGrey()
         {
             PlaceGreekStrike();
             var expected = Synergies.Of(Picker, Real());
@@ -533,10 +546,10 @@ namespace HeroHQ.Tests
             for (int i = 0; i < expected.Count; i++)
             {
                 var row = View.Rows[i];
-                Assert.AreEqual(expected[i].Title, row.Title.text);
-                Assert.AreEqual(expected[i].Words, row.Words.text);
-                Assert.GreaterOrEqual(row.Title.fontSize, 40, "17.1");
-                Assert.GreaterOrEqual(row.Words.fontSize, 40, "17.1");
+                Assert.IsTrue(row.Title.text == expected[i].Title || expected[i].Title.StartsWith(row.Title.text + " · "), row.Title.text + ": the title, or its tag word alone");
+                Assert.AreEqual(TeamSelectView.KeepUnits(expected[i].Words), row.Words.text);
+                Assert.GreaterOrEqual(row.Title.fontSize, 32, "the kit's 32 px floor (team select fixes: titles 36, words 32)");
+                Assert.GreaterOrEqual(row.Words.fontSize, 32, "the kit's 32 px floor");
 
                 // 17.12 (OWNER 2026-11-20, "Letter disc"): a 40 px disc with a 32 px letter, clear of the title and the words.
                 var symbol = (RectTransform)row.Rect.Find("Symbol");
@@ -662,7 +675,7 @@ namespace HeroHQ.Tests
         // B3 and 02 GDD 17.2 L2: with no leader, the leader sentence fits its well; the synergy text is one line.
         [TestCase(1920f)]
         [TestCase(2340f)]
-        public void EmptyPanels_TheLeaderWordsFitTheirWell_AndTheSynergyWordsAreOneLine(float width)
+        public void EmptyPanels_TheLeaderWordsFitTheirWell_AndTheSynergyWellHoldsItsTwoLines(float width)
         {
             var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
             canvas.sizeDelta = new Vector2(width, 1080);
@@ -679,9 +692,11 @@ namespace HeroHQ.Tests
             var tc = new Vector3[4]; skill.rectTransform.GetWorldCorners(tc);
             Assert.GreaterOrEqual(tc[0].y, wc[0].y - 0.01f, "text box bottom inside the well");
             Assert.LessOrEqual(tc[1].y, wc[1].y + 0.01f, "text box top inside the well");
-            var none = View.RowsContent.Find("Nothing yet").GetComponent<Text>();
+            // B24: the empty list is one sunk well with the dim crest over two muted lines, inside the well.
+            var none = View.RowsContent.Find("Empty well/Nothing yet").GetComponent<Text>();
             Assert.AreEqual(TeamSelectView.EmptySynergyWords, none.text);
-            Assert.LessOrEqual(none.preferredHeight, TeamSelectView.LineSize * 1.5f, "one line");
+            Assert.LessOrEqual(none.preferredHeight, none.rectTransform.rect.height + 0.5f, "both lines inside the well");
+            Assert.IsNotNull(View.RowsContent.Find("Empty well/Crest"));
         }
 
         // L2 option B (OWNER 2026-12-04): every roster card shows LVL 1 and one star; empty squares carry their name on a tab.
@@ -821,6 +836,93 @@ namespace HeroHQ.Tests
                 if (!string.IsNullOrWhiteSpace(hero.LeaderShort)) Assert.AreEqual(hero.LeaderShort, sentence);
             }
             Assert.AreEqual(3, Real().Heroes.Values.Count(h => !string.IsNullOrWhiteSpace(h.LeaderShort)), "Skipjack, Ibis and Doc Nefer");
+        }
+
+        // Team select fixes fit test (OWNER 2026-12-10; B24, B46): in every roster cell, at both phone widths, the name and the
+        // class word (32 px, the floor) fit the cell, "LVL 1" and its star fit the chip, and the chip sits inside the cell,
+        // 8 px clear of the class badge and 2 px above the name.
+        [TestCase(1920f)]
+        [TestCase(2340f)]
+        public void EveryRosterCell_FitsItsWords_AndTheLvlChipClearsBadgeAndName(float width)
+        {
+            PlaceGreekStrike();
+            var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
+            canvas.sizeDelta = new Vector2(width, 1080);
+            Canvas.ForceUpdateCanvases();
+            foreach (var card in View.Cards)
+            {
+                Assert.GreaterOrEqual(card.Note.fontSize, 32, card.Hero + ": B46 class word at the floor");
+                Assert.LessOrEqual(card.Name.preferredWidth, card.Name.rectTransform.rect.width + 0.5f, card.Hero + " name");
+                Assert.LessOrEqual(card.Note.preferredWidth, card.Note.rectTransform.rect.width + 0.5f, card.Hero + " class word");
+                Assert.LessOrEqual(card.Level.preferredWidth, TeamSelectView.LvlWidth - 10 - 8 - TeamSelectView.LvlStar, card.Hero + ": LVL 1 clear of the star");
+                var chip = (RectTransform)card.Level.transform.parent;
+                var top = -chip.anchoredPosition.y;
+                Assert.GreaterOrEqual(chip.anchoredPosition.x, 0, card.Hero);
+                Assert.LessOrEqual(chip.anchoredPosition.x + TeamSelectView.LvlWidth, TeamSelectView.CardWidth, card.Hero + ": chip inside the cell");
+                Assert.GreaterOrEqual(top, 2 + TeamSelectView.RosterBadge + 8, card.Hero + ": 8 px under the class badge");
+                Assert.LessOrEqual(top + TeamSelectView.LvlHeight + 2, -card.Name.rectTransform.offsetMax.y, card.Hero + ": 2 px above the name");
+                Assert.LessOrEqual(-card.Note.rectTransform.offsetMin.y, TeamSelectView.CardHeight + 0.01f, card.Hero + ": class word inside the cell");
+            }
+        }
+
+        // B47 (OWNER 2026-12-10): when the rows are taller than their panel, the list stops at a whole line (no half line) and
+        // leaves less than one line of empty space above the cue's strip; with few rows the cue is hidden.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TheSynergyList_EndsAtAWholeLine_AboveTheCue_WithNoEmptyGap(bool full5)
+        {
+            if (full5) PlaceGreekStrike();
+            else foreach (var (hero, square) in new[] { ("skipjack", "F2"), ("halvard", "F3"), ("strix", "B3") })   // the Partly Filled still
+                { View.TapRoster(hero); View.TapSlot(square); }
+            Canvas.ForceUpdateCanvases();
+            var full = TeamSelectView.SynergyHeight - 16 - TeamSelectView.PanelHeader;
+            Assert.AreEqual(View.RowsScroll, View.Cue.activeSelf);
+            if (!View.RowsScroll) { Assert.AreEqual(full, View.ShownHeight, 0.5f); return; }
+            Assert.LessOrEqual(View.ShownHeight, full - TeamSelectView.CueStrip + 0.5f, "clear of the cue's strip");
+            Assert.Less(full - TeamSelectView.CueStrip - View.ShownHeight, 40f, "B47: less than one line left empty");
+            foreach (var row in View.Rows)
+            {
+                var cut = View.ShownHeight - row.Top;
+                if (cut <= 0 || cut >= row.Rect.sizeDelta.y) continue;   // wholly shown or wholly below
+                var intoWords = cut - TeamSelectView.RowTop - TeamSelectView.RowLead;
+                Assert.GreaterOrEqual(intoWords, -0.5f, row.Data.Title + ": the title line is whole");
+                var lines = Mathf.Max(1, row.Words.cachedTextGeneratorForLayout.lineCount);
+                var lineHeight = row.Words.rectTransform.sizeDelta.y / lines;
+                Assert.AreEqual(0, Mathf.Repeat(intoWords + 0.5f, lineHeight) - 0.5f, 1f, row.Data.Title + ": cut between two lines");
+            }
+        }
+
+        // Team select fixes (B31): a number and its unit never split; a narrow wrap never starts a line with "%".
+        [Test]
+        public void ANumberAndItsUnit_NeverSplit_ANarrowWrapNeverStartsWithPercent()
+        {
+            Assert.AreEqual("fill 60\u00A0% of their", TeamSelectView.KeepUnits("fill 60 % of their"));
+            Assert.AreEqual("+20\u00A0% Damage", TeamSelectView.KeepUnits("+20 % Damage"));
+            var label = View.LeaderSkill;
+            foreach (var narrow in new[] { 90f, 110f, 130f, 150f, 170f })
+            {
+                label.text = TeamSelectView.KeepUnits("At fight start, Greek allies fill 60 % of their turn meter");
+                var settings = label.GetGenerationSettings(new Vector2(narrow, 1000));
+                var generator = new TextGenerator();
+                generator.Populate(label.text, settings);
+                foreach (var line in generator.lines)
+                    if (line.startCharIdx < label.text.Length) Assert.AreNotEqual('%', label.text[line.startCharIdx], $"a line starts with % at {narrow} px");
+            }
+        }
+
+        // B40: the hint's words sit inside the band, clear of its edges, at both widths, with the leader part shown.
+        [TestCase(1920f)]
+        [TestCase(2340f)]
+        public void TheHint_FitsItsBand(float width)
+        {
+            var canvas = (RectTransform)View.Root.GetComponentInParent<Canvas>().transform;
+            canvas.sizeDelta = new Vector2(width, 1080);
+            Canvas.ForceUpdateCanvases();
+            StringAssert.Contains("leader", View.Hint.text);
+            Assert.LessOrEqual(View.Hint.preferredHeight, View.Hint.rectTransform.rect.height + 0.5f, "both lines inside the band");
+            Assert.AreEqual(TeamSelectView.HintLeft, View.Hint.rectTransform.offsetMin.x, 0.01f);
+            Assert.IsNotNull(View.Frame.Find("Hint bar/Band"));
+            Assert.IsNotNull(View.BackButton, "B40: the still's back button");
         }
     }
 }

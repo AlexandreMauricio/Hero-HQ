@@ -60,7 +60,7 @@ namespace HeroHQ.Screens
             rows.Add(new SynergyRow
             {
                 Title = $"Leader · {leader.Name}",
-                Words = SkillText.LeaderSentence(leader.Leader),
+                Words = TeamSelectView.LeaderPanelSentence(leader),   // the leader panel's sentence (the passed stills: one wording, the short one)
                 State = gets.Count > 0 ? SynergyState.Active : SynergyState.Inactive,
                 Heroes = placed.Where(h => h.Id == leader.Id || gets.Contains(h.Id)).Select(h => h.Id).ToList(),
             });

@@ -34,21 +34,37 @@ namespace HeroHQ.Screens
 
         public const float Side = 90, Top = 178, FrameWidthPx = 1920, FrameHeightPx = 1080;
         /// <summary>Roster column x 90–562, y 178–786: header 56 ("YOUR HEROES", "n / 5"), cards 144 x 176, 3 across, gap 8.</summary>
-        public const float RosterX = 90, RosterWidth = 472, RosterHeight = 786 - Top, RosterHeader = 56;
-        public const float CardWidth = 144, CardHeight = 176, CardGap = 8, CardRowGap = 8;
+        public const float RosterX = 90, RosterWidth = 472, RosterHeight = 890 - Top, RosterHeader = 56;
+        /// <summary>Team select fixes B24 (OWNER 2026-12-10): cells 144 x 194 at a 152 x 200 pitch, the first at frame (102, 248).</summary>
+        public const float CardWidth = 144, CardHeight = 194, CardGap = 8, CardRowGap = 6, CellX = 12, CellY = 248 - Top - RosterHeader;
+        /// <summary>The panels behind the roster and the squares (B40: the passed still), frame px; 85 % opaque.</summary>
+        public const float PanelTop = 170, PanelBottom = 890, PanelAlpha = 0.85f;
+        /// <summary>The title row (B40): the back button 144 at (90, 24), the title tab 700 x 112 at (262, 40), 84 px words.</summary>
+        public const float BackSize = 144, TitleTabX = 262, TitleTabTop = 40, TitleTabWidth = 700, TitleTabHeight = 112;
+        public const int TitleSize = 84;
+        /// <summary>B24 + B44 pass: the LVL chip 112 x 38 on the ring's foot, "LVL 1" at 32, a 26 px star; class badge 34, check 38.</summary>
+        public const float LvlWidth = 112, LvlHeight = 38, LvlStar = 26, RosterBadge = 34, CheckSize = 38;
+        /// <summary>Placed square (B31, B36): class badge 34 at (10, 10), leader badge 42 at (56.5, 8), remove 36 at (108, 11) in a 120 touch box.</summary>
+        public const float SquareBadge = 34, LeaderBadge = 42, RemoveSize = 36, RemoveTouch = 120;
+        /// <summary>B44 / B47: the synergy list's foot strip that holds the scroll cue.</summary>
+        public const float CueStrip = 44, CueSize = 36;   // 44, not the still's 52: the next whole line fits above it (B47)
+        /// <summary>The roster ring's tint (the still's (96, 150, 240)).</summary>
+        public static readonly Color RingTint = new Color32(96, 150, 240, 255);
+        public static readonly Color Muted = new Color32(0xA9, 0xBC, 0xE0, 0xFF), WellWords = new Color32(0xE8, 0xEE, 0xFA, 0xFF),
+                                     DimName = new Color32(0xAA, 0xB0, 0xBE, 0xFF), RowWords = new Color32(0xD6, 0xE0, 0xF4, 0xFF);
         /// <summary>Squares column x 578–1394, y 178–890: FRONT ROW tab, cards 230–460, "Closer to the enemy" 468–508, BACK ROW tab, cards 568–798.</summary>
         public const float MiddleX = 578, MiddleWidth = 816, MiddleHeight = 890 - Top;
         public const float SlotWidth = 155, SlotHeight = 230, SlotGap = 10, LabelHeight = 44, TabWidth = 260, FaceHeight = 182, BandHeight = 44;
         public const float FrontLabelTop = 0, FrontTop = 230 - Top, CloserTop = 468 - Top, CloserHeight = 40, BackLabelTop = 516 - Top, BackTop = 568 - Top;
         /// <summary>Bottom band: the hint bar x 90–1250, y 960–1040 (two lines at 32); Start fight x 1270–1830, y 900–1056.</summary>
-        public const float HintX = 90, HintTop = 960, HintWidth = 1160, HintHeight = 80;
+        public const float HintX = 90, HintTop = 950, HintWidth = 1160, HintHeight = 96, HintLeft = 72, HintRight = 24;   // two 32 px lines of the label face with the band's rim clear
         /// <summary>A card's frame, its glow's halo, and how far a lifted card rises.</summary>
         public const float FrameWidth = 8, Halo = 10, Lift = 10;
-        /// <summary>Card corners (17.2's table): class icon, the x's mark and touch box, the crown, the "+".</summary>
-        public const float ClassIcon = 28, MarkSize = 40, MarkTouch = 72, CrownSize = 44, PlusSize = 64;
+        /// <summary>The roster's old class icon size (ClassBadge's default) and the empty square's "+".</summary>
+        public const float ClassIcon = 28, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
-        public const float Ring = 132, RingRim = 18, RingTop = 4, CrestSize = 160;
-        public const float SquareTabWidth = 84, SquareTabHeight = 40, LevelWidth = 66, LevelHeight = 28, StarSize = 16;
+        public const float Ring = 120, RingRim = 16, RingTop = 4, CrestSize = 160;
+        public const float SquareTabWidth = 84, SquareTabHeight = 40;
         public const float PlateTop = 182, PlateBottom = 222, BonusTop = 154, BonusWidth = 120, BonusHeight = 32;
         public static readonly Color PlateGrey = new Color32(0xAA, 0xBA, 0xDE, 0xFF);
         public const float StripWidth = 150, StripHeight = 36, ShieldWidth = 32, ShieldHeight = 38;
@@ -57,20 +73,23 @@ namespace HeroHQ.Screens
         /// skill under it at 32 px, 16 px margins, two lines), TEAM SYNERGIES 486–884 (header 48; the last 44 px fade).
         /// </summary>
         public const float RightX = 1410, RightWidth = 420, RightHeight = 884 - Top;
-        public const float LeaderHeight = 482 - Top, PanelHeader = 48, SpotSize = 160, SpotTop = 236 - Top, SkillMargin = 16;
-        public const float SynergyTop = 486 - Top, SynergyHeight = 884 - 486, FadeHeight = 44;
+        public const float LeaderHeight = 512 - Top, PanelHeader = 48, SpotSize = 160, SpotTop = 236 - Top, SkillMargin = 16;
+        /// <summary>B24: the leader well keeps 12 px over and 18 px under two 32 px lines, so the panel ends at 512 (the still grows it to fit).</summary>
+        public const float SynergyTop = 516 - Top, SynergyHeight = 884 - 516;
         public const float StartX = 1270, StartTop = 900, StartWidth = 560, StartHeight = 156;
         /// <summary>Start fight's words: 64 px; with "Pick n more" at 40 under a grey START FIGHT (stills, departure 6).</summary>
         public const int StartSize = 64;
         public const float GhostWidth = 220, GhostHeight = 64;
         /// <summary>17.1: names, skill text and bonus lines at least 40 px; tags and chips at least 32.</summary>
         public const int LineSize = 40, TagTextSize = 32;
-        /// <summary>The leader hint's band under the LEADER tag, its bottom 8 px above the leader skill's well (QA 2026-12-09, "to lead" touched it).</summary>
-        public const float LeaderHintTop = 82, LeaderHintBottom = SpotTop + SpotSize - 10;
+        /// <summary>B24: the invite's line, 40 tall, under the LEADER tag (or under the name, at 48, when there is no tag); 8 px above the well.</summary>
+        public const float LeaderHintTop = 98, InviteNoTag = 48;
         /// <summary>A synergy row's tag symbol: a 40 px disc with a 32 px letter (OWNER 2026-11-20, 02 GDD 17.12 question 3).</summary>
         public const float TagSymbol = 40;
         /// <summary>A synergy row: 4 px top and bottom, a 38 px title line, then the words (two 40 px lines make a 142 px row).</summary>
         public const float RowTop = 4, RowLead = 38;
+        /// <summary>The synergy row title (36) as the passed stills; words at 32 (the kit's floor).</summary>
+        public const int RowTitleSize = 36;
         const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 60, StateWidth = 160;
 
         public static readonly Color OnGreen = new Color32(0x6F, 0xE0, 0x9E, 0xFF);   // ACTIVE words: the green of 17.1, lightened for the dark panel
@@ -94,6 +113,11 @@ namespace HeroHQ.Screens
             public CanvasGroup Group;
             public Hold Hold;
             public Drag Drag;
+            public Text Level;
+            /// <summary>B40: what a placed hero's card darkens (face, ring, class badge, chip, star) and by how much: the still's
+            /// colour dim, not a see-through card.</summary>
+            public readonly List<(Graphic Part, float By, Color Base)> Dims = new List<(Graphic, float, Color)>();
+            public bool Dimmed;
         }
 
         /// <summary>
@@ -115,6 +139,7 @@ namespace HeroHQ.Screens
             public Image CountBack;
             public GameObject Crown, Shield;
             public UnityEngine.UI.Button RemoveButton;
+            public Image RemoveMark;
             // Drawn on an empty square:
             public Text Plus, EmptyName;
         }
@@ -157,6 +182,11 @@ namespace HeroHQ.Screens
         public Text FrontLabel { get; private set; }
         public Text BackLabel { get; private set; }
         public Text Hint { get; private set; }
+        /// <summary>B40: the back button of the passed still (top-left). UNKNOWN what it opens: there is no screen before team select yet.</summary>
+        public UnityEngine.UI.Button BackButton { get; private set; }
+        /// <summary>B44: the scroll cue in its own strip at the list's foot, shown while rows are below.</summary>
+        public GameObject Cue { get; private set; }
+        RectTransform viewport;
 
         public RectTransform LeaderPanel { get; private set; }
         /// <summary>Hero-card fast lane (OWNER 2026-11-20; <see cref="HeroFace"/>): a hero and a shape to the hero's face crop, or null for the letters. Set by BattleScreen.</summary>
@@ -221,19 +251,34 @@ namespace HeroHQ.Screens
             Frame = BattleView.NewRect("Frame", root);
             Frame.anchorMin = Frame.anchorMax = Frame.pivot = new Vector2(0.5f, 0.5f);
             Frame.sizeDelta = new Vector2(FrameWidthPx, FrameHeightPx);
-            Title = BattleView.Label("Title", Frame, "PICK YOUR FIVE", 64, Color.white, TextAnchor.MiddleLeft);
-            Title.fontStyle = FontStyle.Bold;
-            BattleView.Lettering(Title);
-            Title.rectTransform.Band(24, 170, left: Side, right: Side + 200);
+            // B40 (the OWNER-passed square-kit still): back button, the title on its tab, panels behind roster and squares.
+            var backRect = Box("Back", Frame, Side, 24, BackSize, BackSize);
+            var backImage = backRect.gameObject.AddComponent<Image>();
+            backImage.color = Color.clear;
+            BackButton = MakeButton(backRect.gameObject, backImage);
+            BattleView.Kit("Button", backRect, "btn_square", 10, BattleView.Grey);
+            if (BattleView.Ui("back") != null) BattleView.Panel("Icon", backRect, Color.white, BattleView.Ui("back")).rectTransform.Inset(28);
+            backRect.gameObject.AddComponent<PressShrink>();
+            var titleTab = Box("Title tab", Frame, TitleTabX, TitleTabTop, TitleTabWidth, TitleTabHeight);
+            BattleView.Kit("Tab", titleTab, "header_tab", 8, BattleView.Body);
+            Title = Heading(BattleView.Label("Title", titleTab, "PICK YOUR FIVE", TitleSize, Color.white, TextAnchor.MiddleLeft), 4);
+            Title.rectTransform.offsetMin = new Vector2(38, 0);
+            foreach (var (name, x, w, piece) in new[] { ("Roster panel", RosterX - 8, RosterWidth + 16, "panel_header"), ("Squares panel", MiddleX, MiddleWidth, "panel") })
+            {
+                var panel = BattleView.Kit(name, Box(name, Frame, x, PanelTop, w, PanelBottom - PanelTop), piece, 8, BattleView.Body);
+                panel.color = new Color(panel.color.r, panel.color.g, panel.color.b, PanelAlpha);
+                panel.raycastTarget = false;
+            }
             Left = Box("Left column", Frame, RosterX, Top, RosterWidth, RosterHeight);
             Middle = Box("Middle column", Frame, MiddleX, Top, MiddleWidth, MiddleHeight);
             Right = Box("Right column", Frame, RightX, Top, RightWidth, RightHeight);
-            var rosterHeader = BattleView.Label("Header", Box("Roster header", Left, 0, 0, RosterWidth, RosterHeader),
-                                                "YOUR HEROES", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
-            rosterHeader.fontStyle = FontStyle.Bold;
-            BattleView.Lettering(rosterHeader);
+            var rosterHeader = Heading(BattleView.Label("Header", Box("Roster header", Left, 0, 0, RosterWidth, RosterHeader),
+                                                "YOUR HEROES", LineSize, Color.white, TextAnchor.MiddleLeft), 3);
+            rosterHeader.rectTransform.offsetMin = new Vector2(14, 0);
+            // B24: "n / 5" right-aligned at the panel's right - 22, at least 40 px clear of YOUR HEROES.
             RosterCount = BattleView.Label("Count", rosterHeader.rectTransform.parent, "", LineSize, Color.white, TextAnchor.MiddleRight);
-            RosterCount.fontStyle = FontStyle.Bold;
+            RosterCount.rectTransform.offsetMax = new Vector2(-(RosterX + RosterWidth - (PanelRight - 22)), 0);
+            BattleView.InkEdge(RosterCount, 2);
             RosterBox = Box("Roster", Left, 0, RosterHeader, RosterWidth, RosterHeight - RosterHeader);
             BuildGrid();
             BuildLeaderPanel();
@@ -263,6 +308,22 @@ namespace HeroHQ.Screens
             return rect;
         }
 
+        /// <summary>The roster's panel right edge (frame px): the count keeps 22 px from it.</summary>
+        public const float PanelRight = RosterX + RosterWidth + 8;
+
+        /// <summary>B40: a kit title: Bangers, the white-to-blue fill top to bottom, an ink edge and a soft drop shadow (the kit's title role).</summary>
+        internal static Text Heading(Text text, float edge)
+        {
+            BattleView.Lettering(text);
+            text.color = Color.white;
+            text.gameObject.AddComponent<TitleFill>();
+            BattleView.InkEdge(text, edge);
+            var shadow = text.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0, 0.01f, 0.05f, 0.6f);
+            shadow.effectDistance = new Vector2(0, -4);
+            return text;
+        }
+
         static UnityEngine.UI.Button MakeButton(GameObject on, Image target)
         {
             var button = on.AddComponent<UnityEngine.UI.Button>();
@@ -277,10 +338,10 @@ namespace HeroHQ.Screens
             // the line on a dark strip at 32 px (stills, departures 2, 3). The tab picture comes with D1d.
             FrontLabel = Tab("Front row", FrontLabelTop, "FRONT ROW");
             BackLabel = Tab("Back row", BackLabelTop, "BACK ROW");
-            var strip = Box("Closer strip", Middle, (MiddleWidth - 360) / 2, CloserTop, 360, CloserHeight);
+            var strip = Box("Closer strip", Middle, (MiddleWidth - 420) / 2, CloserTop - 2, 420, 44);
             var stripBack = BattleView.Kit("Strip", strip, "label_plate", 0, BattleView.Body);   // D1d: the label plate
             if (BattleView.Ui("label_plate") == null) { stripBack.sprite = BattleView.Rounded; stripBack.type = Image.Type.Sliced; }
-            CloserLabel = BattleView.Label("Closer", strip, "Closer to the enemy", TagTextSize, Color.white, TextAnchor.MiddleCenter);
+            CloserLabel = BattleView.Label("Closer", strip, "CLOSER TO THE ENEMY", TagTextSize, Muted, TextAnchor.MiddleCenter);   // B40: the still's muted caps
 
             foreach (var square in Rules.Board.Squares)
             {
@@ -321,9 +382,20 @@ namespace HeroHQ.Screens
                 slots[square] = slot;
             }
 
-            Hint = BattleView.Label("Hint", Box("Hint bar", Frame, HintX, HintTop, HintWidth, HintHeight), "", TagTextSize,
-                                    Color.white, TextAnchor.UpperLeft);   // white (D1b contrast)
+            // B40: the hint on the kit band with the info mark; the words in the label face (Barlow ExtraBold Italic, the
+            // owner's "italic display face"), 72 px in from the band's left and 24 from its right, so no word nears an edge.
+            var hintBar = Box("Hint bar", Frame, HintX, HintTop, HintWidth, HintHeight);
+            BattleView.Kit("Band", hintBar, "band", 0, BattleView.Track).raycastTarget = false;
+            if (BattleView.Ui("info") != null)
+            {
+                var info = Box("Info", hintBar, 14, (HintHeight - 40) / 2, 40, 40);
+                BattleView.Panel("Icon", info, Color.white, BattleView.Ui("info")).preserveAspect = true;
+            }
+            Hint = BattleView.Label("Hint", hintBar, "", TagTextSize, Color.white, TextAnchor.MiddleLeft);   // white (D1b contrast)
+            Hint.rectTransform.offsetMin = new Vector2(HintLeft, 0);
+            Hint.rectTransform.offsetMax = new Vector2(-HintRight, 0);
             Hint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Hint.lineSpacing = 0.9f;
         }
 
         Text Tab(string name, float y, string words)
@@ -331,9 +403,7 @@ namespace HeroHQ.Screens
             var tab = Box(name + " tab", Middle, 0, y, TabWidth, LabelHeight);
             var back = BattleView.Kit("Back", tab, "header_tab", 8, BattleView.Body);   // D1d: the slanted header tab
             if (BattleView.Ui("header_tab") == null) { back.sprite = BattleView.Rounded; back.type = Image.Type.Sliced; }
-            var text = BattleView.Label(name, tab, words, LineSize, Color.white, TextAnchor.MiddleCenter);
-            text.fontStyle = FontStyle.Bold;
-            return BattleView.Lettering(text);
+            return Heading(BattleView.Label(name, tab, words, LineSize, Color.white, TextAnchor.MiddleCenter), 3);
         }
 
         void BuildLeaderPanel()
@@ -341,9 +411,10 @@ namespace HeroHQ.Screens
             LeaderPanel = Box("Squad leader", Right, 0, 0, RightWidth, LeaderHeight);
             if (BattleView.Ui("panel_header") != null) BattleView.Kit("Panel", LeaderPanel, "panel_header", 8, BattleView.Body);   // D1d: the headed panel
             else { BattleView.Panel("Edge", LeaderPanel, BattleView.Grey); BattleView.Panel("Body", LeaderPanel, BattleView.Body).rectTransform.Inset(4); }
-            var header = BattleView.Label("Header", LeaderPanel, "SQUAD LEADER", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
-            BattleView.Lettering(header);
-            header.rectTransform.Band(4, PanelHeader, left: Pad, right: Pad);
+            var header = Heading(BattleView.Label("Header", LeaderPanel, "SQUAD LEADER", LineSize, Color.white, TextAnchor.MiddleLeft), 3);
+            header.rectTransform.Band(4, PanelHeader, left: 60, right: Pad);
+            if (BattleView.Ui("crown") != null)   // the still: a gold crown before the words
+                BattleView.Panel("Crown", Box("Crown", LeaderPanel, Pad, 8, 36, 36), Color.white, BattleView.Ui("crown")).preserveAspect = true;
 
             LeaderSpot = Box("Leader spot", LeaderPanel, SkillMargin, SpotTop, SpotSize, SpotSize);
             var spotFrame = LeaderSpot.gameObject.AddComponent<Image>();
@@ -364,24 +435,25 @@ namespace HeroHQ.Screens
             LeaderName.fontStyle = FontStyle.Bold;
             LeaderName.rectTransform.Band(SpotTop - 4, SpotTop + 44, left: textX, right: SkillMargin);
 
-            LeaderTag = Box("LEADER tag", LeaderPanel, textX, SpotTop + 44, 130, 36);   // 8 px up (QA 2026-12-09): room for the hint
-            BattleView.Panel("Back", LeaderTag, BattleView.Gold, BattleView.Rounded).type = Image.Type.Sliced;
-            var tagText = BattleView.Lettering(BattleView.Label("Text", LeaderTag, "LEADER", 28, BattleView.Body, TextAnchor.MiddleCenter));
+            LeaderTag = Box("LEADER tag", LeaderPanel, textX, SpotTop + 46, 150, 44);   // B40: the still's slanted gold tag
+            var tagBack = BattleView.Kit("Back", LeaderTag, "tag_slant", 0, BattleView.Gold);
+            tagBack.color = BattleView.Gold;   // tag_slant is a tint piece
+            if (BattleView.Ui("tag_slant") == null) { tagBack.sprite = BattleView.Rounded; tagBack.type = Image.Type.Sliced; }
+            var tagText = BattleView.Lettering(BattleView.Label("Text", LeaderTag, "LEADER", TagTextSize, BattleView.Body, TextAnchor.MiddleCenter));
 
-            LeaderHint = BattleView.Label("Drag here", LeaderPanel, "Drag a hero here to lead", TagTextSize, BattleView.Gold, TextAnchor.UpperLeft);
-            LeaderHint.horizontalOverflow = HorizontalWrapMode.Wrap;
-            LeaderHint.lineSpacing = 0.8f;    // two lines between the tag and the well, clear of both (QA 2026-12-09)
-            LeaderHint.rectTransform.Band(SpotTop + LeaderHintTop, LeaderHintBottom, left: textX, right: SkillMargin);   // under the tag
+            // B24: the invite in the muted label colour (the kit has no yellow words), one line under the tag (or the name).
+            LeaderHint = BattleView.Label("Drag here", LeaderPanel, InviteWords, TagTextSize, Muted, TextAnchor.MiddleLeft);
 
             // Under the face at 32 px, 16 px margins, two lines (stills, departure 1; D1a in 03 Architecture 11.1).
             if (BattleView.Ui("well") != null)   // D1d: the leader skill sits in a sunk well
                 BattleView.Kit("Well", LeaderPanel, "well", 0, BattleView.Body).rectTransform.Band(SpotTop + SpotSize - 2, LeaderHeight + 2, left: SkillMargin - 6, right: SkillMargin - 6);   // the text sits inside it
-            LeaderSkill = BattleView.Label("Leader skill", LeaderPanel, "", TagTextSize, Color.white, TextAnchor.MiddleLeft);   // centred in its well (owner, D1d look)
+            LeaderSkill = BattleView.Label("Leader skill", LeaderPanel, "", TagTextSize, WellWords, TextAnchor.MiddleLeft);   // centred in its well (owner, D1d look)
             LeaderSkill.horizontalOverflow = HorizontalWrapMode.Wrap;
             LeaderSkill.verticalOverflow = VerticalWrapMode.Truncate;
             LeaderSkill.resizeTextMinSize = TagTextSize;
             LeaderSkill.resizeTextMaxSize = TagTextSize;
-            LeaderSkill.rectTransform.Band(SpotTop + SpotSize + 2, LeaderHeight - 2, left: SkillMargin + 4, right: SkillMargin + 4);   // inside the well (owner, D1d look)
+            // B24: 20 px from the well's sides, 12 from its top, 18 from its bottom.
+            LeaderSkill.rectTransform.Band(SpotTop + SpotSize - 2 + 12, LeaderHeight + 2 - 18, left: SkillMargin - 6 + 20, right: SkillMargin - 6 + 20);
         }
 
         void BuildSynergies()
@@ -389,24 +461,28 @@ namespace HeroHQ.Screens
             SynergyPanel = Box("Team synergies", Right, 0, SynergyTop, RightWidth, SynergyHeight);
             if (BattleView.Ui("panel_header") != null) BattleView.Kit("Panel", SynergyPanel, "panel_header", 8, BattleView.Body);   // D1d: the headed panel
             else { BattleView.Panel("Edge", SynergyPanel, BattleView.Grey); BattleView.Panel("Body", SynergyPanel, BattleView.Body).rectTransform.Inset(4); }
-            var header = BattleView.Label("Header", SynergyPanel, "TEAM SYNERGIES", LineSize, BattleView.Gold, TextAnchor.MiddleLeft);
-            BattleView.Lettering(header);
+            var header = Heading(BattleView.Label("Header", SynergyPanel, "TEAM SYNERGIES", LineSize, Color.white, TextAnchor.MiddleLeft), 3);
             header.rectTransform.Band(4, PanelHeader, left: Pad, right: Pad);
 
-            var viewport = BattleView.NewRect("Viewport", SynergyPanel);
+            // B44 (OWNER 2026-12-10): rows are seen whole; the scroll cue sits alone in a 52 px strip at the list's foot, on a
+            // graphite disc. The viewport's bottom is set per redraw (B47: it ends at the last whole line that fits).
+            viewport = BattleView.NewRect("Viewport", SynergyPanel);
             viewport.Band(PanelHeader + 8, SynergyHeight - 8, left: 8, right: 8);   // rows from y 530, as 17.2 says
             var catcher = viewport.gameObject.AddComponent<Image>();
             catcher.color = Color.clear;   // takes the finger, so the list can be scrolled by dragging
             viewport.gameObject.AddComponent<RectMask2D>();
 
-            // The last 44 px fade into the panel, so a cut third row reads as "more below" (stills, departure 4): four strips
-            // of the panel's colour, more solid towards the bottom; they take no tap.
-            for (int i = 0; i < 4; i++)
+            var cue = Box("Scroll cue", SynergyPanel, (RightWidth - CueSize) / 2, SynergyHeight - 8 - CueStrip + (CueStrip - CueSize) / 2, CueSize, CueSize);
+            var disc = BattleView.Panel("Disc", cue, BattleView.Ui("disc") != null ? new Color32(0x3A, 0x40, 0x50, 0xFF) : BattleView.Body, BattleView.Ui("disc") ?? BattleView.Rounded);
+            disc.raycastTarget = false;
+            if (BattleView.Ui("back") != null)
             {
-                var fade = BattleView.Panel("Fade " + i, SynergyPanel, new Color(BattleView.Body.r, BattleView.Body.g, BattleView.Body.b, 0.2f + 0.2f * i));
-                fade.raycastTarget = false;
-                fade.rectTransform.Band(SynergyHeight - 4 - FadeHeight + i * FadeHeight / 4, SynergyHeight - 4 - FadeHeight + (i + 1) * FadeHeight / 4, left: 4, right: 4);
+                var arrow = BattleView.Panel("Arrow", cue, Color.white, BattleView.Ui("back"));   // the back arrow turned to point down
+                arrow.raycastTarget = false;
+                arrow.rectTransform.Inset(8);
+                arrow.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
             }
+            Cue = cue.gameObject;
 
             RowsContent = BattleView.NewRect("Rows", viewport);
             RowsContent.anchorMin = RowsContent.anchorMax = new Vector2(0.5f, 1);
@@ -496,56 +572,58 @@ namespace HeroHQ.Screens
             {
                 var id = roster[i];
                 var hero = data.Heroes[id];
-                var rect = Box(hero.Name, RosterBox, (i % 3) * (CardWidth + CardGap), (i / 3) * (CardHeight + CardRowGap), CardWidth, CardHeight);
-                // L2 look (owner, 2026-12-04, "nothing close to the Gemini concept"): a round portrait in a ring, no card
-                // behind it; LVL tag on the ring's top, class badge on its left shoulder, the check on its right; the name in
-                // Bangers and the class word under it. The touch area is still the whole 144 x 176 cell.
+                var rect = Box(hero.Name, RosterBox, CellX + (i % 3) * (CardWidth + CardGap), CellY + (i / 3) * (CardHeight + CardRowGap), CardWidth, CardHeight);
+                // L2 look (owner, 2026-12-04) with the team select fixes (B24, OWNER 2026-12-10): a round portrait in a 120 px
+                // ring; class badge on its left shoulder, the check on its right; the LVL chip on the ring's foot; the name in
+                // Bangers and the class word under it, both 32. The touch area is the whole 144 x 194 cell.
                 var frame = rect.gameObject.AddComponent<Image>();
                 frame.color = Color.clear;
                 var button = MakeButton(rect.gameObject, frame);
                 rect.gameObject.AddComponent<PressShrink>();   // Q2
                 var group = rect.gameObject.AddComponent<CanvasGroup>();
+                var dims = new List<(Graphic, float)>();
 
-                var halo = Box("Halo", rect, (CardWidth - Ring) / 2 - 4, RingTop - 2, Ring + 8, Ring + 10);   // g2: a soft shadow lifts the ring off the floor
-                BattleView.Panel("Shadow", halo, new Color(0.02f, 0.04f, 0.12f, 0.45f), BattleView.Rounded);
+                var halo = Box("Halo", rect, (CardWidth - Ring) / 2 - 4, RingTop + 1, Ring + 8, Ring + 8);   // g2: a soft shadow lifts the ring off the panel
+                BattleView.Panel("Shadow", halo, new Color(0.02f, 0.03f, 0.09f, 0.43f), BattleView.Rounded);
                 var faceArea = Box("Face", rect, (CardWidth - Ring) / 2 + RingRim, RingTop + RingRim, Ring - 2 * RingRim, Ring - 2 * RingRim);
                 faceArea.gameObject.AddComponent<RectMask2D>();   // the inset rule (D1c): never past the ring's inner edge
-                var circle = BattleView.Panel("Circle", faceArea, Color.white, BattleView.Rounded);   // an exact circle at the ring's inner edge (owner: faces stuck out of the disc mask)
+                var circle = BattleView.Panel("Circle", faceArea, Color.white, BattleView.Rounded);   // an exact circle at the ring's inner edge
                 circle.gameObject.AddComponent<Mask>().showMaskGraphic = true;
                 circle.color = BattleView.Body;
                 var portrait = FaceFor?.Invoke(hero, HeroFace.Shape.Square);
-                if (portrait != null) BattleView.Panel("Picture", circle.rectTransform, Color.white, portrait).raycastTarget = false;
+                if (portrait != null) dims.Add((BattleView.Panel("Picture", circle.rectTransform, Color.white, portrait), 0.5f));
                 var ring = Box("Ring", rect, (CardWidth - Ring) / 2, RingTop, Ring, Ring);
                 var ringImage = BattleView.Kit("Ring", ring, "frame_round", 0, BattleView.Blue);
 
-                // L2 option B (OWNER): "LVL 1" on the ring's top edge with one gold star (look only; growth parked).
-                var level = Box("Level", rect, (CardWidth - LevelWidth) / 2, RingTop - 6, LevelWidth, LevelHeight);
-                BattleView.Kit("Back", level, "tag_pill", 0, BattleView.Body).color = BattleView.Body;
-                var levelText = BattleView.Label("Text", level, LevelWords, 18, Color.white, TextAnchor.MiddleLeft);
-                levelText.fontStyle = FontStyle.Bold;
-                levelText.rectTransform.offsetMin = new Vector2(7, 0);
+                // B24 + B44 pass: the LVL chip centred on the ring's foot (top at ring bottom - 29), "LVL 1" 32 px, the star at its right.
+                var level = Box("Level", rect, (CardWidth - LvlWidth) / 2, RingTop + Ring - LvlHeight / 2 - 10, LvlWidth, LvlHeight);
+                var chip = BattleView.Kit("Back", level, "ts_lvl", 3, BattleView.Body);
+                dims.Add((chip, 0.7f));
+                var levelText = BattleView.Label("Text", level, LevelWords, TagTextSize, Color.white, TextAnchor.MiddleLeft);
+                levelText.rectTransform.offsetMin = new Vector2(10, 0);
                 for (int s = 0; s < Stars; s++)
                 {
-                    var star = BattleView.Panel("Star", level, BattleView.Gold, BattleView.Spiked).rectTransform;   // code star until a star icon exists
-                    star.anchorMin = star.anchorMax = star.pivot = new Vector2(1, 0.5f);
-                    star.sizeDelta = new Vector2(StarSize, StarSize);
-                    star.anchoredPosition = new Vector2(-6 - s * (StarSize + 2), 0);
+                    var starSprite = BattleView.Ui("ts_star");
+                    var star = BattleView.Panel("Star", level, starSprite != null ? Color.white : BattleView.Gold, starSprite ?? BattleView.Spiked);
+                    var sr = star.rectTransform;
+                    sr.anchorMin = sr.anchorMax = sr.pivot = new Vector2(1, 0.5f);
+                    sr.sizeDelta = new Vector2(LvlStar, LvlStar);
+                    sr.anchoredPosition = new Vector2(-8 - s * (LvlStar + 2), 0);
+                    dims.Add((star, 0.6f));
                 }
 
-                var classIcon = ClassBadge(rect, hero, 6, RingTop + 4, BattleView.Blue);
+                var classIcon = ClassBadge(rect, hero, 4, 2, BattleView.Blue, RosterBadge);
+                foreach (var g in classIcon.GetComponentsInChildren<Graphic>()) dims.Add((g, 0.5f));
                 var check = CheckMark(rect);
 
-                var name = BattleView.Lettering(BattleView.Label("Name", rect, hero.ShortName, LineSize, Color.white, TextAnchor.MiddleCenter));
-                name.rectTransform.Band(RingTop + Ring - 6, RingTop + Ring + 24, left: 0, right: 0);
-                name.fontSize = 32;
-                if (name.preferredWidth > CardWidth - 4) name.fontSize = 28;
-                var outline = name.gameObject.AddComponent<Outline>();
-                outline.effectColor = new Color(0, 0, 0, 0.85f);
-                outline.effectDistance = new Vector2(2, -2);
-                var note = BattleView.Label("Note", rect, "", 26, BattleView.MissGrey, TextAnchor.MiddleCenter);
-                note.rectTransform.Band(RingTop + Ring + 20, CardHeight - 2, left: 0, right: 0);
-                note.color = new Color(0.82f, 0.86f, 0.95f);
-                note.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
+                var name = BattleView.Lettering(BattleView.Label("Name", rect, hero.ShortName.ToUpperInvariant(), 32, Color.white, TextAnchor.MiddleCenter));
+                name.rectTransform.Band(138, 170, left: -4, right: -4);
+                if (name.preferredWidth > CardWidth + 4) name.fontSize = 28;
+                BattleView.InkEdge(name, 2);
+                // B46 (OWNER 2026-12-10): the class word at the 32 px floor (was 26).
+                var note = BattleView.Label("Note", rect, "", TagTextSize, RowWords, TextAnchor.MiddleCenter);
+                note.rectTransform.Band(162, CardHeight, left: -4, right: -4);
+                BattleView.InkEdge(note, 2);
 
                 var hold = rect.gameObject.AddComponent<Hold>();
                 hold.Started = () => HeroHeld?.Invoke(id);
@@ -565,19 +643,20 @@ namespace HeroHQ.Screens
                 {
                     Hero = id, Rect = rect, Button = button, Frame = ringImage,   // the ring takes the held / placed tint
                      Name = name, Note = note, ClassIcon = classIcon.gameObject,
-                    Check = check, Group = group, Hold = hold, Drag = drag,
+                    Check = check, Group = group, Hold = hold, Drag = drag, Level = levelText,
                 });
+                cards[cards.Count - 1].Dims.AddRange(dims.Select(d => (d.Item1, d.Item2, d.Item1.color)));
             }
         }
 
         // The class icon: a 28 px round badge with the class's letter (the placeholder the old name tag had), its top-left
         // corner at (x, y) in the parent.
-        static RectTransform ClassBadge(RectTransform parent, HeroDef hero, float x, float y, Color colour)
+        static RectTransform ClassBadge(RectTransform parent, HeroDef hero, float x, float y, Color colour, float size = ClassIcon)
         {
             var kit = BattleView.Ui("badge_square") != null;
             var badge = BattleView.Panel("Class icon", parent, colour, kit ? BattleView.Ui("badge_square") : BattleView.Rounded).rectTransform;
             badge.anchorMin = badge.anchorMax = badge.pivot = new Vector2(0, 1);
-            badge.sizeDelta = new Vector2(ClassIcon, ClassIcon);
+            badge.sizeDelta = new Vector2(size, size);
             badge.anchoredPosition = new Vector2(x, -y);
             var icon = kit && hero.Class != null ? BattleView.Ui("class_" + hero.Class.ToLowerInvariant()) : null;
             if (icon != null) { BattleView.Panel("Icon", badge, Color.white, icon).rectTransform.Inset(3); return badge; }   // D1d: badge + class icon
@@ -590,6 +669,19 @@ namespace HeroHQ.Screens
         // font has no tick sign).
         static GameObject CheckMark(RectTransform parent)
         {
+            var kitCheck = BattleView.Ui("check");
+            if (kitCheck != null)
+            {
+                // B24: the kit's green tick, 38 px at the cell's top-right (x - 4, y + 2), as the passed still.
+                var tick = BattleView.Panel("Check", parent, Color.white, kitCheck);
+                tick.preserveAspect = true;
+                var tr = tick.rectTransform;
+                tr.anchorMin = tr.anchorMax = tr.pivot = new Vector2(1, 1);
+                tr.sizeDelta = new Vector2(CheckSize, CheckSize);
+                tr.anchoredPosition = new Vector2(-4, -2);
+                tick.gameObject.SetActive(false);
+                return tick.gameObject;
+            }
             var disc = BattleView.Panel("Check", parent, BattleView.Green, BattleView.Rounded).rectTransform;
             disc.anchorMin = disc.anchorMax = disc.pivot = new Vector2(1, 1);
             disc.sizeDelta = new Vector2(36, 36);
@@ -657,12 +749,17 @@ namespace HeroHQ.Screens
             {
                 var square = Picker.SquareOf(card.Hero);
                 var held = Picker.Held == card.Hero;
-                card.Frame.color = held ? BattleView.Gold : square != null ? BattleView.Grey : BattleView.LightBlue;
+                // B40: a placed hero's card darkens as the passed still does (face, ring, class badge, chip and star by
+                // colour; the name, class word and LVL grey), not see-through; the green check says where it went.
+                var dim = square != null && !held;
+                card.Dimmed = dim;
+                card.Frame.color = held ? BattleView.Gold : BattleView.Ui("frame_round") != null ? (dim ? RingTint * 0.6f + new Color(0, 0, 0, 0.4f) : RingTint) : dim ? BattleView.Grey : BattleView.LightBlue;
                 CardLook(card.Frame, held);
-                card.Group.alpha = square != null && !held ? 0.45f : 1;
-                card.Note.text = square ?? data.Classes[data.Heroes[card.Hero].Class].Name;
-                card.Note.color = square != null ? BattleView.Gold : new Color(0.82f, 0.86f, 0.95f);   // L2 look: the class word reads on the background
-                card.Note.fontStyle = square != null ? FontStyle.Bold : FontStyle.Normal;
+                foreach (var (part, by, colour) in card.Dims)
+                    part.color = dim ? new Color(colour.r * by, colour.g * by, colour.b * by, colour.a) : colour;
+                card.Note.text = data.Classes[data.Heroes[card.Hero].Class].Name;   // the still: the class word stays; the check marks placed
+                card.Note.color = dim ? DimName : RowWords;
+                card.Name.color = card.Level.color = dim ? DimName : Color.white;
                 card.Check.SetActive(square != null);
             }
             var badges = Picker.Bonuses.ToDictionary(b => b.Hero.Id, b => b.Badge);
@@ -745,7 +842,7 @@ namespace HeroHQ.Screens
             var isLit = lit.Contains(hero);
             // T1 (OWNER 2026-11-28): no green frame or glow at rest; a card lights only for a tapped row (white) or when picked up (gold).
             slot.Frame.color = held ? BattleView.Gold : isLit ? Color.white : BattleView.Grey;
-            CardLook(slot.Frame, held);
+            CardLook(slot.Frame, held || Picker.Leader == hero);   // B31: the leader's card wears the gold frame
             slot.Glow.gameObject.SetActive(isLit);
             slot.Glow.color = LitWhite;
             if (held) slot.Rect.anchoredPosition += new Vector2(0, Lift);   // a placed card lifted by a tap rises a little
@@ -762,20 +859,22 @@ namespace HeroHQ.Screens
             slot.Name = BattleView.Label("Name", band, def.ShortName, TagTextSize, Color.white, TextAnchor.MiddleCenter);
             slot.Name.fontStyle = FontStyle.Bold;
 
-            slot.ClassLetter = ClassBadge(slot.Content, def, FrameWidth + 4, FrameWidth + 4, BattleView.Body).GetComponentInChildren<Text>();
+            slot.ClassLetter = ClassBadge(slot.Content, def, 10, 10, BattleView.Body, SquareBadge).GetComponentInChildren<Text>();
 
-            // The x: a 40 px mark in a 72 px touch box in the top-right corner (17.2; R49 b).
-            var touch = Box("Remove", slot.Content, SlotWidth - MarkTouch, 0, MarkTouch, MarkTouch);
+            // B36: the round red close (the v3 settings close at card size), 36 px at (108, 11), in a 120 px touch box centred on it (17.1).
+            var touch = Box("Remove", slot.Content, 108 + RemoveSize / 2 - RemoveTouch / 2, 11 + RemoveSize / 2 - RemoveTouch / 2, RemoveTouch, RemoveTouch);
             var area = touch.gameObject.AddComponent<Image>();
             area.color = Color.clear;
             slot.RemoveButton = MakeButton(touch.gameObject, area);
             var square = slot.Square;
             slot.RemoveButton.onClick.AddListener(() => TapRemove(square));
-            var mark = BattleView.Panel("Mark", touch, BattleView.Grey, BattleView.Rounded).rectTransform;
-            mark.anchorMin = mark.anchorMax = new Vector2(0.5f, 0.5f);
-            mark.sizeDelta = new Vector2(MarkSize, MarkSize);
-            mark.anchoredPosition = new Vector2(MarkTouch / 2 - MarkSize / 2 - FrameWidth - 2, MarkTouch / 2 - MarkSize / 2 - FrameWidth - 2);
-            BattleView.Label("x", mark, "x", TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+            var markBox = Box("Mark", touch, (RemoveTouch - RemoveSize) / 2, (RemoveTouch - RemoveSize) / 2, RemoveSize, RemoveSize);
+            slot.RemoveMark = BattleView.Kit("Close", markBox, "ts_remove", 4, BattleView.Red);
+            if (BattleView.Ui("ts_remove") == null)
+            {
+                slot.RemoveMark.sprite = BattleView.Rounded;
+                BattleView.Label("x", markBox, "x", TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+            }
 
             // The shield under the class icon (covered back heroes only); the green "BONUS n" strip across the face's bottom, none at 0 (T1).
             if (Picker.IsShielded(slot.Square))
@@ -786,7 +885,7 @@ namespace HeroHQ.Screens
                 var shield = shieldImage.rectTransform;
                 shield.anchorMin = shield.anchorMax = shield.pivot = new Vector2(0, 1);
                 shield.sizeDelta = new Vector2(ShieldWidth, ShieldHeight);
-                shield.anchoredPosition = new Vector2(FrameWidth + 4, -(FrameWidth + 4 + ClassIcon + 4));
+                shield.anchoredPosition = new Vector2(10, -(10 + SquareBadge + 4));   // under the class badge, y 48
                 slot.Shield = shield.gameObject;
             }
             if (count > 0)
@@ -816,13 +915,13 @@ namespace HeroHQ.Screens
                 slot.Count.fontStyle = FontStyle.Bold;
             }
 
-            // The gold crown on the top edge, centred: the leader's marker, not a button (Q7).
+            // B31 / B36: the leader badge (gold rim, rendered crown) centred inside the top edge, y 8-50; a marker, not a button (Q7).
             if (Picker.Leader == hero)
             {
-                var crown = BattleView.Panel("Crown", slot.Content, BattleView.Gold, BattleView.Spiked).rectTransform;
-                crown.anchorMin = crown.anchorMax = crown.pivot = new Vector2(0.5f, 1);
-                crown.sizeDelta = new Vector2(CrownSize, CrownSize);
-                crown.anchoredPosition = new Vector2(0, -FrameWidth);   // just inside the top edge, clear of the row label above
+                var crown = Box("Leader badge", slot.Content, (SlotWidth - LeaderBadge) / 2, 8, LeaderBadge, LeaderBadge);
+                var badge = BattleView.Kit("Badge", crown, "ts_leader", 4, BattleView.Gold);
+                if (BattleView.Ui("ts_leader") == null) badge.sprite = BattleView.Spiked;
+                badge.raycastTarget = false;
                 slot.Crown = crown.gameObject;
             }
         }
@@ -854,7 +953,9 @@ namespace HeroHQ.Screens
 
         /// <summary>02 GDD 17.2 L2 (OWNER 2026-12-04): the empty panels' words, short enough for their wells (B3).</summary>
         public const string EmptyLeaderWords = "The first hero placed leads until you drag another here.";
-        public const string EmptySynergyWords = "Place heroes to see bonuses.";
+        public const string EmptySynergyWords = "Place heroes to\nsee bonuses.";
+        /// <summary>B24: the leader invite, one wording, shown while the leader is only the default or there is none (17.2 Q7).</summary>
+        public const string InviteWords = "Drag here to lead";
         /// <summary>L2 option B (OWNER 2026-12-04): every hero shows LVL 1 and one star; they do nothing until growth is designed.</summary>
         public const string LevelWords = "LVL 1";
         public const int Stars = 1;
@@ -908,9 +1009,12 @@ namespace HeroHQ.Screens
                 FitOneLine(LeaderName, RightWidth - 3 * SkillMargin - SpotSize);
                 LeaderName.color = Color.white;
                 LeaderTag.gameObject.SetActive(true);
-                LeaderSkill.text = LeaderPanelSentence(def);
-                LeaderSkill.color = Color.white;
+                LeaderSkill.text = KeepUnits(LeaderPanelSentence(def));
+                LeaderSkill.color = WellWords;
             }
+            // B24: the invite one line under the LEADER tag, or under the name when there is no tag.
+            var inviteTop = SpotTop + (LeaderTag.gameObject.activeSelf ? LeaderHintTop : InviteNoTag);
+            LeaderHint.rectTransform.Band(inviteTop, inviteTop + 40, left: SkillMargin + SpotSize + SkillMargin, right: SkillMargin);
         }
 
         /// <summary>One line at 40 px, or at 32 (17.1's floor) when 40 is wider than the space; never wrapped mid-word.</summary>
@@ -927,18 +1031,17 @@ namespace HeroHQ.Screens
             float y = RowGap;
             var synergies = Synergies.Of(Picker, data);
             if (LitRow >= synergies.Count) { LitRow = -1; lit.Clear(); }
+            var lineCuts = new List<float>();   // B47: every place the list may end at rest (a row's end, or a whole line of it)
             if (synergies.Count == 0)
             {
-                var none = BattleView.Label("Nothing yet", RowsContent, EmptySynergyWords,   // L2: one line
-                                            LineSize, BattleView.MissGrey, TextAnchor.UpperLeft);
-                none.horizontalOverflow = HorizontalWrapMode.Wrap;
-                FitOneLine(none, RowWidth - 2 * Pad);   // L2: one line, 32 if 40 is too wide
-                var r = none.rectTransform;
-                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
-                r.sizeDelta = new Vector2(RowWidth - 2 * Pad, LineSize);
-                r.sizeDelta = new Vector2(r.sizeDelta.x, Mathf.Max(LineSize, none.preferredHeight));
-                r.anchoredPosition = new Vector2(Pad, -y);
-                y += r.sizeDelta.y + RowGap;
+                // B24: an intentional empty state, like the empty squares: one sunk well, the dim crest, two muted lines.
+                var well = Box("Empty well", RowsContent, 0, y, RowWidth, ViewportHeight - 2 * RowGap);
+                BattleView.Kit("Well", well, "well", 0, BattleView.Track).raycastTarget = false;
+                if (BattleView.Ui("crest") != null)
+                    BattleView.Panel("Crest", Box("Crest", well, (RowWidth - 140) / 2, 24, 140, 140), new Color(1, 1, 1, 0.55f), BattleView.Ui("crest")).preserveAspect = true;
+                var none = BattleView.Label("Nothing yet", well, EmptySynergyWords, TagTextSize, Muted, TextAnchor.UpperCenter);
+                none.rectTransform.Band(180, ViewportHeight - 2 * RowGap - 8, left: Pad, right: Pad);
+                y += well.sizeDelta.y + RowGap;
             }
             for (int i = 0; i < synergies.Count; i++)
             {
@@ -951,71 +1054,82 @@ namespace HeroHQ.Screens
                 button.onClick.AddListener(() => TapRow(index));
                 if (BattleView.Ui("row_frame") != null) BattleView.Kit("Row frame", rect, "row_frame", 0, Color.clear);   // D1d: the row is a well
 
-                // The tag's symbol (its first letter in a disc; the crown on the leader's row), the title, ACTIVE or INACTIVE.
-                var symbol = BattleView.Panel("Symbol", rect, s.Tag == null && s.State != SynergyState.None ? BattleView.Gold : BattleView.Blue,
-                                              s.Tag == null && s.State != SynergyState.None ? BattleView.Spiked : BattleView.Rounded).rectTransform;
+                // The tag's symbol (its first letter on a blue disc; the crown on the leader's row), the title, ACTIVE or INACTIVE.
+                var crownRow = s.Tag == null && s.State != SynergyState.None;
+                var symbolSprite = crownRow ? BattleView.Ui("crown") ?? BattleView.Spiked : BattleView.Ui("disc") ?? BattleView.Rounded;
+                var symbol = BattleView.Panel("Symbol", rect, crownRow ? (BattleView.Ui("crown") != null ? Color.white : BattleView.Gold) : BattleView.Blue, symbolSprite).rectTransform;
                 symbol.anchorMin = symbol.anchorMax = symbol.pivot = new Vector2(0, 1);
                 symbol.sizeDelta = new Vector2(TagSymbol, TagSymbol);
                 symbol.anchoredPosition = new Vector2(RowPad + 4, -(RowTop + (RowLead - TagSymbol) / 2));   // centred on the title line
                 if (s.Tag != null)
                     BattleView.Label("Letter", symbol, s.Tag.Substring(0, 1).ToUpperInvariant(), TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
 
-                var title = BattleView.Label("Title", rect, s.Title, LineSize, Color.white, TextAnchor.MiddleLeft);
-                title.fontStyle = FontStyle.Bold;
-                // L1's 420 px column: a title too long to sit left of the chip ("Leader · Skipjack") takes the whole
-                // first line and the chip drops to a line of its own under it; nothing is cut or shrunk below 40.
+                // Team select fixes: "Tag · Hero" at 36 when it fits beside the chip, else the tag word alone ("Leader",
+                // "Greek"), never the hero alone; the chip always on the title line.
                 var titleX = RowPad + 4 + TagSymbol + 12;
-                var beside = title.preferredWidth <= RowWidth - titleX - StateWidth - Pad;
+                var title = BattleView.Label("Title", rect, s.Title, RowTitleSize, Color.white, TextAnchor.MiddleLeft);
+                var room = RowWidth - titleX - StateWidth - Pad;
+                var dot = s.Title.IndexOf(" · ", StringComparison.Ordinal);
+                if (title.preferredWidth > room && dot > 0) title.text = s.Title.Substring(0, dot);
+                if (title.preferredWidth > room) title.fontSize = TagTextSize;
+                title.rectTransform.Band(RowTop, RowTop + RowLead, left: titleX, right: StateWidth + Pad);
                 var titleHeight = RowLead;
-                if (!beside)
-                {
-                    // Full width, wrapped at word breaks ("Tech · Kal & Talos" is two lines at 40); measured a little narrower
-                    // than drawn, as the words are below.
-                    title.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    title.rectTransform.Band(RowTop, RowTop + RowLead, left: titleX, right: Pad + MeasureSlack);
-                    titleHeight = Mathf.Max(RowLead, title.preferredHeight);
-                }
-                title.rectTransform.Band(RowTop, RowTop + titleHeight, left: titleX, right: beside ? StateWidth + Pad : Pad);
-                if (!beside) titleHeight += RowLead;   // the chip's own line
                 var state = BattleView.Label("State", rect, s.State == SynergyState.Active ? "ACTIVE" : s.State == SynergyState.Inactive ? "INACTIVE" : "",
                                              TagTextSize, s.State == SynergyState.Active ? OnGreen : BattleView.MissGrey, TextAnchor.MiddleRight);
-                state.fontStyle = FontStyle.Bold;
-                var stateTop = beside ? RowTop : RowTop + titleHeight - RowLead;
-                state.rectTransform.Band(stateTop, stateTop + RowLead, left: RowWidth - StateWidth - Pad, right: Pad);
+                state.rectTransform.Band(RowTop, RowTop + RowLead, left: RowWidth - StateWidth - Pad, right: Pad);
                 var chip = s.State == SynergyState.Active ? "chip_green" : s.State == SynergyState.Inactive ? "chip_grey" : null;
                 if (chip != null && BattleView.Ui(chip) != null)
                 {
                     // D1d: ACTIVE / INACTIVE on its chip, the word centred in it, white.
                     var chipBack = BattleView.Kit("Chip", rect, chip, 0, Color.clear).rectTransform;
-                    chipBack.Band(stateTop, stateTop + RowLead, left: RowWidth - StateWidth - Pad + 4, right: Pad - 4);
+                    chipBack.Band(RowTop, RowTop + RowLead, left: RowWidth - StateWidth - Pad + 4, right: Pad - 4);
                     chipBack.SetSiblingIndex(state.transform.GetSiblingIndex());
                     state.alignment = TextAnchor.MiddleCenter;
                     if (s.State == SynergyState.Active) state.color = Color.white;
                 }
 
-                var words = BattleView.Label("Words", rect, s.Words, LineSize, s.State == SynergyState.Inactive ? BattleView.MissGrey : Color.white, TextAnchor.UpperLeft);
+                var words = BattleView.Label("Words", rect, KeepUnits(s.Words), TagTextSize, s.State == SynergyState.Inactive ? BattleView.MissGrey : RowWords, TextAnchor.UpperLeft);
                 words.horizontalOverflow = HorizontalWrapMode.Wrap;
                 var wr = words.rectTransform;
                 wr.anchorMin = wr.anchorMax = wr.pivot = new Vector2(0, 1);
                 // Measured a little narrower than drawn: the wrap is worked out at the canvas's scale, so on another screen size
                 // a line can wrap one word earlier; the slack keeps the row tall enough either way.
-                var wordsWidth = RowWidth - (RowPad + 4 + TagSymbol + 12) - Pad;
-                wr.sizeDelta = new Vector2(wordsWidth - MeasureSlack, LineSize);
-                var wordsHeight = Mathf.Max(LineSize, words.preferredHeight);
+                var wordsWidth = RowWidth - titleX - Pad;
+                wr.sizeDelta = new Vector2(wordsWidth - MeasureSlack, TagTextSize);
+                var wordsHeight = Mathf.Max(TagTextSize, words.preferredHeight);
+                var lines = Mathf.Max(1, words.cachedTextGeneratorForLayout.lineCount);
                 wr.sizeDelta = new Vector2(wordsWidth, wordsHeight);
-                wr.anchoredPosition = new Vector2(RowPad + 4 + TagSymbol + 12, -(RowTop + titleHeight));
+                wr.anchoredPosition = new Vector2(titleX, -(RowTop + titleHeight));
 
                 var height = RowTop + titleHeight + wordsHeight + RowTop;
                 rect.sizeDelta = new Vector2(RowWidth, height);
                 rows.Add(new Row { Data = s, Rect = rect, Button = button, Back = back, Title = title, Words = words, State = state, Top = y });
+                lineCuts.Add(y + RowTop + titleHeight);   // the title line alone
+                for (int l = 1; l < lines; l++) lineCuts.Add(y + RowTop + titleHeight + l * wordsHeight / lines);
                 y += height + RowGap;
+                lineCuts.Add(y);
             }
             RowsContent.sizeDelta = new Vector2(RowWidth, y);
+
+            // B44 / B47: when the rows are taller than the panel, the list ends at the last whole line that fits above the
+            // cue's strip (a row's end, its title line, or one of its lines), so no half line shows and no empty gap is left.
+            var full = SynergyHeight - 16 - PanelHeader;
+            var scrolls = y > full;
+            var end = full;
+            if (scrolls) end = lineCuts.Where(c => c <= full - CueStrip).DefaultIfEmpty(full - CueStrip).Max();
+            viewport.Band(PanelHeader + 8, PanelHeader + 8 + end, left: 8, right: 8);
+            Cue.SetActive(scrolls);
         }
+
+        /// <summary>Team select fixes (B31): a number and its unit never split: the space before "%" becomes a no-break space.</summary>
+        public static string KeepUnits(string words) =>
+            string.IsNullOrEmpty(words) ? words : System.Text.RegularExpressions.Regex.Replace(words, @"(\d) %", "$1\u00A0%");
 
         /// <summary>The rows' full height, and whether they are taller than their panel (then they scroll).</summary>
         public float RowsHeightNow => RowsContent.sizeDelta.y;
         public bool RowsScroll => RowsHeightNow > ViewportHeight;
+        /// <summary>B47: how tall the visible list is at rest (the viewport ends at the last whole line above the cue's strip).</summary>
+        public float ShownHeight => viewport.rect.height;
 
         /// <summary>
         /// A placed hero as the fight would make them (the same final stats as <see cref="Fight.Create"/>, from the same
@@ -1176,6 +1290,32 @@ namespace HeroHQ.Screens
         {
             Dragging = null;
             Ghost.gameObject.SetActive(false);
+        }
+    }
+
+    /// <summary>
+    /// B40: the kit's title fill (UI Kit v2 title role): white at the top of the words, light blue #BCD0FA at the bottom,
+    /// the change between a quarter and three quarters of the height. Colours the text's own vertices; the outline and
+    /// shadow copies added after it keep their own colour.
+    /// </summary>
+    public sealed class TitleFill : BaseMeshEffect
+    {
+        public static readonly Color TopColour = Color.white, BottomColour = new Color32(188, 208, 250, 255);
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive() || vh.currentVertCount == 0) return;
+            var v = new UIVertex();
+            float min = float.MaxValue, max = float.MinValue;
+            for (int i = 0; i < vh.currentVertCount; i++) { vh.PopulateUIVertex(ref v, i); min = Mathf.Min(min, v.position.y); max = Mathf.Max(max, v.position.y); }
+            for (int i = 0; i < vh.currentVertCount; i++)
+            {
+                vh.PopulateUIVertex(ref v, i);
+                var down = max > min ? (max - v.position.y) / (max - min) : 0;
+                var c = Color.Lerp(TopColour, BottomColour, Mathf.Clamp01((down - 0.25f) / 0.5f));
+                v.color = new Color(c.r, c.g, c.b, v.color.a / 255f);
+                vh.SetUIVertex(v, i);
+            }
         }
     }
 }

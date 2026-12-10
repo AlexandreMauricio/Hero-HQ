@@ -44,7 +44,7 @@ namespace HeroHQ.Tests
             Assert.AreEqual(5, rows.Count, "leader, Hero · Hori, Greek · Skipjack, Outlaw · Strix, Tech · Kal; Strix's first attack, Halvard's Barrier and the triggers are no rows");
 
             Assert.AreEqual("Leader · Skipjack", rows[0].Title);
-            Assert.AreEqual(SkillText.LeaderSentence(Real().Heroes["skipjack"].Leader), rows[0].Words);
+            Assert.AreEqual(TeamSelectView.LeaderPanelSentence(Real().Heroes["skipjack"]), rows[0].Words);   // the leader panel's short sentence (team select fixes stills)
             Assert.AreEqual(SynergyState.Active, rows[0].State);
             Assert.IsNull(rows[0].Tag);
             CollectionAssert.AreEqual(new[] { "skipjack", "strix", "kal" }, rows[0].Heroes, "the leader and the three Greeks it gives half a meter");
