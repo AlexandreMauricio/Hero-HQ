@@ -1549,6 +1549,7 @@ namespace HeroHQ.Screens
             if (outcome == Outcome.Going) throw new ArgumentException("The fight is still going.", nameof(outcome));
             bar.Clear();   // first: a box destroyed while held calls HoldEnded, which walks the list (see ShowFight)
             Clear(BarRow);
+            BarTrack.gameObject.SetActive(false);   // B33: no empty track on the result screen
             ShowActing(null);
             if (ButtonsShown) HideButtons();
             Result.Show(outcome, turns, standing, of, onPlayAgain);

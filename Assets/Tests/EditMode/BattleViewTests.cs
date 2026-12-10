@@ -785,6 +785,18 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void B33_TheResultScreen_HasNoTurnTrack()
+        {
+            var fight = TestFight();
+            Show(fight);
+            fight.AdvanceToChoice();
+            view.ShowBar(fight.PredictTurns((int)fight.Data.Tuning["turn_bar_length"]));
+            Assert.IsTrue(view.BarTrack.gameObject.activeSelf, "set-up: the track shows during the fight");
+            view.ShowEnd(Outcome.Won, 12, 5, 5, () => { });
+            Assert.IsFalse(view.BarTrack.gameObject.activeSelf, "owner S24 2026-12-10: no empty track over the result");
+        }
+
+        [Test]
         public void B9_B10_B19_TheBar_NowTagShowsUnclipped_FacesCutToTheirFrame_OnATrack() => WithKit(() =>
         {
             var fight = TestFight();
