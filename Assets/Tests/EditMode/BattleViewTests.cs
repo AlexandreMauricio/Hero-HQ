@@ -988,13 +988,13 @@ namespace HeroHQ.Tests
             Assert.AreEqual((hero.MaxHealth - 40).ToString(), figure.ShownHealth.ToString(), "Health from Playback, not from the fighter");
         }
 
-        // B42: a float never reaches the turn track, and its 20 px rise carries it onto no Health bar or icon slot it
-        // didn't start on (QA's five a side, both lines full, a mix). Where it starts is the UX/UI rule still open (B42).
+        // B42 (OWNER 2026-12-10): a float sits on the hit hero's body and, from start to top of its rise, covers no
+        // Health bar or icon slot of any hero and never the turn track (QA's five a side, both lines full, a mix).
         [TestCase("F2,F3,F4,B2,B4")]
         [TestCase("F1,F2,F3,F4,F5")]
         [TestCase("B1,B2,B3,B4,B5")]
         [TestCase("F1,B1,F3,B3,F5")]
-        public void AFloat_NeverReachesTheTurnTrack_AndItsRiseCrossesNoNewBar(string squares)
+        public void AFloat_OnTheBody_CoversNoPlateAndNotTheTrack(string squares)
         {
             var five = squares.Split(',');
             var fight = TestFight(five, five);
@@ -1021,7 +1021,11 @@ namespace HeroHQ.Tests
                     var top = Text(label.GetComponent<Floater>().rise * scale);
                     if (track.Any(t => top.Overlaps(t))) misses.Add($"{hero.Side} {hero.Square} over the turn track");
                     foreach (var (who, bar) in bars)
-                        if (top.Overlaps(World(bar)) && !start.Overlaps(World(bar))) misses.Add($"{hero.Side} {hero.Square} rises onto {who.Side} {who.Square}'s {bar.name}");
+                        if (top.Overlaps(World(bar)) || start.Overlaps(World(bar))) misses.Add($"{hero.Side} {hero.Square} over {who.Side} {who.Square}'s {bar.name}");
+                    var body = World(view.Figures[hero].Root);
+                    if (!body.Contains(start.center)) misses.Add($"{hero.Side} {hero.Square} not on its body");
+                    // A float shrinks only where no gap holds it (crits, two lines); it stays taller than a full-size hit.
+                    if (rect.localScale.x < 1 && label.preferredHeight * rect.localScale.x < 100) misses.Add($"{hero.Side} {hero.Square} shrunk to {(int)(rect.localScale.x * 100)} pct");
                     UnityEngine.Object.DestroyImmediate(label.gameObject);
                 }
             Assert.IsEmpty(misses, string.Join("; ", misses.Distinct()));

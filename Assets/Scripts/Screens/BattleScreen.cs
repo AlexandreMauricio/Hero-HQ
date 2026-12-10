@@ -177,6 +177,8 @@ namespace HeroHQ.Screens
                 ShowTeamSelect();
                 yield return new WaitUntil(() => startPressed);
                 var players = Picker.ToTeam();
+                PlayerPrefs.SetString(LastTeamKey, Picker.Saved());
+                PlayerPrefs.Save();
                 TeamSelect.Hide();
 
                 // A new seed every fight, printed in the corner and the Console so a strange fight can be replayed.
@@ -234,10 +236,18 @@ namespace HeroHQ.Screens
         /// Team select comes up over the battle: the result and anything left of a fight go, and the picker (empty the first time,
         /// then your last five on the same squares with the same leader) is drawn. Public so a test can open it.
         /// </summary>
+        /// <summary>B45: where the last team (<see cref="TeamPicker.Saved"/>) is kept between runs.</summary>
+        public const string LastTeamKey = "last_team";
+
         public void ShowTeamSelect()
         {
             if (Data == null) throw new System.InvalidOperationException("Team select needs the data files.");
-            if (Picker == null) Picker = new TeamPicker(Data);
+            if (Picker == null)
+            {
+                // B45 (OWNER 2026-12-10): the last squad and leader come back after a restart (PlayerPrefs).
+                Picker = new TeamPicker(Data);
+                Picker.Restore(PlayerPrefs.GetString(LastTeamKey, ""));
+            }
             startPressed = false;
             CardOf = null;
             View.HideHold();

@@ -81,6 +81,31 @@ namespace HeroHQ.Screens
             return new TeamDef("picked", "target", Leader, new Dictionary<string, string>(placed));
         }
 
+        // ---- remembered between runs (B45) ------------------------------------------------------------------------------
+
+        /// <summary>
+        /// B45 (OWNER 2026-12-10): the team as one line to keep between runs: the chosen leader (empty for the default), then
+        /// each square and hero id, e.g. <c>kal|F1=kal,F2=strix</c>. Ids, never names (03 Architecture 3.4).
+        /// </summary>
+        public string Saved() => (chosenLeader ?? "") + "|" + string.Join(",", Squares.Select(s => s + "=" + placed[s]));
+
+        /// <summary>
+        /// Puts back a team from <see cref="Saved"/>. A hero the roster no longer has, an unknown square or a broken line is
+        /// dropped; a leader who isn't placed is dropped too (the default leader then leads).
+        /// </summary>
+        public void Restore(string saved)
+        {
+            if (string.IsNullOrEmpty(saved)) return;
+            var parts = saved.Split('|');
+            if (parts.Length != 2) return;
+            foreach (var pair in parts[1].Split(','))
+            {
+                var kv = pair.Split('=');
+                if (kv.Length == 2 && !IsPlaced(kv[1])) Drop(kv[1], kv[0]);
+            }
+            MakeLeader(parts[0]);
+        }
+
         // ---- the leader ---------------------------------------------------------------------------------------------
 
         /// <summary>

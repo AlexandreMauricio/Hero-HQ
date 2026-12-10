@@ -574,5 +574,43 @@ namespace HeroHQ.Tests
             StringAssert.DoesNotContain("UnityEngine", text);
             StringAssert.DoesNotContain("MonoBehaviour", text);
         }
+
+        // B45 (OWNER 2026-12-10): the last squad and leader survive a restart; heroes no longer owned are dropped.
+        [Test]
+        public void ASavedTeam_ComesBackOnTheSameSquares_WithTheSameLeader()
+        {
+            var a = New();
+            var heroes = a.Roster.Take(5).ToList();
+            var squares = new[] { "F1", "F3", "F5", "B2", "B4" };
+            for (var i = 0; i < 5; i++) a.Drop(heroes[i], squares[i]);
+            a.MakeLeader(heroes[3]);
+            var b = New();
+            b.Restore(a.Saved());
+            CollectionAssert.AreEqual(a.Placed.OrderBy(p => p.Key).ToList(), b.Placed.OrderBy(p => p.Key).ToList());
+            Assert.AreEqual(heroes[3], b.Leader);
+            Assert.IsTrue(b.LeaderChosen);
+            Assert.IsTrue(b.CanStart);
+        }
+
+        [Test]
+        public void ASavedHero_NoLongerOwned_IsDropped_AndSoIsTheirCrown()
+        {
+            var a = New();
+            a.Restore("gone_hero|F1=gone_hero,F2=" + a.Roster[0] + ",Z9=" + a.Roster[1]);
+            Assert.AreEqual(1, a.Count, "only the owned hero on a real square");
+            Assert.AreEqual(a.Roster[0], a.HeroAt("F2"));
+            Assert.IsFalse(a.LeaderChosen, "the missing leader's crown goes; the default leads");
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("garbage")]
+        [TestCase("|")]
+        public void NothingSaved_OrABrokenLine_StartsEmpty(string saved)
+        {
+            var a = New();
+            a.Restore(saved);
+            Assert.AreEqual(0, a.Count);
+        }
     }
 }

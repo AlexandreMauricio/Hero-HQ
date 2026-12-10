@@ -1234,12 +1234,56 @@ namespace HeroHQ.Screens
         /// <summary>UI Kit B22: floating words in pale green / pale red so they glow on any art (colour backs the word).</summary>
         public static readonly Color FloatGreen = new Color32(0x96, 0xFF, 0xAA, 0xFF), FloatRed = new Color32(0xFF, 0x96, 0x8C, 0xFF);
         /// <summary>
-        /// Where a float starts (B38): its text's bottom this far above the hero's icon row, so the number never covers its
-        /// own Health bar or icons (B29-a's start on the body did). Height above the feet: <see cref="NumberStart"/>.
+        /// B42 (OWNER 2026-12-10, as in Strike Force): a float sits on the hit hero's body. It goes in the gap on the body,
+        /// between the feet and the hero's own plate, that no other hero's plate (Health bar or icons) crosses, as near the
+        /// body's middle (<see cref="BodyMiddle"/>) as fits, and clear of the turn track (the field's top is y 0). If no gap
+        /// holds the text and its rise, it goes in the tallest one, shrunk to fit. Returns the start y and the scale.
         /// </summary>
-        public const float NumberClear = 6;
-        public static float NumberStart(HeroFigure figure) =>
-            figure.Height + HeroFigure.PlateGap + HeroFigure.PlateHeight + HeroFigure.IconRise + HeroFigure.IconEdge + NumberClear;
+        public const float BodyMiddle = 0.55f, NumberClear = 6;
+
+        (float y, float scale) NumberPlace(HeroFigure figure, float width, float height)
+        {
+            var feet = figure.Root.anchoredPosition;
+            var floor = feet.y;
+            var ceiling = Mathf.Min(feet.y + figure.Height + HeroFigure.PlateGap - NumberClear, -NumberClear);
+            var blocked = new List<(float lo, float hi)>();
+            var corners = new Vector3[4];
+            foreach (var other in figures.Values)
+            {
+                if (other == figure) continue;
+                foreach (var bar in other.Icons.Select(i => i.Rect).Append(other.HealthRow))
+                {
+                    bar.GetWorldCorners(corners);
+                    var lo = Field.InverseTransformPoint(corners[0]) + (Vector3)FieldAnchor();
+                    var hi = Field.InverseTransformPoint(corners[2]) + (Vector3)FieldAnchor();
+                    if (hi.x < feet.x - width / 2 || lo.x > feet.x + width / 2) continue;
+                    blocked.Add((lo.y - NumberClear, hi.y + NumberClear));
+                }
+            }
+            // The free gaps between floor and ceiling, bottom up.
+            var gaps = new List<(float lo, float hi)>();
+            var at = floor;
+            foreach (var (lo, hi) in blocked.OrderBy(b => b.lo))
+            {
+                if (hi <= at) continue;
+                if (lo >= ceiling) break;
+                if (lo > at) gaps.Add((at, lo));
+                at = hi;
+            }
+            if (at < ceiling) gaps.Add((at, ceiling));
+            if (gaps.Count == 0) gaps.Add((floor, Mathf.Max(floor, ceiling)));
+            var need = height + NumberRise;
+            var middle = feet.y + BodyMiddle * figure.Height - height / 2;
+            var fits = gaps.Where(g => g.hi - g.lo >= need).ToList();
+            if (fits.Count > 0)
+                return fits.Select(g => Mathf.Clamp(middle, g.lo, g.hi - need)).OrderBy(y => Mathf.Abs(y - middle)).Select(y => (y, 1f)).First();
+            var best = gaps.OrderByDescending(g => g.hi - g.lo).First();
+            return (best.lo, Mathf.Max(0.3f, (best.hi - best.lo - NumberRise) / height));
+        }
+
+        /// <summary>The field's anchoredPosition origin (top centre) in its own local space, so plate corners can be compared
+        /// with a figure's anchoredPosition.</summary>
+        Vector2 FieldAnchor() => new Vector2(-Field.rect.center.x, -Field.rect.yMax);
 
         void FloatNumber(HeroFigure figure, FloatingText number)
         {
@@ -1255,11 +1299,12 @@ namespace HeroHQ.Screens
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
             rect.pivot = new Vector2(0.5f, 0);
             rect.sizeDelta = new Vector2(NumberWidth, 220);
-            // B42 (UI Kit B22): a 20 px rise, and never into the turn track (the field's top is y 0): a float that would
-            // reach it starts lower. One float per hero: a new one ends the last, so two never stack into one smudge.
+            // B42 (UI Kit *B42 float rule*): on the hit hero's body, a 20 px rise, never into the turn track (the field's
+            // top is y 0). One float per hero: a new one ends the last, so two never stack into one smudge.
             var feet = figure.Root.anchoredPosition;
-            var start = Mathf.Min(feet.y + NumberStart(figure), -label.preferredHeight - NumberRise);
+            var (start, scale) = NumberPlace(figure, label.preferredWidth, label.preferredHeight);
             rect.anchoredPosition = new Vector2(feet.x, start);
+            rect.localScale = new Vector3(scale, scale, 1);
             if (floats.TryGetValue(figure, out var last) && last != null) Mover.Remove(last.gameObject);
             floats[figure] = label;
             var floater = label.gameObject.AddComponent<Floater>();
