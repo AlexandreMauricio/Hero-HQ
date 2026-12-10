@@ -392,7 +392,7 @@ namespace HeroHQ.Tests
             var eyes = cutIn.HeroOffset.GetComponentsInChildren<UnityEngine.UI.Image>().Where(i => i.name == "Eye").ToList();
             Assert.AreEqual(2, eyes.Count);
             Assert.IsTrue(eyes.All(e => e.color == Hex("#ffd23f")), "in the glow colour");
-            Assert.AreEqual(new[] { "FROM ABOVE." }, cutIn.ShoutLines.Select(l => l.text));
+            Assert.AreEqual(new[] { "FROM ABOVE" }, cutIn.ShoutLines.Select(l => l.text));
         }
 
         [Test]

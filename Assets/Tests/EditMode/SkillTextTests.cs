@@ -205,7 +205,7 @@ namespace HeroHQ.Tests
         [TestCase("hori", "special", "Falcon's Sight: 150 % damage to the enemy who acts next (can't miss)")]
         [TestCase("hori", "ultimate", "EYE OF HORUS!: 6 hits of 70 % damage to one enemy (can't miss)")]
         [TestCase("skipjack", "ultimate", "SPECIAL DELIVERY!: 450 % damage to one enemy (always crits, reaches the back row)")]
-        [TestCase("strix", "ultimate", "FROM ABOVE.: 380 % damage to one enemy (reaches the back row), then 200 % more if it has Defense Down")]
+        [TestCase("strix", "ultimate", "FROM ABOVE: 380 % damage to one enemy (reaches the back row), then 200 % more if it has Defense Down")]
         [TestCase("kal", "special", "Overheat: 70 % damage to one enemy and their neighbours, then Offense Up on self for 1 turn")]
         [TestCase("halvard", "ultimate", "I GAVE MY WORD!: Barrier (25 % of max Health) on all allies for 2 turns, then Taunt on self for 1 turn")]
         [TestCase("thordis", "special", "Haul In: 130 % damage to one enemy (reaches the back row)")]

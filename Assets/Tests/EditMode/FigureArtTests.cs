@@ -164,10 +164,10 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void Kals_BoxAtF5_IsTheFullSize_AndAtF1_064OfIt()
+        public void Kals_Box_FollowsTheSquaresScale_AtF5AndF1()
         {
-            // 8.10's own two examples: scale 1.0 (F5) and 0.64 (F1).
-            foreach (var (square, scale) in new[] { ("F5", 1.0f), ("F1", 0.64f) })
+            // The diagonal board (17.14.1): scale 0.98 at F5, 0.65 at F1.
+            foreach (var (square, scale) in new[] { ("F5", 0.98f), ("F1", 0.65f) })
             {
                 var placed = new[] { ("kal", square) };
                 var fight = Fight.Create(data, Team(placed), data.Teams["enemy_crew"], 1);

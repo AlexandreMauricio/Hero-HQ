@@ -243,7 +243,7 @@ namespace HeroHQ.Screens
             Result.Hide();
             Layers = new HeroFigure.Layers
             {
-                Rings = Layer("Rings"), Bodies = Layer("Figures"), Marks = Layer("Shields and hit chips"), Plates = Layer("Plates"),
+                Rings = Layer("Rings"), Bodies = Layer("Figures"), Plates = Layer("Hit chips and plates"),
             };
             SpreadNow = Spread(((RectTransform)Canvas.transform).rect.width);
             foreach (var team in new[] { fight.Players, fight.Enemies })
@@ -279,7 +279,8 @@ namespace HeroHQ.Screens
         public void OrderPlates()
         {
             var order = figures.Values.OrderByDescending(f => f.Rest.y).ToList();
-            for (int i = 0; i < order.Count; i++) order[i].PlateRoot.SetSiblingIndex(i);
+            // Each hero's hit chip just under its own plate (17.14.1), so the pair goes far to near together.
+            for (int i = 0; i < order.Count; i++) { order[i].Marks.SetSiblingIndex(2 * i); order[i].PlateRoot.SetSiblingIndex(2 * i + 1); }
         }
 
         /// <summary>The leaders' crowns (17.3.1): on the plate of the hero whose id leads their side.</summary>

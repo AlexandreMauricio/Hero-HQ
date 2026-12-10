@@ -23,13 +23,13 @@
     "special":  { "name": "Mark", "cooldown": 1, "pieces": [
                     { "do": "damage", "target": "enemy", "power": 80 },
                     { "do": "effect", "target": "enemy", "effect": "defense_down", "turns": 2 } ] },
-    "ultimate": { "name": "FROM ABOVE.", "pieces": [
+    "ultimate": { "name": "FROM ABOVE", "pieces": [
                     { "do": "damage", "target": "enemy", "power": 380, "reaches_back_row": true },
                     { "do": "damage", "target": "enemy", "power": 200, "if": { "test": "target_has_effect", "effect": "defense_down" } } ] },
     "leader":   { "bonuses": [ { "stat": "crit_chance", "percent": 20, "who": { "class": "hunter" } } ] },
     "passive":  { "bonuses": [ { "stat": "crit_chance", "percent": 100, "if": { "test": "first_attack" } },
                                { "stat": "crit_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "outlaw" } } ] },
-    "cutin":    { "shout": "FROM ABOVE." }
+    "cutin":    { "shout": "FROM ABOVE" }
   },
   {
     "id": "kal", "name": "Kal & Talos", "short_name": "Kal", "class": "caster", "traits": ["outlaw", "greek", "tech"],
@@ -49,7 +49,7 @@
     "stats": { "health": 5000, "armor": 500, "damage": 300, "speed": 70, "accuracy": 0, "dodge_chance": 0,
                "block_chance": 0, "block_amount": 0, "crit_chance": 5, "crit_damage": 150, "will": 0, "grit": 0 },
     "basic":    { "name": "Shield Bash", "pieces": [ { "do": "damage", "target": "enemy", "power": 100 } ] },
-    "special":  { "name": "Shield Wall", "cooldown": 1, "rail_hint": "Taunt and Defense Up for 1 turn; double Ultimate charge while taunting.", "pieces": [
+    "special":  { "name": "Shield Wall", "cooldown": 1, "rail_hint": "Taunt and Defense Up; double Ultimate charge.", "pieces": [
                     { "do": "effect", "target": "self", "effect": "taunt", "turns": 1, "hurt_charge": 2 },
                     { "do": "effect", "target": "self", "effect": "defense_up", "turns": 1 } ] },
     "ultimate": { "name": "I GAVE MY WORD!", "pieces": [

@@ -26,15 +26,15 @@ namespace HeroHQ.Screens
         /// <summary>The compact plate (02 GDD 17.3.1, OWNER 2026-12-04 "B: compact bars"; D1e): no box, no words, one size near
         /// and far, 132 x 58 with its bottom (the charge line's) 34 px above the head.</summary>
         public const float PlateWidth = 132, PlateHeight = 22, PlateGap = 34;
-        /// <summary>Plate rows, down from its top: effect icons 0–32, 4 px gap, Health bar 36–50, 2 px gap, charge line 52–58.</summary>
+        /// <summary>Plate rows, down from its top: Health bar 0–14, 2 px gap, charge line 16–22; the effect icons sit beside it, centred on the strip.</summary>
         public const float HealthTop = 0, HealthBottom = 14, ChargeTop = 16, ChargeBottom = 22;
         /// <summary>The Health bar's ten cells, 12 x 14 with 1 px gaps (a cell is 10 % of max Health).</summary>
         public const int Cells = 10;
         public const float CellWidth = 12, CellGap = 1;
         /// <summary>The "+N" on the third icon: white bold, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
         public const int TextSize = 32, MoreSize = 24;
-        /// <summary>The effect icons (three slots of 32 px, 4 px apart, after the bar.s inner end, B7 option A), the crown (24 px) and the hit chip.</summary>
-        public const float IconSize = 32, IconGap = 4, CrownSize = 24, HitChipWidth = 156, HitChipHeight = 38;
+        /// <summary>The effect icons (three slots of 40 px (B22, 17.14.1), 4 px apart, after the bar.s inner end, B7 option A), the crown (24 px) and the hit chip.</summary>
+        public const float IconSize = 40, IconGap = 4, CrownSize = 24, HitChipWidth = 156, HitChipHeight = 38;
         /// <summary>Three slots; with four or more effects the third reads "+N" (17.3.1).</summary>
         public const int MaxIcons = 3;
         /// <summary>The shield sticker's size; where it and the hit chip sit, as a share of the height above the feet (17.3.1).</summary>
@@ -72,7 +72,7 @@ namespace HeroHQ.Screens
         /// <summary>The four drawing layers of the field, back to front (17.3.1's order).</summary>
         public sealed class Layers
         {
-            public RectTransform Rings, Bodies, Marks, Plates;
+            public RectTransform Rings, Bodies, Plates;
         }
 
         /// <summary>One effect icon: its frame, the short mark and the turns left in the corner; or the "+N" slot.</summary>
@@ -163,7 +163,7 @@ namespace HeroHQ.Screens
             }
 
             // ---- the hit chip on the legs (the cover shield is effect slot 0 on the plate, B14) ----
-            Marks = Part(who.Hero.Name, layers.Marks, feet);
+            Marks = Part(who.Hero.Name, layers.Plates, feet);   // 17.14.1: the chip draws with its plate, far to near, so a nearer body never hides it
             var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
             chip.type = Image.Type.Sliced;
             BattleView.SetKit(chip, "chip_gold_graphite");   // D1e: the kit's gold chip over the aimed enemy (B4 C2: its glass graphite)
@@ -392,7 +392,7 @@ namespace HeroHQ.Screens
         public RectTransform Root { get; }
         /// <summary>The ground ring's part (in the rings layer).</summary>
         public RectTransform Ground { get; }
-        /// <summary>The shield's and the hit chip's part (in the marks layer).</summary>
+        /// <summary>The hit chip's part (in the plates layer, just under its own plate; 17.14.1).</summary>
         public RectTransform Marks { get; }
         /// <summary>The plate's part (in the plates layer).</summary>
         public RectTransform PlateRoot { get; }
