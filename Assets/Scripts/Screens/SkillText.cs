@@ -94,13 +94,13 @@ namespace HeroHQ.Screens
         // ---- leader skills and passives (P2b-03; 02 GDD 17.10 item 3) -----------------------------------------------
 
         /// <summary>
-        /// A leader skill in words, from its bonuses and triggers: "+20 % Damage for every Tech ally" and, for a trigger,
+        /// A leader skill in words, from its bonuses and triggers: "Tech allies get +20 % Damage" and, for a trigger,
         /// "At the start of the fight, every Greek ally: fill their own turn meter by 50 %". Several parts are joined
         /// with "; ". The name comes first when the data gives one.
         /// </summary>
         public static string LeaderSentence(BonusSkillDef leader) => Bonus(leader, true);
 
-        /// <summary>A passive in words: "+5 % Dodge Chance for each other ally that is Greek", "When an ally falls below half Health: Taunt on itself for 1 turn".</summary>
+        /// <summary>A passive in words: "+5 % Dodge Chance for each other Greek ally", "When an ally falls below half Health: Taunt on itself for 1 turn".</summary>
         public static string PassiveSentence(BonusSkillDef passive) => Bonus(passive, false);
 
         static string Bonus(BonusSkillDef def, bool leader)
@@ -109,13 +109,16 @@ namespace HeroHQ.Screens
             foreach (var b in def.Bonuses ?? new BonusDef[0])
             {
                 var text = $"+{Num(b.Percent)} % {Words(b.Stat)}";
-                if (leader) text += " for " + (b.Who == null ? "every ally" : "every " + Words(b.Who.Trait ?? b.Who.Class) + " ally");
+                // Round 9 (OWNER): "Tech allies get +20 % Damage".
+                if (leader) text = (b.Who == null ? "All allies" : Words(b.Who.Trait ?? b.Who.Class) + " allies") + " get " + text;
                 parts.Add(b.If == null ? text : text + " " + Condition(b.If));
             }
             foreach (var t in def.Triggers ?? new TriggerDef[0])
             {
                 var who = !leader ? "" : t.Who == null ? " every ally" : " every " + Words(t.Who.Trait ?? t.Who.Class) + " ally";
-                parts.Add($"{When(t.When)}{(leader ? "," + who : "")}: {TriggerPieces(t, leader ? "themselves" : "itself", null)}");
+                var when = When(t.When);   // after "; " the moment carries on the sentence: "…on itself; at the start…"
+                if (parts.Count > 0) when = char.ToLowerInvariant(when[0]) + when.Substring(1);
+                parts.Add($"{when}{(leader ? "," + who : "")}: {TriggerPieces(t, leader ? "themselves" : "itself", null)}");
             }
             var sentence = string.Join("; ", parts);
             return string.IsNullOrEmpty(def.Name) ? sentence : def.Name + ": " + sentence;
@@ -138,7 +141,7 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// One line of team select's list for one hero, from a bonus the hero gets: "Leader: +20 % Damage", "Passive: +5 % Dodge
-        /// Chance for each other ally that is Greek (have 2: +10 %)", "Passive: +100 % Crit Chance if it is this hero's first
+        /// Chance for each other Greek ally (have 2: +10 %)", "Passive: +100 % Crit Chance if it is this hero's first
         /// attack". The words only: ON or OFF is <see cref="BonusLine.On"/> (a line at the moment has neither), so the screen
         /// colours it and the sentence can't disagree with the fight.
         /// </summary>
@@ -200,7 +203,7 @@ namespace HeroHQ.Screens
             switch (c.Test)
             {
                 case "allies_with": return $"if {c.Count} or more other allies are {Words(c.Trait ?? c.Class)}";
-                case "per_ally_with": return $"for each other ally that is {Words(c.Trait ?? c.Class)}";
+                case "per_ally_with": return $"for each other {Words(c.Trait ?? c.Class)} ally";
                 case "target_has_effect": return $"if it has {Words(c.Effect)}";
                 case "target_has": return $"if it is {Words(c.Trait ?? c.Class)}";
                 case "target_not_acted": return "if it hasn't acted yet this fight";

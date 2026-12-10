@@ -1371,6 +1371,9 @@ namespace HeroHQ.Screens
             }
         }
 
+        /// <summary>B27: how far in from the kit frame's outer edge the turn-bar face starts (a share of the entry's size).</summary>
+        public const float FaceInset = 0.09f;
+
         BarEntry Entry(PredictedTurn turn, bool now, float size, float x)
         {
             var who = turn.Who;
@@ -1394,7 +1397,9 @@ namespace HeroHQ.Screens
             hold.Ended = () => HoldEnded?.Invoke();
             var insideImage = Panel("Inside", rect, Body);
             var inside = insideImage.rectTransform;
-            inside.Inset(kitFrame != null ? size * 0.14f : 6);
+            // B27: the shaped inside reaches 9 % in, under the frame's line (whose inner edge is ~12 %), so the mask's
+            // hard edge and any gap are hidden by the frame: the face meets the ring or diamond cleanly.
+            inside.Inset(kitFrame != null ? size * FaceInset : 6);
             // B10 / B19: in the kit's frames the inside (and the face) is cut to the frame's shape, a diamond for the
             // rival's and a circle for yours, so no square corner shows outside the ring.
             var shaped = kitFrame != null;

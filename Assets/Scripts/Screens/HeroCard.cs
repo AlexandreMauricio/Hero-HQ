@@ -115,7 +115,9 @@ namespace HeroHQ.Screens
         {
             var plain = Unmarked(marked).TrimEnd();
             if (plain.Length > 0 && ".!?".IndexOf(plain[plain.Length - 1]) < 0) marked += ".";
-            return Regex.Replace(marked, @"(?<![#\w=])\+?\d[\d,]*(?: %)?", m => $"<b><i>{m.Value}</i></b>");
+            var bold = Regex.Replace(marked, @"(?<![#\w=])\+?\d[\d,]*(?: %)?", m => $"<b><i>{m.Value.Replace(" %", "\u00A0%")}</i></b>");
+            // B30: a number never wraps away from its word ("2 turns", "380 %"): those spaces don't break.
+            return Regex.Replace(bold, @"(\d</i></b>) (turns?\b)", "$1\u00A0$2");
         }
 
         public static string EffectWords(Effect effect, int turnsStarted)
@@ -185,7 +187,7 @@ namespace HeroHQ.Screens
         // v3 layout, in card px from the top left (make_v3_stills.py hero_card): the 96 px title bar inside the 14 px rim,
         // the portrait under it, the Effects well and eight tiles on its right, then five skill rows to the bottom rim.
         const float Rim = 14, BarTop = Rim - 8, BarHeight = 96, BarMid = BarTop + BarHeight / 2, Top = BarTop + BarHeight + 22;
-        const float TextSize = 36, MinTextSize = 32, RowGap = 6, TabWidth = 270, TabHeight = 54;
+        const float TextSize = 36, MinTextSize = 32, RowGap = 6, TabWidth = 270, TabHeight = 54, WhenHeight = 34, WhenRowHeight = 108;
         /// <summary>The portrait: 260 x 334 in the v3 graphite frame.</summary>
         public const float PortraitWidth = 260, PortraitHeight = 334;
         const float PortraitX = Rim + 10, RightX = PortraitX + PortraitWidth + 22, RightWidth = Width - Rim - 10 - RightX;
@@ -281,13 +283,13 @@ namespace HeroHQ.Screens
             LeaderTag = tag.gameObject;
 
             // The portrait: a side-colour backing darkened downwards, the face (or letters) masked, the graphite frame over it.
-            var picture = BattleView.Panel("Portrait", content, BattleView.Blue);
-            Portrait = picture.rectTransform;
+            // B28: the side colour sits inside the inset too, so its square corners never show past the frame's cut corners.
+            Portrait = BattleView.NewRect("Portrait", content);
             Place(Portrait, PortraitX, Top, PortraitWidth, PortraitHeight);
-            backing = picture;
             var inside = BattleView.NewRect("Inside", Portrait);
             inside.Inset(10);
             inside.gameObject.AddComponent<RectMask2D>();   // the inset rule (D1c): the portrait stops at the frame's inner edge
+            backing = BattleView.Panel("Backing", inside, BattleView.Blue);
             BattleView.Panel("Shade", inside, new Color(0, 0, 0, 0.45f));
             PortraitFace = BattleView.Panel("Face", inside, Color.white);
             PortraitFace.gameObject.SetActive(false);
@@ -430,8 +432,9 @@ namespace HeroHQ.Screens
                 Text when = null;
                 if (line.Label == HeroCard.LeaderLabelWhenNot)
                 {
-                    when = BattleView.Label("When leading", well, "WHEN LEADING", 32, new Color32(140, 152, 176, 255), TextAnchor.MiddleCenter);
-                                        Place(when.rectTransform, 10 + 9 + 46, 10 + TabHeight + 2, TabWidth - 55, 36);
+                    // B30: its own 34 px band under the tab, 14 px clear of the row's bottom at the smallest row (108).
+                    when = BattleView.Label("When leading", well, "WHEN LEADING", 28, new Color32(140, 152, 176, 255), TextAnchor.MiddleCenter);
+                    Place(when.rectTransform, 10 + 9 + 46, 10 + TabHeight, TabWidth - 55, WhenHeight);
                 }
                 var text = BattleView.Label(line.Label + " text", well, HeroCard.Sentence(HeroCard.Marked(line.Text)), (int)TextSize, Color.white, TextAnchor.MiddleLeft);
                 if (BattleView.SentenceFont != null) text.font = BattleView.SentenceFont;
@@ -445,7 +448,7 @@ namespace HeroHQ.Screens
             List<float> needed = null;
             foreach (var s in new[] { (int)TextSize, 34, (int)MinTextSize })
             {
-                needed = built.Select(b => Mathf.Max(HeightAt(b.Sentence, s) + 12, b.When != null ? 104 : 70)).ToList();
+                needed = built.Select(b => Mathf.Max(HeightAt(b.Sentence, s) + 12, b.When != null ? WhenRowHeight : 70)).ToList();
                 size = s;
                 if (needed.Sum() <= room) break;
             }

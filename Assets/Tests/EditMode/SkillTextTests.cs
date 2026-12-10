@@ -147,7 +147,7 @@ namespace HeroHQ.Tests
 
         [TestCase("{ 'test': 'allies_with', 'count': 2, 'trait': 'egyptian' }", "if 2 or more other allies are Egyptian")]
         [TestCase("{ 'test': 'allies_with', 'count': 1, 'class': 'hunter' }", "if 1 or more other allies are Hunter")]
-        [TestCase("{ 'test': 'per_ally_with', 'trait': 'greek' }", "for each other ally that is Greek")]
+        [TestCase("{ 'test': 'per_ally_with', 'trait': 'greek' }", "for each other Greek ally")]
         [TestCase("{ 'test': 'target_has_effect', 'effect': 'defense_down' }", "if it has Defense Down")]
         [TestCase("{ 'test': 'target_has', 'trait': 'outlaw' }", "if it is Outlaw")]
         [TestCase("{ 'test': 'target_has', 'class': 'mender' }", "if it is Mender")]
@@ -247,20 +247,20 @@ namespace HeroHQ.Tests
         [Test]
         public void ABonus_ReadsAsAPercentOnAStat_ForWhoItIsFor()
         {
-            Assert.AreEqual("+20 % Damage for every Tech ally",
+            Assert.AreEqual("Tech allies get +20 % Damage",
                 SkillText.LeaderSentence(Bonus("{ 'bonuses': [ { 'stat': 'damage', 'percent': 20, 'who': { 'trait': 'tech' } } ] }")));
-            Assert.AreEqual("+20 % Crit Chance for every Hunter ally",
+            Assert.AreEqual("Hunter allies get +20 % Crit Chance",
                 SkillText.LeaderSentence(Bonus("{ 'bonuses': [ { 'stat': 'crit_chance', 'percent': 20, 'who': { 'class': 'hunter' } } ] }")));
-            Assert.AreEqual("+10 % Speed for every ally",
+            Assert.AreEqual("All allies get +10 % Speed",
                 SkillText.LeaderSentence(Bonus("{ 'bonuses': [ { 'stat': 'speed', 'percent': 10 } ] }")));
-            Assert.AreEqual("+12.5 % Armor for every Hero ally; +15 % Health for every Hero ally",
+            Assert.AreEqual("Hero allies get +12.5 % Armor; Hero allies get +15 % Health",
                 SkillText.LeaderSentence(Bonus("{ 'bonuses': [ { 'stat': 'armor', 'percent': 12.5, 'who': { 'trait': 'hero' } }, { 'stat': 'health', 'percent': 15, 'who': { 'trait': 'hero' } } ] }")));
         }
 
         [Test]
         public void APassiveBonus_NeedsNoWho_AndSaysItsCondition()
         {
-            Assert.AreEqual("+5 % Dodge Chance for each other ally that is Greek",
+            Assert.AreEqual("+5 % Dodge Chance for each other Greek ally",
                 SkillText.PassiveSentence(Bonus("{ 'bonuses': [ { 'stat': 'dodge_chance', 'percent': 5, 'if': { 'test': 'per_ally_with', 'trait': 'greek' } } ] }")));
             Assert.AreEqual("+100 % Crit Chance if it is this hero's first attack",
                 SkillText.PassiveSentence(Bonus("{ 'bonuses': [ { 'stat': 'crit_chance', 'percent': 100, 'if': { 'test': 'first_attack' } } ] }")));
@@ -282,17 +282,17 @@ namespace HeroHQ.Tests
         [Test]
         public void ANamedBonusSkill_StartsWithItsName()
         {
-            Assert.AreEqual("Crew: +10 % Damage for every ally",
+            Assert.AreEqual("Crew: All allies get +10 % Damage",
                 SkillText.LeaderSentence(Bonus("{ 'name': 'Crew', 'bonuses': [ { 'stat': 'damage', 'percent': 10 } ] }")));
         }
 
-        [TestCase("skipjack", "At the start of the fight, every Greek ally: fill their own turn meter by 60 %", "+5 % Dodge Chance for each other ally that is Greek")]
-        [TestCase("strix", "+20 % Crit Chance for every Hunter ally", "+100 % Crit Chance if it is this hero's first attack; +5 % Crit Chance for each other ally that is Outlaw")]
-        [TestCase("kal", "+20 % Damage for every Tech ally", "+20 % Damage for each other ally that is Tech")]
-        [TestCase("halvard", "+15 % Health for every Hero ally; +15 % Armor for every Hero ally", "+20 % Barrier if it is Hero; When an ally falls below half Health: Taunt on itself for 1 turn")]
-        [TestCase("thordis", "+20 % Damage for every Outlaw ally", "Whenever its attack hits: Momentum on itself; At the start of the fight: Momentum on itself for each other ally that is Outlaw")]
-        [TestCase("ibis", "+20 % Armor for every Sworn ally; At the start of the fight, every Sworn ally: Ward on themselves for 2 turns", "+3 % Speed for each other ally that is Hero; At the start of the fight: Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns")]
-        [TestCase("hori", "+20 % Damage for every Egyptian ally", "+5 % Dodge Chance for each other ally that is Hero; At the start of its turn: Counter on itself for 1 turn")]
+        [TestCase("skipjack", "At the start of the fight, every Greek ally: fill their own turn meter by 60 %", "+5 % Dodge Chance for each other Greek ally")]
+        [TestCase("strix", "Hunter allies get +20 % Crit Chance", "+100 % Crit Chance if it is this hero's first attack; +5 % Crit Chance for each other Outlaw ally")]
+        [TestCase("kal", "Tech allies get +20 % Damage", "+20 % Damage for each other Tech ally")]
+        [TestCase("halvard", "Hero allies get +15 % Health; Hero allies get +15 % Armor", "+20 % Barrier if it is Hero; when an ally falls below half Health: Taunt on itself for 1 turn")]
+        [TestCase("thordis", "Outlaw allies get +20 % Damage", "Whenever its attack hits: Momentum on itself; at the start of the fight: Momentum on itself for each other Outlaw ally")]
+        [TestCase("ibis", "Sworn allies get +20 % Armor; at the start of the fight, every Sworn ally: Ward on themselves for 2 turns", "+3 % Speed for each other Hero ally; at the start of the fight: Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns")]
+        [TestCase("hori", "Egyptian allies get +20 % Damage", "+5 % Dodge Chance for each other Hero ally; at the start of its turn: Counter on itself for 1 turn")]
         [TestCase("doc_nefer", "At the start of its turn, every ally: heal themselves for 3 % of max Health", "+20 % Healing if it is Outlaw")]
         public void TheEightRealHeroes_LeaderSkillAndPassive_ReadAsTheirKitIdeaDoes(string hero, string leader, string passive)
         {
@@ -339,7 +339,7 @@ namespace HeroHQ.Tests
         {
             var skipjack = ListFor("skipjack", "skipjack", GreekStrike);
             Assert.AreEqual("Leader: At the start of the fight: fill its own turn meter by 60 %", SkillText.LineText(skipjack.Triggers.Single(t => t.Source == BonusSource.Leader)));
-            Assert.AreEqual("Passive: +5 % Dodge Chance for each other ally that is Greek (have 2: +10 %)", SkillText.LineText(skipjack.Lines.Single()));
+            Assert.AreEqual("Passive: +5 % Dodge Chance for each other Greek ally (have 2: +10 %)", SkillText.LineText(skipjack.Lines.Single()));
         }
 
         [Test]
@@ -347,11 +347,11 @@ namespace HeroHQ.Tests
         {
             var kal = ListFor("kal", "skipjack", GreekStrike);
             Assert.IsFalse(kal.Lines.Single().On);
-            Assert.AreEqual("Passive: +20 % Damage for each other ally that is Tech (have 0)", SkillText.LineText(kal.Lines.Single()));
+            Assert.AreEqual("Passive: +20 % Damage for each other Tech ally (have 0)", SkillText.LineText(kal.Lines.Single()));
 
             var lit = ListFor("kal", "skipjack", ("F2", "thordis"), ("F4", "hori"), ("B1", "skipjack"), ("B3", "strix"), ("B5", "kal"));
             Assert.IsTrue(lit.Lines.Single().On);
-            Assert.AreEqual("Passive: +20 % Damage for each other ally that is Tech (have 1: +20 %)", SkillText.LineText(lit.Lines.Single()));
+            Assert.AreEqual("Passive: +20 % Damage for each other Tech ally (have 1: +20 %)", SkillText.LineText(lit.Lines.Single()));
         }
 
         [Test]
@@ -386,7 +386,7 @@ namespace HeroHQ.Tests
         {
             // P2b-03's words, still: the trigger code is shared with the list now
             Assert.AreEqual("At the start of the fight, every Greek ally: fill their own turn meter by 60 %", SkillText.LeaderSentence(data.Heroes["skipjack"].Leader));
-            StringAssert.Contains("When an ally falls below half Health: Taunt on itself for 1 turn", SkillText.PassiveSentence(data.Heroes["halvard"].Passive));
+            StringAssert.Contains("when an ally falls below half Health: Taunt on itself for 1 turn", SkillText.PassiveSentence(data.Heroes["halvard"].Passive));
             StringAssert.Contains("Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns", SkillText.PassiveSentence(data.Heroes["ibis"].Passive));
         }
 

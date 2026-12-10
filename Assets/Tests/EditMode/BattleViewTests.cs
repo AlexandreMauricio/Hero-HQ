@@ -775,6 +775,8 @@ namespace HeroHQ.Tests
             {
                 var inside = entry.Rect.Find("Inside");
                 var mask = inside.GetComponent<UnityEngine.UI.Mask>();
+                Assert.AreEqual(entry.Rect.sizeDelta.x * BattleView.FaceInset, ((RectTransform)inside).offsetMin.x, 0.01f,
+                                $"{entry.Who}: B27, the face reaches under the frame's line, no gap");
                 if (entry.Diamond)
                 {
                     Assert.IsNotNull(mask, $"{entry.Who}: a diamond mask");

@@ -169,6 +169,13 @@ namespace HeroHQ.Tests
 
 
         [Test]
+        public void Sentence_KeepsANumberWithItsWord_B30()
+        {
+            StringAssert.Contains("2</i></b>\u00A0turns", HeroCard.Sentence("Defense Down for 2 turns"));
+            StringAssert.Contains("380\u00A0%", HeroCard.Sentence("380 % damage"));
+        }
+
+        [Test]
 
         public void TheCard_EqualsTheFighter_OnBothSides_ForAllTenHeroesOfARealFight()
 
@@ -930,7 +937,7 @@ namespace HeroHQ.Tests
 
             Assert.AreEqual(BattleView.Blue, View.Card.Frame.GetComponent<UnityEngine.UI.Image>().color);
 
-            Assert.AreEqual(BattleView.Blue, View.Card.Portrait.GetComponent<UnityEngine.UI.Image>().color);
+            Assert.AreEqual(BattleView.Blue, View.Card.Portrait.Find("Inside/Backing").GetComponent<UnityEngine.UI.Image>().color);
 
             Assert.AreEqual(BattleView.Blue, View.Card.SideBadge.color);
 
@@ -944,7 +951,7 @@ namespace HeroHQ.Tests
 
             Assert.AreEqual(BattleView.Red, View.Card.Frame.GetComponent<UnityEngine.UI.Image>().color);
 
-            Assert.AreEqual(BattleView.Red, View.Card.Portrait.GetComponent<UnityEngine.UI.Image>().color);
+            Assert.AreEqual(BattleView.Red, View.Card.Portrait.Find("Inside/Backing").GetComponent<UnityEngine.UI.Image>().color);
 
             Assert.AreEqual(BattleView.Red, View.Card.SideBadge.color);
 
