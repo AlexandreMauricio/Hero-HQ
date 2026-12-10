@@ -208,24 +208,15 @@ namespace HeroHQ.Screens
             cellArea.Inset(0); cellArea.offsetMin = new Vector2(CellInset, 0); cellArea.offsetMax = new Vector2(-CellInset, 0);
             HealthFill = BattleView.NewRect("Health", cellArea);
             HealthFill.gameObject.AddComponent<RectMask2D>();
-            // B22: each cell a small tube: the side colour, a top light (28 % of the height) and a bottom shade (22 %).
-            var tubeLight = Color.Lerp(side, Color.white, 0.55f); tubeLight.a = 0.8f;
-            var tubeShade = side * 0.55f; tubeShade.a = 1;
-            for (int i = 0; i < Cells; i++)
-            {
-                var cell = BattleView.Panel("Cell " + (i + 1), HealthFill, side);
-                var r = cell.rectTransform;
-                r.anchorMin = new Vector2(0, 0);
-                r.anchorMax = new Vector2(0, 1);
-                r.pivot = new Vector2(0, 0.5f);
-                r.sizeDelta = new Vector2(CellWidth, -2);
-                r.anchoredPosition = new Vector2(i * (CellWidth + CellGap), 0);
-                var top = BattleView.Panel("Light", r, tubeLight).rectTransform;
-                top.anchorMin = new Vector2(0, 0.72f); top.anchorMax = Vector2.one; top.offsetMin = top.offsetMax = Vector2.zero;
-                var bottom = BattleView.Panel("Shade", r, tubeShade).rectTransform;
-                bottom.anchorMin = Vector2.zero; bottom.anchorMax = new Vector2(1, 0.22f); bottom.offsetMin = bottom.offsetMax = Vector2.zero;
-            }
-            BarrierFill = BattleView.Panel("Barrier", health, BattleView.LightBlue).rectTransform;
+            Tubes(HealthFill, side);
+            // B38: the Barrier in the same cells, light blue: a clip box from Health's end, its cells laid out on the whole
+            // row (shifted back by ShowHealth), so they line up with the Health cells.
+            BarrierFill = BattleView.NewRect("Barrier", cellArea);
+            BarrierFill.gameObject.AddComponent<RectMask2D>();
+            barrierCells = BattleView.NewRect("Barrier cells", BarrierFill);
+            barrierCells.anchorMin = Vector2.zero; barrierCells.anchorMax = new Vector2(0, 1); barrierCells.pivot = new Vector2(0, 0.5f);
+            barrierCells.sizeDelta = new Vector2(PlateWidth - 2 * CellInset, 0);
+            Tubes(barrierCells, BattleView.LightBlue);
             HealthRow = health;
 
             // The charge line under it: light blue, solid gold with a pulsing glow at 100 (no ULT word, OWNER 2026-12-04).
@@ -442,6 +433,28 @@ namespace HeroHQ.Screens
         public bool KnockedOut { get; private set; }
         /// <summary>The charge line's colour: light blue, or gold when the ultimate is ready.</summary>
         public Color ChargeColour => chargeLine.color;
+        // B22: ten cells, each a small tube: the colour, a top light (28 % of the height) and a bottom shade (22 %).
+        static void Tubes(RectTransform row, Color colour)
+        {
+            var tubeLight = Color.Lerp(colour, Color.white, 0.55f); tubeLight.a = 0.8f;
+            var tubeShade = colour * 0.55f; tubeShade.a = 1;
+            for (int i = 0; i < Cells; i++)
+            {
+                var r = BattleView.Panel("Cell " + (i + 1), row, colour).rectTransform;
+                r.anchorMin = new Vector2(0, 0);
+                r.anchorMax = new Vector2(0, 1);
+                r.pivot = new Vector2(0, 0.5f);
+                r.sizeDelta = new Vector2(CellWidth, -2);
+                r.anchoredPosition = new Vector2(i * (CellWidth + CellGap), 0);
+                var top = BattleView.Panel("Light", r, tubeLight).rectTransform;
+                top.anchorMin = new Vector2(0, 0.72f); top.anchorMax = Vector2.one; top.offsetMin = top.offsetMax = Vector2.zero;
+                var bottom = BattleView.Panel("Shade", r, tubeShade).rectTransform;
+                bottom.anchorMin = Vector2.zero; bottom.anchorMax = new Vector2(1, 0.22f); bottom.offsetMin = bottom.offsetMax = Vector2.zero;
+            }
+        }
+
+        readonly RectTransform barrierCells;
+
         /// <summary>The gold glow round the charge line, pulsing while the ultimate is ready.</summary>
         public GameObject ReadyGlow => readyGlow.gameObject;
         /// <summary>The charge line's light blue (17.3.1; B22 still's #6EBEFF, B35).</summary>
@@ -459,6 +472,7 @@ namespace HeroHQ.Screens
             HealthFill.Span(0, end);
             BarrierFill.gameObject.SetActive(barrier > 0);
             BarrierFill.Span(end, whole > 0 ? (health + barrier) / whole : 0);
+            barrierCells.anchoredPosition = new Vector2(-end * (PlateWidth - 2 * CellInset), 0);   // cells stay on the row's grid
         }
 
         /// <summary>The charge line, 0–100; at 100 solid gold with a pulsing gold glow (both sides, 17.3.1).</summary>

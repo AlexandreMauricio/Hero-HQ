@@ -1232,11 +1232,12 @@ namespace HeroHQ.Screens
         /// <summary>UI Kit B22: floating words in pale green / pale red so they glow on any art (colour backs the word).</summary>
         public static readonly Color FloatGreen = new Color32(0x96, 0xFF, 0xAA, 0xFF), FloatRed = new Color32(0xFF, 0x96, 0x8C, 0xFF);
         /// <summary>
-        /// Where a float starts: 0.3 of the height above the feet (the hips, between the hit chip and the shield), so in QA's
-        /// five a side it starts clear of every other hero's Health bar and icon row (QA B22-b, B29-a). Not for every five:
-        /// a far front hero's body lies under the near back heroes' plates on the diagonal (B29 handoff).
+        /// Where a float starts (B38): its text's bottom this far above the hero's icon row, so the number never covers its
+        /// own Health bar or icons (B29-a's start on the body did). Height above the feet: <see cref="NumberStart"/>.
         /// </summary>
-        public const float NumberShare = 0.3f;
+        public const float NumberClear = 6;
+        public static float NumberStart(HeroFigure figure) =>
+            figure.Height + HeroFigure.PlateGap + HeroFigure.PlateHeight + HeroFigure.IconRise + HeroFigure.IconEdge + NumberClear;
 
         void FloatNumber(HeroFigure figure, FloatingText number)
         {
@@ -1248,9 +1249,11 @@ namespace HeroHQ.Screens
             shadow.effectColor = new Color(0, 0, 0, 0.6f);
             shadow.effectDistance = new Vector2(2, -4);
             var rect = label.rectTransform;
+            label.alignment = TextAnchor.LowerCenter;   // B38: grows upward from its start, clear of the plate
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
+            rect.pivot = new Vector2(0.5f, 0);
             rect.sizeDelta = new Vector2(NumberWidth, 220);
-            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, NumberShare * figure.Height);
+            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, NumberStart(figure));
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
             floater.rise = 70;
@@ -1565,6 +1568,7 @@ namespace HeroHQ.Screens
             BarTrack.gameObject.SetActive(false);   // B33: no empty track on the result screen
             ShowActing(null);
             if (ButtonsShown) HideButtons();
+            Layers?.Plates.gameObject.SetActive(false);   // B39: plates and effect icons go with the field, none over the letters
             Result.Show(outcome, turns, standing, of, onPlayAgain);
             Result.transform.SetAsLastSibling();
         }

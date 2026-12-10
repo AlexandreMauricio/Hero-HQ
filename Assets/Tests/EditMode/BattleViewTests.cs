@@ -507,6 +507,11 @@ namespace HeroHQ.Tests
             Assert.IsTrue(figure.BarrierFill.gameObject.activeSelf);
             Assert.AreEqual(0.8f, figure.BarrierFill.anchorMin.x, 1e-4, "the stretch starts where Health ends");
             Assert.AreEqual(1f, figure.BarrierFill.anchorMax.x, 1e-4);
+            Assert.IsNotNull(figure.BarrierFill.GetComponent<UnityEngine.UI.RectMask2D>(), "B38: the Barrier clips cells");
+            Canvas.ForceUpdateCanvases();
+            var cells = figure.BarrierFill.GetChild(0);
+            Assert.AreEqual(10, cells.childCount, "B38: the Barrier is drawn in the bar's ten cells, not one block");
+            Assert.AreEqual(figure.HealthFill.GetChild(9).position.x, cells.GetChild(9).position.x, 0.01f, "Barrier cells on the Health cells' grid");
         }
 
         [Test]
@@ -800,6 +805,9 @@ namespace HeroHQ.Tests
             Assert.IsTrue(view.BarTrack.gameObject.activeSelf, "set-up: the track shows during the fight");
             view.ShowEnd(Outcome.Won, 12, 5, 5, () => { });
             Assert.IsFalse(view.BarTrack.gameObject.activeSelf, "owner S24 2026-12-10: no empty track over the result");
+            Assert.IsFalse(view.Layers.Plates.gameObject.activeInHierarchy, "B39: no plate or effect icon over the result");
+            Show(TestFight());
+            Assert.IsTrue(view.Layers.Plates.gameObject.activeInHierarchy, "a new fight's plates show");
         }
 
         [Test]
@@ -980,8 +988,8 @@ namespace HeroHQ.Tests
             Assert.AreEqual((hero.MaxHealth - 40).ToString(), figure.ShownHealth.ToString(), "Health from Playback, not from the fighter");
         }
 
-        // QA B29-a: in QA's five a side (F2 F3 F4 B2 B4, both teams) a float starts on its own hero's body, clear of every
-        // other hero's Health bar and icon slots.
+        // QA B29-a, B38: in QA's five a side (F2 F3 F4 B2 B4, both teams) a float starts clear of every hero's Health bar
+        // and icon slots, its own included.
         [Test]
         public void AFloat_StartsClearOfEveryOtherHerosBarAndIcons()
         {
@@ -1001,7 +1009,6 @@ namespace HeroHQ.Tests
                 var text = new Rect(0, 0, label.preferredWidth * scale, label.preferredHeight * scale) { center = centre };
                 foreach (var other in view.Figures)
                 {
-                    if (other.Key == hero) continue;
                     Assert.IsFalse(text.Overlaps(World(other.Value.HealthRow)), $"{hero.Square} float over {other.Key.Square}'s Health bar");
                     foreach (var icon in other.Value.Icons)
                         Assert.IsFalse(text.Overlaps(World(icon.Rect)), $"{hero.Square} float over {other.Key.Square}'s icon slot");
