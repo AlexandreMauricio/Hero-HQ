@@ -57,6 +57,8 @@ namespace HeroHQ.Screens
         public IReadOnlyList<Line> Lines { get; private set; }
         /// <summary>Every effect on the hero in the order it was put on, in words with its turns left; empty when there are none.</summary>
         public IReadOnlyList<string> ActiveEffects { get; private set; }
+        /// <summary>The effects as the card draws them (Round 9 still): icon kind, bad or not, and the short count ("1", or a momentum's stacks; "" for none).</summary>
+        public IReadOnlyList<(string Kind, bool Bad, string Name, string Count)> Chips { get; private set; }
 
         /// <summary>The card of <paramref name="who"/> as the fight stands now. <paramref name="leader"/>: they lead their team.</summary>
         public static HeroCard Of(GameData data, Fighter who, bool leader)
@@ -81,7 +83,7 @@ namespace HeroHQ.Screens
                 Traits = hero.Traits.Select(t => data.Traits[t].Name).ToList(),
                 Stats = new[]
                 {
-                    ("Health", who.MaxHealth.ToString()),
+                    ("Health", who.MaxHealth.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),   // "3,000", as the still
                     ("Armor", who.Armor.ToString()),
                     ("Dodge", who.DodgeChance + " %"),
                     ("Speed", who.Speed.ToString()),
@@ -92,6 +94,7 @@ namespace HeroHQ.Screens
                 },
                 Lines = lines,
                 ActiveEffects = who.Effects.Select(e => EffectWords(e, who.TurnsStarted)).ToList(),
+                Chips = who.Effects.Select(e => EffectChip(e, who.TurnsStarted)).ToList(),
             };
         }
 
@@ -99,6 +102,22 @@ namespace HeroHQ.Screens
         /// One effect in words: "Offense Up: 2 turns left", "Barrier (120 left): 1 turn left", "Momentum (3 stacks)",
         /// "Stun: next turn skipped". Turns left count the holder's own turns, as the icon's number does (P2b-02).
         /// </summary>
+        public static (string Kind, bool Bad, string Name, string Count) EffectChip(Effect effect, int turnsStarted)
+        {
+            var count = effect.Kind == "momentum" ? effect.Amount.ToString() : effect.Kind == "stun" ? "1"   // one turn skipped
+                      : effect.EndsAfterTurn == Effects.NoEnd ? "" : (effect.EndsAfterTurn - turnsStarted).ToString();
+            return (effect.Kind, Effects.IsBad(effect.Kind), SkillText.Words(effect.Kind), count);
+        }
+
+        /// <summary>A card sentence as the still writes it: a final full stop (unless it ends in one already) and every
+        /// number ("100 %", "+20 %", "1") bold italic. Applied after <see cref="Marked"/>; the colour tags' hex is skipped.</summary>
+        public static string Sentence(string marked)
+        {
+            var plain = Unmarked(marked).TrimEnd();
+            if (plain.Length > 0 && ".!?".IndexOf(plain[plain.Length - 1]) < 0) marked += ".";
+            return Regex.Replace(marked, @"(?<![#\w=])\+?\d[\d,]*(?: %)?", m => $"<b><i>{m.Value}</i></b>");
+        }
+
         public static string EffectWords(Effect effect, int turnsStarted)
         {
             var name = SkillText.Words(effect.Kind);
@@ -145,7 +164,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>The marks taken out again: what the card said before <see cref="Marked"/> added them.</summary>
-        public static string Unmarked(string marked) => Regex.Replace(marked, "</?(b|color)(=#[0-9A-Fa-f]{6})?>", "");
+        public static string Unmarked(string marked) => Regex.Replace(marked, "</?(b|i|color)(=#[0-9A-Fa-f]{6})?>", "");
     }
 
     /// <summary>
@@ -189,6 +208,8 @@ namespace HeroHQ.Screens
         public Image PortraitFace { get; private set; }
         /// <summary>The side's badge at the title bar's left end: a round blue one for yours, a red diamond for the rival.</summary>
         public Image SideBadge { get; private set; }
+        /// <summary>The effects row in the Effects well: per effect a framed icon, the name and the count (Round 9).</summary>
+        public RectTransform EffectChips => chips;
         /// <summary>The eight stat tiles, in the order they are drawn (two rows of four).</summary>
         public IReadOnlyList<StatTile> Tiles => tiles;
         /// <summary>One box per skill row: the tab's word and the sentence (rich text) on its right.</summary>
@@ -207,7 +228,8 @@ namespace HeroHQ.Screens
         }
 
         RectTransform frame, content, rowsBox;
-        Image wedge, backing;
+        Image wedge, backing, badgePip;
+        RectTransform chips;
         bool kitLoaded;
         readonly List<StatTile> tiles = new List<StatTile>();
         readonly List<(Text, Text)> rows = new List<(Text, Text)>();
@@ -240,6 +262,8 @@ namespace HeroHQ.Screens
             wedge = BattleView.Panel("Side wash", content, BattleView.Blue, Fade());
             Place(wedge.rectTransform, Rim - 6, BarTop, 360, BarHeight);
             SideBadge = BattleView.SideBadge(content, true, 60, new Vector2(Rim + 44, -BarMid));
+            badgePip = BattleView.Panel("Pip", SideBadge.rectTransform, new Color32(235, 244, 255, 255));   // the still's pale centre: a dot, or a small diamond
+            Centre(badgePip.rectTransform, 20, 20);
             Title = BattleView.Lettering(BattleView.Label("Name", content, "", 64, Color.white, TextAnchor.MiddleLeft));
             Title.fontStyle = FontStyle.Italic;
             Title.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);
@@ -282,6 +306,8 @@ namespace HeroHQ.Screens
             EffectsText.resizeTextMaxSize = (int)TextSize;
             EffectsText.horizontalOverflow = HorizontalWrapMode.Wrap;
             Place(EffectsText.rectTransform, 182, 4, RightWidth - 182 - 16, StripHeight - 8);
+            chips = BattleView.NewRect("Effect chips", strip);
+            Place(chips, 182, 0, RightWidth - 182 - 16, StripHeight);
 
             // Two rows of four tiles, 10 px apart, filling down to the portrait's bottom.
             var tileWidth = (RightWidth - 3 * TileGap) / 4;
@@ -291,10 +317,8 @@ namespace HeroHQ.Screens
                 var tile = BattleView.Kit("Tile", content, "v3_well", 4, BattleView.Background).rectTransform;
                 Place(tile, RightX + (i % 4) * (tileWidth + TileGap), TilesTop + (i / 4) * (tileHeight + TileGap), tileWidth, tileHeight);
                 var label = BattleView.Label("Label", tile, "", 32, Muted, TextAnchor.MiddleCenter);
-                label.fontStyle = FontStyle.Bold;
-                Place(label.rectTransform, 4, tileHeight * 0.30f - 20, tileWidth - 8, 40);
+                                Place(label.rectTransform, 4, tileHeight * 0.30f - 20, tileWidth - 8, 40);
                 var value = BattleView.Label("Value", tile, "", 48, Color.white, TextAnchor.MiddleCenter);
-                value.fontStyle = FontStyle.Bold;
                 Place(value.rectTransform, 4, tileHeight * 0.68f - 28, tileWidth - 8, 56);
                 tiles.Add(new StatTile { Box = tile, Label = label, Value = value });
             }
@@ -316,8 +340,7 @@ namespace HeroHQ.Screens
                 Place(emblem.rectTransform, 9, 4, h - 8, h - 8);
             }
             var text = BattleView.Label("Word", tab.rectTransform, word, 32, gold ? GoldWord : TabWord, TextAnchor.MiddleCenter);
-            text.fontStyle = FontStyle.Bold;
-            Place(text.rectTransform, slot, 0, w - slot, h);
+                        Place(text.rectTransform, slot, 0, w - slot, h);
             return text;
         }
 
@@ -360,6 +383,12 @@ namespace HeroHQ.Screens
             wedge.color = new Color(side.r, side.g, side.b, 0.62f);
             backing.color = side;
             BattleView.SetSideBadge(SideBadge, mine);
+            var ring = BattleView.Ui(mine ? "disc" : "frame_diamond");   // Round 9: the ringed disc (yours), the framed diamond (rival)
+            if (ring != null) { SideBadge.sprite = ring; SideBadge.rectTransform.localRotation = Quaternion.identity; }
+            badgePip.sprite = mine ? BattleView.Rounded : null;
+            badgePip.rectTransform.localRotation = mine || ring == null ? Quaternion.identity : Quaternion.Euler(0, 0, 45);
+            badgePip.rectTransform.sizeDelta = mine ? new Vector2(20, 20) : new Vector2(17, 17);
+            badgePip.color = mine ? new Color32(235, 244, 255, 255) : new Color32(255, 236, 236, 255);
             PortraitLetters.text = BattleView.Initials(card.Name);
             PortraitFace.sprite = face;
             PortraitFace.gameObject.SetActive(face != null);
@@ -368,7 +397,7 @@ namespace HeroHQ.Screens
             PortraitLetters.gameObject.SetActive(face == null);
             Title.text = card.Name;
             LeaderTag.SetActive(card.IsLeader);
-            Subtitle.text = string.Join("  ·  ", new[] { card.ClassName }.Concat(card.Traits));
+            Subtitle.text = string.Join("  ·  ", new[] { card.ClassName }.Concat(card.Traits)).ToUpperInvariant();   // the still's capitals
             // The class line starts 30 px after the name and stops before the LEADER tag (or the rim).
             var nameWidth = Mathf.Min(Title.preferredWidth, 600);
             Place(Title.rectTransform, Rim + 92, BarTop + 4, nameWidth, BarHeight - 8);
@@ -376,8 +405,9 @@ namespace HeroHQ.Screens
             var subEnd = card.IsLeader ? Width - Rim - 24 - 196 - 16 : Width - Rim - 16;
             Place(Subtitle.rectTransform, subX, BarTop + 4, Mathf.Max(0, subEnd - subX), BarHeight - 8);
 
-            EffectsText.text = card.ActiveEffects.Count == 0 ? "None" : string.Join("   ", card.ActiveEffects.Select(HeroCard.Marked));
-            EffectsText.color = card.ActiveEffects.Count == 0 ? (Color)new Color32(150, 160, 182, 255) : Color.white;
+            EffectsText.text = card.Chips.Count == 0 ? "None" : "";
+            EffectsText.color = new Color32(150, 160, 182, 255);
+            ShowChips(card.Chips);
 
             for (int i = 0; i < tiles.Count; i++)
             {
@@ -401,10 +431,9 @@ namespace HeroHQ.Screens
                 if (line.Label == HeroCard.LeaderLabelWhenNot)
                 {
                     when = BattleView.Label("When leading", well, "WHEN LEADING", 32, new Color32(140, 152, 176, 255), TextAnchor.MiddleCenter);
-                    when.fontStyle = FontStyle.Bold;
-                    Place(when.rectTransform, 10 + 9 + 46, 10 + TabHeight + 2, TabWidth - 55, 36);
+                                        Place(when.rectTransform, 10 + 9 + 46, 10 + TabHeight + 2, TabWidth - 55, 36);
                 }
-                var text = BattleView.Label(line.Label + " text", well, HeroCard.Marked(line.Text), (int)TextSize, Color.white, TextAnchor.MiddleLeft);
+                var text = BattleView.Label(line.Label + " text", well, HeroCard.Sentence(HeroCard.Marked(line.Text)), (int)TextSize, Color.white, TextAnchor.MiddleLeft);
                 if (BattleView.SentenceFont != null) text.font = BattleView.SentenceFont;
                 text.horizontalOverflow = HorizontalWrapMode.Wrap;
                 text.lineSpacing = 1f;
@@ -458,15 +487,52 @@ namespace HeroHQ.Screens
         }
 
         // The skill rows drawn by the last Show; the header pieces are built once and only refilled.
-        void Clear()
+        // Round 9: each effect as its kit icon in the buff (green) or bad (red) frame, its name in the label font and colour,
+        // then the count in white; 34 px between effects. Steps down to 32 px, then a 12 px gap, if the row would run past the strip.
+        void ShowChips(IReadOnlyList<(string Kind, bool Bad, string Name, string Count)> list)
         {
-            rows.Clear();
-            for (int i = rowsBox.childCount - 1; i >= 0; i--)
+            foreach (var (size, gap) in new[] { ((int)TextSize, 34f), ((int)MinTextSize, 34f), ((int)MinTextSize, 12f) })
             {
-                var child = rowsBox.GetChild(i).gameObject;
+                Empty(chips);
+                var x = 0f;
+                foreach (var (kind, bad, name, count) in list)
+                {
+                    var tint = bad ? BattleView.BadTint : BattleView.BuffTint;
+                    var frameArt = BattleView.Ui(bad ? "fx_frame_bad" : "fx_frame_buff");
+                    var box = BattleView.Panel(name, chips, frameArt != null ? tint : Color.clear, frameArt);
+                    Place(box.rectTransform, x, 18, 48, 48);
+                    var art = BattleView.Ui("fx_" + kind);
+                    if (art != null) Place(BattleView.Panel("Icon", box.rectTransform, Color.white, art).rectTransform, 7, 7, 34, 34);
+                    var word = BattleView.Label("Name", chips, name, size, bad ? HeroCard.BadWord : HeroCard.BuffWord, TextAnchor.MiddleLeft);
+                    var w = word.preferredWidth;
+                    Place(word.rectTransform, x + 58, 0, w, StripHeight);
+                    x += 58 + w;
+                    if (count != "")
+                    {
+                        var n = BattleView.Label("Count", chips, count, size, Color.white, TextAnchor.MiddleLeft);
+                        Place(n.rectTransform, x + 10, 0, n.preferredWidth, StripHeight);
+                        x += 10 + n.preferredWidth;
+                    }
+                    x += gap;
+                }
+                if (x - gap <= chips.rect.width) break;
+            }
+        }
+
+        static void Empty(RectTransform box)
+        {
+            for (int i = box.childCount - 1; i >= 0; i--)
+            {
+                var child = box.GetChild(i).gameObject;
                 child.transform.SetParent(null, false);
                 if (Application.isPlaying) Object.Destroy(child); else Object.DestroyImmediate(child);
             }
+        }
+
+        void Clear()
+        {
+            rows.Clear();
+            Empty(rowsBox);
         }
     }
 }

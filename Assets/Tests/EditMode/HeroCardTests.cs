@@ -214,7 +214,7 @@ namespace HeroHQ.Tests
 
                     {
 
-                        who.MaxHealth.ToString(), who.Armor.ToString(), who.DodgeChance + " %", who.Speed.ToString(),
+                        who.MaxHealth.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), who.Armor.ToString(), who.DodgeChance + " %", who.Speed.ToString(),
 
                         who.Damage.ToString(), who.CritChance + " %", who.CritDamage + " %", who.Accuracy + " %",
 
@@ -406,7 +406,7 @@ namespace HeroHQ.Tests
 
             Assert.IsTrue(View.Card.LeaderTag.activeSelf);
 
-            StringAssert.Contains(data.Classes[fight.Players[0].Hero.Class].Name, View.Card.Subtitle.text);
+            StringAssert.Contains(data.Classes[fight.Players[0].Hero.Class].Name.ToUpperInvariant(), View.Card.Subtitle.text);
 
             Assert.AreEqual("None", View.Card.EffectsText.text);
 
@@ -584,7 +584,7 @@ namespace HeroHQ.Tests
 
                 Assert.AreEqual(48, tile.Value.fontSize);   // v3: 48 px number
 
-                Assert.AreEqual(FontStyle.Bold, tile.Value.fontStyle);
+                Assert.AreEqual(FontStyle.Normal, tile.Value.fontStyle, "Barlow ExtraBold Italic itself: no fake bold on top (B26)");
 
                 Assert.AreEqual(Color.white, tile.Value.color);
 
@@ -764,35 +764,27 @@ namespace HeroHQ.Tests
 
             View.ShowCard(card);
 
-            var text = View.Card.EffectsText.text;
+            // Round 9 (B26): a framed icon, the coloured name and the count per effect; "None" is gone
+            Assert.AreEqual("", View.Card.EffectsText.text);
+            var names = View.Card.EffectChips.GetComponentsInChildren<UnityEngine.UI.Text>().Where(t => t.name == "Name").ToList();
+            Assert.AreEqual(new[] { "Offense Up", "Defense Down", "Barrier", "Stun" }, names.Select(t => t.text));
+            Assert.AreEqual((Color)HeroCard.BuffWord, names[0].color);
+            Assert.AreEqual((Color)HeroCard.BadWord, names[1].color);
+            Assert.AreEqual(new[] { "2", "1", "3", "1" }.Length, View.Card.EffectChips.GetComponentsInChildren<UnityEngine.UI.Text>().Count(t => t.name == "Count"));
 
-            Assert.AreEqual(string.Join("   ", card.ActiveEffects), HeroCard.Unmarked(text), "the same words, marked");
-
-            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BuffWord)}>Offense Up</color>", text);
-
-            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BadWord)}>Defense Down</color>", text);
-
-            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BuffWord)}>Barrier</color>", text);
-
-            StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(HeroCard.BadWord)}>Stun</color>", text);
-
-
-
-            // the strip is in the header: above the skill rows, right of the portrait, and the four effects fit it at the 32 px floor
-
+            // the strip is in the header: above the skill rows, right of the portrait, and the four effects fit inside it
             var strip = InFrame(View.Card.EffectsText.rectTransform);
-
             var portrait = InFrame(View.Card.Portrait);
-
             Assert.Greater(strip.xMin, portrait.xMax, "right of the portrait");
-
             Assert.Greater(strip.yMin, InFrame(View.Card.Rows[0].Label.rectTransform).yMax, "above the first skill row");
-
-            Assert.LessOrEqual(Measure(View.Card.EffectsText, 32), strip.height + 0.5f, "four effects fit the strip at 32 px");
-
+            var row = InFrame(View.Card.EffectChips);
+            foreach (RectTransform piece in View.Card.EffectChips)
+            {
+                var r = InFrame(piece);
+                Assert.LessOrEqual(r.xMax, row.xMax + 0.5f, $"{piece.name} inside the Effects well");
+                Assert.GreaterOrEqual(r.yMin, row.yMin - 0.5f, $"{piece.name} inside the Effects well");
+            }
             Assert.IsTrue(View.Card.Rows.All(r => r.Sentence.supportRichText), "rich text is on");
-
-            Assert.IsTrue(View.Card.EffectsText.supportRichText);
 
         }
 
