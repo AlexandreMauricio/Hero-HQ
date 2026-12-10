@@ -65,12 +65,7 @@ namespace HeroHQ.Screens
         /// </summary>
         public void CoverScreen(Vector2 safeMin, Vector2 safeMax)
         {
-            var size = safeMax - safeMin;
-            if (Shade == null || size.x <= 0 || size.y <= 0) return;
-            var shade = Shade.rectTransform;
-            shade.anchorMin = new Vector2(-safeMin.x / size.x, -safeMin.y / size.y);
-            shade.anchorMax = new Vector2((1 - safeMin.x) / size.x, (1 - safeMin.y) / size.y);
-            shade.offsetMin = shade.offsetMax = Vector2.zero;
+            if (Shade != null) BattleView.CoverScreen(Shade.rectTransform, safeMin, safeMax);
         }
 
         void BuildParts(RectTransform root)

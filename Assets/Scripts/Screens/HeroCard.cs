@@ -212,13 +212,16 @@ namespace HeroHQ.Screens
         readonly List<StatTile> tiles = new List<StatTile>();
         readonly List<(Text, Text)> rows = new List<(Text, Text)>();
 
+        /// <summary>The dark shade behind the card; BattleView stretches it past the safe area to the whole screen (B25).</summary>
+        public Image Dim { get; private set; }
+
         public void Build(RectTransform parent)
         {
             var shade = BattleView.NewRect("Hero card", parent);
             shade.Inset(0);
             Root = shade.gameObject;
             Root.SetActive(false);
-            BattleView.Panel("Dim", shade, new Color(0, 0, 0, 0.83f));   // the field darkens behind the card: the still's 0.62 (sRGB), as 0.83 in the project's linear blending
+            Dim = BattleView.Panel("Dim", shade, new Color(0, 0, 0, 0.83f));   // the field darkens behind the card: the still's 0.62 (sRGB), as 0.83 in the project's linear blending
 
             var box = BattleView.Panel("Frame", shade, BattleView.Blue);
             frame = box.rectTransform;

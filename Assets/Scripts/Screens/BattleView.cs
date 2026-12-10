@@ -192,6 +192,7 @@ namespace HeroHQ.Screens
             Result = ResultPanel.Build(SafeArea);   // a plain child, no sorting of its own: the gear and panel (own Canvas) stay above it
             Result.CoverScreen(SafeArea.anchorMin, SafeArea.anchorMax);
             Card.Build(SafeArea);   // last, so it draws over everything in the safe area
+            CoverScreen(Card.Dim.rectTransform, SafeArea.anchorMin, SafeArea.anchorMax);
             Settings.Build(TopStrip, Canvas.transform);   // P2b-05: both carry their own sorting, so they stay above a cut-in
         }
 
@@ -1555,6 +1556,22 @@ namespace HeroHQ.Screens
             SafeArea.anchorMax = new Vector2(safe.xMax / screen.x, safe.yMax / screen.y);
             SafeArea.offsetMin = SafeArea.offsetMax = Vector2.zero;
             if (Result != null) Result.CoverScreen(SafeArea.anchorMin, SafeArea.anchorMax);
+            if (Card.Dim != null) CoverScreen(Card.Dim.rectTransform, SafeArea.anchorMin, SafeArea.anchorMax);
+        }
+
+        /// <summary>
+        /// Stretches a full-screen shade that lives inside the safe area out to the whole screen, camera hole included
+        /// (bugs B2, B25). The safe area's anchors in the screen are <paramref name="safeMin"/>–<paramref name="safeMax"/>,
+        /// so the shade's anchors are the screen's corners measured in the safe area's own 0–1 units. Shades built on
+        /// the canvas itself (settings, cut-in) already cover the screen and don't need it.
+        /// </summary>
+        public static void CoverScreen(RectTransform shade, Vector2 safeMin, Vector2 safeMax)
+        {
+            var size = safeMax - safeMin;
+            if (size.x <= 0 || size.y <= 0) return;
+            shade.anchorMin = new Vector2(-safeMin.x / size.x, -safeMin.y / size.y);
+            shade.anchorMax = new Vector2((1 - safeMin.x) / size.x, (1 - safeMin.y) / size.y);
+            shade.offsetMin = shade.offsetMax = Vector2.zero;
         }
 
         // A full-width band of the safe area between two heights measured down from the top of the 1080 reference

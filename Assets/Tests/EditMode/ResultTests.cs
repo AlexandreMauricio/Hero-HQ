@@ -183,6 +183,49 @@ namespace HeroHQ.Tests
             Assert.AreEqual(0, View.Result.Shade.transform.GetSiblingIndex(), "the shade is drawn under the word and the panel");
         }
 
+        // Bug B25 (owner's S24 2026-12-09): every full-screen shade covers the camera-hole band too, not only the result's.
+        void FakeCutout() => View.FitSafeArea(new Rect(100, 0, 2340 - 100 - 40, 1080), new Vector2(2340, 1080));
+
+        void AssertCoversScreen(Graphic shade, string what)
+        {
+            Canvas.ForceUpdateCanvases();
+            Vector3[] Corners(RectTransform r) { var c = new Vector3[4]; r.GetWorldCorners(c); return c; }
+            var screenCorners = Corners((RectTransform)View.Canvas.transform);
+            var got = Corners(shade.rectTransform);
+            for (int i = 0; i < 4; i++)
+                Assert.That(Vector3.Distance(screenCorners[i], got[i]), Is.LessThan(0.01f), $"{what}: shade corner {i} on the screen's corner");
+            Assert.Greater(Corners(View.SafeArea)[0].x, screenCorners[0].x + 1, "set-up: the safe area really is smaller");
+        }
+
+        [Test]
+        public void TheHeroCardShade_CoversTheWholeScreen_WhenTheSafeAreaIsSmaller()
+        {
+            FakeCutout();
+            var fight = AtP0();
+            View.ShowCard(HeroCard.Of(fight.Data, fight.Players[0], true));
+            AssertCoversScreen(View.Card.Dim, "hero card");
+            Assert.IsTrue(View.Card.Root.transform.IsChildOf(View.SafeArea), "the card itself stays in the safe area");
+        }
+
+        [Test]
+        public void TheSettingsShade_CoversTheWholeScreen_WhenTheSafeAreaIsSmaller()
+        {
+            FakeCutout();
+            View.Settings.Show(CutInSetting.AlwaysFull);
+            AssertCoversScreen(View.Settings.Shade, "settings");
+        }
+
+        [Test]
+        public void TheCutInDim_CoversTheWholeScreen_WhenTheSafeAreaIsSmaller()
+        {
+            FakeCutout();
+            var fight = AtP0();
+            var who = fight.Players[0];
+            var (background, glow) = BattleScreen.Colours(fight.Data, who.Hero);
+            var cutIn = CutIn.Show(View.Canvas.transform, who, CutInVersion.Full, background, glow, null, null);
+            AssertCoversScreen(cutIn.Dim, "cut-in");
+        }
+
         [Test]
         public void OnlyPlayAgainIsPressable_TheRestOfTheScreenTakesTheTapAndDoesNothing()
         {
