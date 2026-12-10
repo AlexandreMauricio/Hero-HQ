@@ -10,7 +10,7 @@ namespace HeroHQ.Tests
 {
     // Look pass D1d (03 Architecture 11.1; Hero HQ — UI Kit v2): every row of the art source's kit_manifest.md is in its
     // folder with its 9-slice border, PPU 200 and import settings; nothing the manifest lacks; none of the 12 old kit
-    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (95).
+    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (108).
     public class KitArtTests
     {
         const string Manifest = "../HeroHQ-ArtSource/ui/kit_manifest.md";
@@ -38,12 +38,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has95Rows()
+        public void TheManifest_Has108Rows()
         {
             var rows = Rows();
             Assert.AreEqual(47, rows.Count(r => r.Folder.EndsWith("Frames")));   // + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py)
-            Assert.AreEqual(19, rows.Count(r => r.Folder.EndsWith("Kit")));
-            Assert.AreEqual(29, rows.Count(r => r.Folder.EndsWith("Icons")));
+            Assert.AreEqual(21, rows.Count(r => r.Folder.EndsWith("Kit")));   // + B22's two discs
+            Assert.AreEqual(40, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols
         }
 
         [Test]
@@ -78,11 +78,11 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly95_FramesFirst()
+        public void TheBuildersList_HoldsExactly108_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt();
-            Assert.AreEqual(95, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven)");
-            Assert.AreEqual(95, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual(108, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen)");
+            Assert.AreEqual(108, art.Select(s => s.name).Distinct().Count());
             Assert.AreEqual("btn_main", art.Take(47).Single(s => s.name == "btn_main").name);
         }
 

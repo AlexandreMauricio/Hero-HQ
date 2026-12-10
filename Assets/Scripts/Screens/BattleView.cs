@@ -1158,19 +1158,19 @@ namespace HeroHQ.Screens
             switch (e.Kind)
             {
                 case FightEventKind.Damaged:
-                    if (e.Crit) return new FloatingText($"CRIT!\n{e.Amount}", Yellow, 88);
+                    if (e.Crit) return new FloatingText($"<size=52>CRIT!</size>\n{e.Amount}", SkillGold, 88);   // UI Kit B22: gold
                     var soakedWhole = e.Soaked > 0 && e.Soaked >= e.Amount;
-                    return new FloatingText(e.Amount.ToString(), soakedWhole ? LightBlue : Color.white, 64);
+                    return new FloatingText(e.Amount.ToString(), soakedWhole ? LightBlue : Color.white, 72);
                 case FightEventKind.Missed:
                     return new FloatingText("MISS", MissGrey, 64);
                 case FightEventKind.Healed:
-                    return new FloatingText("+" + e.Amount, Green, 64);
+                    return new FloatingText("+" + e.Amount, FloatGreen, 72);
                 case FightEventKind.EffectBlocked:
                     return new FloatingText("WARDED", Color.white, 56);
                 case FightEventKind.CounterAttack:
                     return new FloatingText("COUNTER!", Color.white, 56);
                 case FightEventKind.EffectApplied:
-                    return new FloatingText(SkillText.Words(e.Effect), Effects.IsBad(e.Effect) ? Red : Green, 44);
+                    return new FloatingText(SkillText.Words(e.Effect), Effects.IsBad(e.Effect) ? FloatRed : FloatGreen, 52);
                 default:
                     return null;
             }
@@ -1220,16 +1220,24 @@ namespace HeroHQ.Screens
         static int BarrierOf(Fighter hero) => hero.Effects.FirstOrDefault(e => e.Kind == "barrier")?.Amount ?? 0;
 
         const float NumberWidth = 280;
+        /// <summary>UI Kit B22: floating words in pale green / pale red so they glow on any art (colour backs the word).</summary>
+        public static readonly Color FloatGreen = new Color32(0x96, 0xFF, 0xAA, 0xFF), FloatRed = new Color32(0xFF, 0x96, 0x8C, 0xFF);
+        /// <summary>Where a float starts: 0.6 of the height (the chest) plus 60 px, so it clears the plate row of the hero behind (QA B22-b).</summary>
+        public const float NumberLift = 60;
 
         void FloatNumber(HeroFigure figure, FloatingText number)
         {
-            var label = Label("Number", Field, number.Text, number.Size, number.Color, TextAnchor.MiddleCenter);
-            label.fontStyle = FontStyle.Bold;
-            label.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);   // readable on any box
+            // UI Kit B22: Bangers, a 6 px ink edge all round and a tight drop shadow (2, 4 px, black 60 %).
+            var label = Lettering(Label("Number", Field, number.Text, number.Size, number.Color, TextAnchor.MiddleCenter));
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkEdge(label, 6);
+            var shadow = label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0, 0, 0, 0.6f);
+            shadow.effectDistance = new Vector2(2, -4);
             var rect = label.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
             rect.sizeDelta = new Vector2(NumberWidth, 220);
-            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, 0.6f * figure.Height);   // over the chest
+            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, 0.6f * figure.Height + NumberLift);
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
             floater.rise = 70;
@@ -1635,6 +1643,17 @@ namespace HeroHQ.Screens
 
         /// <summary>Puts a title or button word in the lettering font, Bangers (03 Architecture 11.1 D1b: titles and buttons
         /// keep Bangers, labels and numbers are Barlow). Bangers has no bold, so the style goes back to normal.</summary>
+        /// <summary>A solid ink edge <paramref name="px"/> wide all round (UI Kit B22): two Outline effects, one sideways and
+        /// one up-down, so the copies fill all eight directions (one Outline only draws the four diagonals).</summary>
+        internal static void InkEdge(Text text, float px)
+        {
+            var ink = (Color)HeroFigure.EdgeNavy;
+            var across = text.gameObject.AddComponent<Outline>();
+            across.effectColor = ink; across.effectDistance = new Vector2(px, 0.01f);
+            var updown = text.gameObject.AddComponent<Outline>();
+            updown.effectColor = ink; updown.effectDistance = new Vector2(0.01f, px);
+        }
+
         internal static Text Lettering(Text text)
         {
             if (CutIn.LetteringFont != null) { text.font = CutIn.LetteringFont; text.fontStyle = FontStyle.Normal; }

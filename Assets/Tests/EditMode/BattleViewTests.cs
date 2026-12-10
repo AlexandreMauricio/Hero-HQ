@@ -106,8 +106,8 @@ namespace HeroHQ.Tests
 
                 // The figure's box: 0.38 H wide, feet to head.
                 Near(Rect.MinMaxRect(feet.x - 0.19f * h, feet.y, feet.x + 0.19f * h, feet.y + h), InField(figure.Root), name + " body");
-                // The plate's strip: 132 x 22, centred over the head, its bottom 34 px above the head (B7 option A, 17.3.1).
-                Near(Rect.MinMaxRect(feet.x - 66, feet.y + h + 34, feet.x + 66, feet.y + h + 34 + 22),
+                // The plate's strip: 132 x 28, centred over the head, its bottom 20 px above the head (UI Kit B22).
+                Near(Rect.MinMaxRect(feet.x - 66, feet.y + h + 20, feet.x + 66, feet.y + h + 20 + 28),
                      InField((RectTransform)figure.Plate.transform), name + " plate");
                 // The ring: 0.55 H wide, 0.28 as tall as wide, centred on the feet.
                 var ring = new Vector2(0.55f * h, 0.55f * h * 0.28f);
@@ -180,10 +180,14 @@ namespace HeroHQ.Tests
                     var name = $"{side} {square}";
                     var grow = 16f;                                           // the widest light round a figure (the hold's ring)
                     yield return (name + " figure", Rect.MinMaxRect(feet.x - 0.19f * h - grow, y - h - grow, feet.x + 0.19f * h + grow, y + grow));
-                    // the strip with the crown (outer) and three icons (inner): 28 + 132 + 112 px (B7 option A)
-                    var inner = side == Side.Player ? 1 : -1;
-                    var (l, r) = inner > 0 ? (feet.x - 66 - 28, feet.x + 66 + 112) : (feet.x - 66 - 112, feet.x + 66 + 28);
-                    yield return (name + " plate", Rect.MinMaxRect(l, y - h - 34 - 27, r, y - h - 34 + 5));
+                    // UI Kit B22: the strip and its 3 px backing with the crown at the outer end (28 px), then the icon row above
+                    // it (bar left + 70, three 56 px slots, the last number ending 51 px in; discs 8 px over the bar).
+                    var top = y - h - HeroFigure.PlateGap - HeroFigure.PlateHeight;
+                    var (l, r) = side == Side.Player ? (feet.x - 66 - 28, feet.x + 66 + 3) : (feet.x - 66 - 3, feet.x + 66 + 28);
+                    yield return (name + " plate", Rect.MinMaxRect(l, top - 3, r, y - h - HeroFigure.PlateGap + 3));
+                    var rowLeft = feet.x - 66 + HeroFigure.IconRowLeft;
+                    yield return (name + " plate icons", Rect.MinMaxRect(rowLeft, top - HeroFigure.IconRise - HeroFigure.IconSize,
+                                                                         rowLeft + 2 * HeroFigure.IconPitch + HeroFigure.TurnsRight, top - HeroFigure.IconRise + 2));
                     var ring = new Vector2(0.55f * h, 0.55f * h * 0.28f);
                     yield return (name + " ring", Rect.MinMaxRect(feet.x - ring.x / 2, y - ring.y / 2, feet.x + ring.x / 2, y + ring.y / 2));
                 }
@@ -209,33 +213,38 @@ namespace HeroHQ.Tests
                     var at = $"{what} at {width} x 1080: {screenRect}";
                     Assert.GreaterOrEqual(screenRect.xMin, 90, at + ": in the left safe margin");
                     Assert.LessOrEqual(screenRect.xMax, width - 90, at + ": in the right safe margin");
-                    Assert.GreaterOrEqual(screenRect.yMin, 170, at + ": over the turn bar or the gear (top strip ends at 170)");
+                    // OWNER 2026-12-10 (B22 step 9): a far icon row may reach into the banner zone, but never the turn strip (ends 146).
+                    Assert.GreaterOrEqual(screenRect.yMin, what.EndsWith(" icons") ? 146 : 170, at + ": over the turn bar or the gear");
                     // 17.14.1: the nearest feet stand at y 850, over the band's empty top (the rail's face starts at 960).
                     Assert.LessOrEqual(screenRect.yMax, 880, at + ": over the rail");
                     var banner = new Rect(width / 2 - 248, 170, 496, 70);   // the Banner zone, 170-240
                     // PROPOSAL (2026-12-10, diagonal): the rival's far plates (F1, B1) may sit under the 0.8 s banner, which draws over them.
-                    if (!what.EndsWith(" plate")) Assert.IsFalse(screenRect.Overlaps(banner), at + ": in the banner box");
+                    if (!what.EndsWith(" plate") && !what.EndsWith(" icons")) Assert.IsFalse(screenRect.Overlaps(banner), at + ": in the banner box");
                 }
         }
 
         // How much of a compact plate's Health bar (rows 36–50 down from its top, D1e) no plate drawn after it covers,
         // sampled every pixel. QA finding 1 rewritten for compact plates: a plate never covers a neighbour's Health.
-        // A later plate covers with what it draws (B7 option A): the strip (bar and charge line, 132 x 22), three icons after
-        // the inner end (4 + 3 x 36 px, 32 tall, centred on the strip) and the crown before the outer end (24 + 4 px).
-        static IEnumerable<Rect> Drawn(Rect plate, bool mine)
+        // A later plate covers with what it draws (UI Kit B22): the strip (bar and charge line, 132 x 28), the full icon row
+        // above it (three 56 px slots from bar left + 70, disc bottoms 8 px over the bar) and the crown before the outer end.
+        static IEnumerable<Rect> Drawn(Rect plate, bool mine, bool withIcons = true)
         {
             yield return plate;
-            var icons = HeroFigure.MaxIcons * (HeroFigure.IconSize + HeroFigure.IconGap);
-            var iconY = plate.center.y - HeroFigure.IconSize / 2;
-            yield return new Rect(mine ? plate.xMax : plate.x - icons, iconY, icons, HeroFigure.IconSize);
+            if (withIcons) yield return IconRow(plate);
             var crownW = HeroFigure.CrownSize + HeroFigure.IconGap;
-            yield return new Rect(mine ? plate.x - crownW : plate.xMax, plate.center.y - HeroFigure.CrownSize / 2, crownW, HeroFigure.CrownSize);
+            yield return new Rect(mine ? plate.x - crownW : plate.xMax, plate.y - 2, crownW, HeroFigure.CrownSize);
         }
 
-        static float HealthVisible(Rect plate, IEnumerable<(Rect rect, bool mine)> drawnAfter)
+        // The three slots' box, turns numbers included (each number ends inside its 56 px slot, its foot ~1 px under the disc).
+        static Rect IconRow(Rect plate) => new Rect(plate.x + HeroFigure.IconRowLeft, plate.y - HeroFigure.IconRise - HeroFigure.IconSize,
+                                                     (HeroFigure.MaxIcons - 1) * HeroFigure.IconPitch + HeroFigure.TurnsRight, HeroFigure.IconSize + 2);
+
+        // withIcons false: while a hero steps 30 px in (0.15 s), its icon row may brush a neighbour's bar (B22's row is
+        // above-right, so the rival's step left can reach the hero beside it); the strip and crown still never do.
+        static float HealthVisible(Rect plate, IEnumerable<(Rect rect, bool mine)> drawnAfter, bool withIcons = true)
         {
             var bar = new Rect(plate.x, plate.y + HeroFigure.HealthTop, plate.width, HeroFigure.HealthBottom - HeroFigure.HealthTop);
-            var later = drawnAfter.SelectMany(p => Drawn(p.rect, p.mine)).Where(p => p.Overlaps(bar)).ToList();
+            var later = drawnAfter.SelectMany(p => Drawn(p.rect, p.mine, withIcons)).Where(p => p.Overlaps(bar)).ToList();
             int seen = 0, all = 0;
             for (var y = bar.y + 0.5f; y < bar.yMax; y++)
                 for (var x = plate.x + 0.5f; x < plate.xMax; x++)
@@ -266,7 +275,7 @@ namespace HeroHQ.Tests
                     var y = FieldTop - feet.y;                                // feet, down from the screen's top
                     return (what: $"{team.side} {square}", feet: y, mine: team.side == Side.Player,
                             step: team.side == Side.Player ? HeroFigure.StepPixels : -HeroFigure.StepPixels,
-                            rect: Rect.MinMaxRect(feet.x - 66, y - h - 34 - 22, feet.x + 66, y - h - 34));
+                            rect: Rect.MinMaxRect(feet.x - 66, y - h - HeroFigure.PlateGap - HeroFigure.PlateHeight, feet.x + 66, y - h - HeroFigure.PlateGap));
                 }))
                 .OrderBy(p => p.feet).ToList();
             for (int acting = -1; acting < plates.Count; acting++)
@@ -274,9 +283,14 @@ namespace HeroHQ.Tests
                 var drawn = plates.Select((p, i) => i == acting ? new Rect(p.rect.x + p.step, p.rect.y, p.rect.width, p.rect.height) : p.rect)
                                   .ToList();
                 var who = acting < 0 ? "nobody acting" : plates[acting].what + " acting";
+                // B22's full-ten check: no two icon rows touch (nobody acting; a step lasts 0.15 s).
+                if (acting < 0)
+                    for (int i = 0; i < drawn.Count; i++)
+                        for (int k = i + 1; k < drawn.Count; k++)
+                            if (IconRow(drawn[i]).Overlaps(IconRow(drawn[k]))) covered.Add((0, $"{plates[i].what} and {plates[k].what} at {width}: icon rows touch"));
                 for (int i = 0; i < drawn.Count; i++)
                 {
-                    var visible = HealthVisible(drawn[i], drawn.Skip(i + 1).Select((r, k) => (r, plates[i + 1 + k].mine)));
+                    var visible = HealthVisible(drawn[i], drawn.Skip(i + 1).Select((r, k) => (r, plates[i + 1 + k].mine)), withIcons: acting < 0);
                     if (visible < 1f) covered.Add((visible, $"{plates[i].what}, {who} at {width}: Health bar {visible:P0} visible"));
                 }
             }
@@ -361,20 +375,21 @@ namespace HeroHQ.Tests
                 var plate = InField((RectTransform)figure.Plate.transform);
                 float Top(RectTransform r) => plate.yMax - InField(r).yMax;      // px down from the plate's top
                 float Bottom(RectTransform r) => plate.yMax - InField(r).yMin;
-                Assert.AreEqual(new Vector2(132, 22), plate.size, "one 22 px strip (B7 option A)");
+                Assert.AreEqual(new Vector2(132, 28), plate.size, "one 28 px strip (UI Kit B22)");
                 Assert.AreEqual(0, Top(figure.HealthRow), 0.01f, "the Health bar on top");
-                Assert.AreEqual(14, Bottom(figure.HealthRow), 0.01f, "Health bar 14 px tall");
-                Assert.AreEqual(16, Top((RectTransform)figure.ChargeFill.parent), 0.01f, "a 2 px gap, then the charge line");
-                Assert.AreEqual(22, Bottom((RectTransform)figure.ChargeFill.parent), 0.01f, "6 px tall");
+                Assert.AreEqual(20, Bottom(figure.HealthRow), 0.01f, "Health bar 20 px tall (B22)");
+                Assert.AreEqual(22, Top((RectTransform)figure.ChargeFill.parent), 0.01f, "a 2 px gap, then the charge line");
+                Assert.AreEqual(28, Bottom((RectTransform)figure.ChargeFill.parent), 0.01f, "6 px tall");
                 Assert.AreEqual(0, figure.Plate.GetComponentsInChildren<UnityEngine.UI.Text>(true).Length, "no words on the plate");
                 var cells = figure.HealthFill.Cast<RectTransform>().ToList();
                 Assert.AreEqual(10, cells.Count, "ten cells");
-                Assert.AreEqual(new Vector2(12, 12), InField(cells[0]).size, "12 px wide, 1 px in from the bar's top and bottom");
+                Assert.AreEqual(11.4f, InField(cells[0]).width, 0.01f, "B22: ten cells with 2 px gaps fill the 132 px bar");
+                Assert.AreEqual(18, InField(cells[0]).height, 0.01f, "1 px in from the bar's top and bottom");
                 var crown = InField((RectTransform)figure.Crown.transform);
                 Assert.AreEqual(new Vector2(24, 24), crown.size, "crown 24 px");
                 var mine = hero.Side == Side.Player;
                 Assert.AreEqual(4, mine ? plate.xMin - crown.xMax : crown.xMin - plate.xMax, 0.01f, "before the outer end, 4 px gap");
-                Assert.AreEqual(plate.center.y, crown.center.y, 0.01f, "centred on the strip");
+                Assert.AreEqual(plate.yMax + 2, crown.yMax, 0.01f, "its top 2 px above the bar (B22)");
                 Assert.IsFalse(figure.Crown.activeSelf, "no crown unless told");
             }
             view.ShowLeaders("p0", "e2");
@@ -518,7 +533,7 @@ namespace HeroHQ.Tests
         static string Shape(HeroFigure.Icon icon) => icon.Frame.sprite.texture.name;
 
         [Test]
-        public void EffectIcons_ShowTheMark_NoTurnsLeft_BuffsRoundGreen_BadOnesSpikedRed()
+        public void EffectIcons_ShowTheMark_AndTurnsLeft_BuffsRoundGreen_BadOnesSpikedRed()
         {
             var fight = TestFight();
             Show(fight);
@@ -527,8 +542,15 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEqual(new[] { "offense_up", "defense_down", "stun" }, figure.Icons.Select(i => i.Kind));
             CollectionAssert.AreEqual(new[] { false, true, true }, figure.Icons.Select(i => i.Bad));
             CollectionAssert.AreEqual(new[] { "A+", "D-", "S" }, figure.Icons.Select(i => i.Mark.text), "the short marks of EffectLook");
-            Assert.IsFalse(figure.Plate.GetComponentsInChildren<UnityEngine.UI.Text>().Any(t => char.IsDigit(t.text.FirstOrDefault())),
-                           "no turns-left digit on the plate (OWNER 2026-12-04 Q2: the hero card has them)");
+            // UI Kit B22 (OWNER 2026-12-10, replaces "digits only in the hero card"): the turns left on the plate, as the card counts them.
+            var turnsStarted = fight.Players[0].TurnsStarted;
+            CollectionAssert.AreEqual(fight.Players[0].Effects.Select(e => HeroCard.EffectChip(e, turnsStarted).Count).Select(c => c.Length > 0 ? c : null),
+                                      figure.Icons.Select(i => i.Turns?.text));
+            foreach (var turns in figure.Icons.Where(i => i.Turns != null).Select(i => i.Turns))
+            {
+                Assert.AreEqual(32, turns.fontSize, "the 17.1 tag floor");
+                Assert.AreEqual(2, turns.GetComponents<UnityEngine.UI.Outline>().Length, "a 3 px ink edge all round");
+            }
             Assert.AreEqual(BattleView.Green, figure.Icons[0].Frame.color, "buff: green");
             StringAssert.Contains("Rounded", Shape(figure.Icons[0]), "buff: a rounded frame");
             Assert.AreEqual(BattleView.Red, figure.Icons[1].Frame.color, "bad effect: red");
@@ -567,10 +589,10 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void EffectIcons_Are40PixelsFourApart_AfterTheBarsInnerEnd_CentredOnTheStrip()
+        public void EffectIcons_Are40Pixels56Apart_AboveTheBar_RightOfItsMiddle()
         {
-            // B7 option A (17.3.1): up to three 32 px slots, 4 px apart, starting 4 px after the bar's inner end (right on
-            // yours, left on the rival's), centred on the 22 px strip; never under the crown.
+            // UI Kit B22 (OWNER 2026-12-10, replaces B7): up to three 40 px slots, 56 px pitch, disc bottoms 8 px above the bar,
+            // the row's left at bar left + 70, both sides; slot 0 at the outer end (yours leftmost, the rival's rightmost).
             var fight = TestFight();
             Show(fight);
             var figure = WithEffects(fight, ("offense_up", 2), ("defense_up", 2), ("taunt", 2), ("ward", 2), ("counter", 2), ("stun", 1));
@@ -582,26 +604,29 @@ namespace HeroHQ.Tests
             var crown = InField((RectTransform)figure.Crown.transform);
             foreach (var icon in icons)
             {
-                Assert.AreEqual(new Vector2(40, 40), icon.size, "B22, 17.14.1: 40 x 40");
-                Assert.AreEqual(plate.center.y, icon.center.y, 1e-3, "centred on the strip");
+                Assert.AreEqual(new Vector2(40, 40), icon.size, "B22: 40 x 40");
+                Assert.AreEqual(plate.yMax + 8, icon.yMin, 1e-3, "8 px above the bar");
                 Assert.IsFalse(icon.Overlaps(crown), "an icon under the crown");
                 Assert.IsFalse(icon.Overlaps(plate), "an icon over the bar");
             }
-            Assert.AreEqual(plate.xMax + 4, icons[0].xMin, 1e-3, "yours: 4 px after the right (inner) end");
-            for (int i = 1; i < icons.Count; i++)
-                Assert.AreEqual(4f, icons[i].xMin - icons[i - 1].xMax, 1e-3, "4 px apart");
+            for (int i = 0; i < icons.Count; i++)
+                Assert.AreEqual(plate.xMin + 70 + i * 56, icons[i].xMin, 1e-3, "yours: slot 0 leftmost, 56 apart");
+            Assert.AreEqual(plate.yMax + 2, crown.yMax, 1e-3, "the crown's top 2 px above the bar");
 
             var rival = view.Figures[fight.Enemies[0]];
             Effects.Apply(fight.Enemies[0], "ward", 2);
+            Effects.Apply(fight.Enemies[0], "taunt", 2);
             rival.ShowEffects(fight.Enemies[0].Effects, 0);
-            Assert.AreEqual(InField((RectTransform)rival.Plate.transform).xMin - 4, InField(rival.Icons[0].Rect).xMax, 1e-3, "the rival's: 4 px before the left (inner) end");
+            var rivalPlate = InField((RectTransform)rival.Plate.transform);
+            Assert.AreEqual(rivalPlate.xMin + 70 + 56, InField(rival.Icons[0].Rect).xMin, 1e-3, "the rival's slot 0 is the rightmost");
+            Assert.AreEqual(rivalPlate.xMin + 70, InField(rival.Icons[1].Rect).xMin, 1e-3, "the row still starts at bar left + 70");
         }
 
         [Test]
-        public void TheCoverShield_IsEffectSlotZero_InASteelFrame_AndTheEffectsMoveOneAlong()
+        public void TheCoverShield_IsEffectSlotZero_InASlateDisc_AndTheEffectsMoveOneAlong()
         {
-            // B14 option B (OWNER 2026-12-08, UI Kit "Cover shield"): slot 0 of the effect row, 32 x 32, the steel-tinted buff
-            // frame; other effects one slot along; still three slots at most (shield + "+N" past one effect).
+            // B14 option B (OWNER 2026-12-08): slot 0 of the effect row (B22: a slate disc), other effects one slot along;
+            // still three slots at most (shield + "+N" past one effect).
             var fight = TestFight();
             Show(fight);
             var figure = WithEffects(fight, ("offense_up", 2), ("defense_up", 2), ("taunt", 2), ("ward", 2));
@@ -609,16 +634,16 @@ namespace HeroHQ.Tests
             var plate = InField((RectTransform)figure.Plate.transform);
             var shield = InField((RectTransform)figure.Shield.transform);
             Assert.AreEqual(new Vector2(40, 40), shield.size);
-            Assert.AreEqual(plate.xMax + 4, shield.xMin, 1e-3, "slot 0: 4 px after the bar's inner end");
-            Assert.AreEqual(plate.center.y, shield.center.y, 1e-3, "centred on the strip");
+            Assert.AreEqual(plate.xMin + 70, shield.xMin, 1e-3, "slot 0: the row's first slot");
+            Assert.AreEqual(plate.yMax + 8, shield.yMin, 1e-3, "8 px above the bar");
             Assert.AreEqual(2, figure.Icons.Count, "shield + two slots");
-            Assert.AreEqual(4f, InField(figure.Icons[0].Rect).xMin - shield.xMax, 1e-3, "the first effect is one slot along");
+            Assert.AreEqual(56f, InField(figure.Icons[0].Rect).xMin - shield.xMin, 1e-3, "the first effect is one slot along");
             Assert.IsTrue(figure.Icons[1].IsMore);
             Assert.AreEqual("+3", figure.Icons[1].Mark.text, "one effect shown, three more");
 
             figure.ShowShield(false);
             Assert.AreEqual(3, figure.Icons.Count, "uncovered: the three slots are the effects' again");
-            Assert.AreEqual(plate.xMax + 4, InField(figure.Icons[0].Rect).xMin, 1e-3);
+            Assert.AreEqual(plate.xMin + 70, InField(figure.Icons[0].Rect).xMin, 1e-3);
         }
 
         [Test]
@@ -642,8 +667,8 @@ namespace HeroHQ.Tests
         [Test]
         public void S12_EveryFieldText_IsAtLeast32Px_ButThePlusN_At24()
         {
-            // D1e: the compact plate has no words; what text is left on the field is the hit chip (32 px) and the "+N" on
-            // the third icon (24 px, OWNER 2026-12-04 Q1).
+            // D1e: the compact plate has no words; what text is left on the field is the hit chip (32 px), the turns numbers
+            // (32 px, B22) and the "+N" on the third icon (24 px, OWNER 2026-12-04 Q1).
             var fight = TestFight("F1 F3 F5 B2 B4".Split(' '), "F2 F4 B1 B3 B5".Split(' '));
             Show(fight);
             foreach (var hero in fight.Players.Concat(fight.Enemies))
@@ -657,7 +682,7 @@ namespace HeroHQ.Tests
 
             var texts = view.Field.GetComponentsInChildren<UnityEngine.UI.Text>(true)
                 .Where(t => t.name != "Initial" && !string.IsNullOrEmpty(t.text) && !IsIconMark(t)).ToList();
-            Assert.AreEqual(20, texts.Count, "set-up: ten hit chips and ten +N");
+            Assert.AreEqual(35, texts.Count, "set-up: ten hit chips, ten +N and the turns numbers beside the shown effects (B22)");
             foreach (var text in texts)
             {
                 var smallest = text.resizeTextForBestFit ? text.resizeTextMinSize : text.fontSize;
@@ -803,7 +828,7 @@ namespace HeroHQ.Tests
             var fight = TestFight();
             Show(fight);
             fight.AdvanceToChoice();
-            Effects.Apply(fight.Enemies[0], "stun", 1);          // e0 (Speed 110) acts soon: its turn is skipped
+            Effects.Apply(fight.Enemies[0], "taunt", 2);          // e0 (Speed 110) acts soon: its turn is skipped
             var length = (int)fight.Data.Tuning["turn_bar_length"];
             var predicted = fight.PredictTurns(length);
             Assume.That(predicted.Any(t => t.Skipped), "the test needs a skipped turn in the bar");
@@ -896,16 +921,16 @@ namespace HeroHQ.Tests
         {
             var who = TestFight().Players[0];
             // 17.6: white 64 damage; CRIT! yellow and bigger; MISS grey; + green; Barrier soak blue; WARDED; COUNTER!.
-            AssertNumber(Event(FightEventKind.Damaged, who, amount: 182), "182", Color.white, 64, "a hit");
-            AssertNumber(Event(FightEventKind.Damaged, who, amount: 182, crit: true), "CRIT!\n182", BattleView.Yellow, 88, "a critical hit");
-            AssertNumber(Event(FightEventKind.Damaged, who, amount: 100, soaked: 100), "100", BattleView.LightBlue, 64, "all of it soaked by a Barrier");
-            AssertNumber(Event(FightEventKind.Damaged, who, amount: 150, soaked: 100), "150", Color.white, 64, "partly soaked: the Health bar shows the rest");
+            AssertNumber(Event(FightEventKind.Damaged, who, amount: 182), "182", Color.white, 72, "a hit");
+            AssertNumber(Event(FightEventKind.Damaged, who, amount: 182, crit: true), "<size=52>CRIT!</size>\n182", BattleView.SkillGold, 88, "a critical hit");
+            AssertNumber(Event(FightEventKind.Damaged, who, amount: 100, soaked: 100), "100", BattleView.LightBlue, 72, "all of it soaked by a Barrier");
+            AssertNumber(Event(FightEventKind.Damaged, who, amount: 150, soaked: 100), "150", Color.white, 72, "partly soaked: the Health bar shows the rest");
             AssertNumber(Event(FightEventKind.Missed, who), "MISS", BattleView.MissGrey, 64, "a miss");
-            AssertNumber(Event(FightEventKind.Healed, who, amount: 120), "+120", BattleView.Green, 64, "a heal");
+            AssertNumber(Event(FightEventKind.Healed, who, amount: 120), "+120", BattleView.FloatGreen, 72, "a heal");
             AssertNumber(Event(FightEventKind.EffectBlocked, who, "stun"), "WARDED", Color.white, 56, "a Ward stopping an effect");
             AssertNumber(Event(FightEventKind.CounterAttack, who), "COUNTER!", Color.white, 56, "a counter-attack");
-            AssertNumber(Event(FightEventKind.EffectApplied, who, "offense_up"), "Offense Up", BattleView.Green, 44, "a buff put on (reading R26)");
-            AssertNumber(Event(FightEventKind.EffectApplied, who, "defense_down"), "Defense Down", BattleView.Red, 44, "a bad effect put on (reading R26)");
+            AssertNumber(Event(FightEventKind.EffectApplied, who, "offense_up"), "Offense Up", BattleView.FloatGreen, 52, "a buff put on (reading R26)");
+            AssertNumber(Event(FightEventKind.EffectApplied, who, "defense_down"), "Defense Down", BattleView.FloatRed, 52, "a bad effect put on (reading R26)");
         }
 
         [Test]

@@ -24,17 +24,22 @@ namespace HeroHQ.Screens
         /// <summary>A figure is 330 x scale tall (17.3.1) and its body box 0.38 of that wide.</summary>
         public const float BaseHeight = 330, BodyShare = 0.38f;
         /// <summary>The compact plate (02 GDD 17.3.1, OWNER 2026-12-04 "B: compact bars"; D1e): no box, no words, one size near
-        /// and far, 132 x 58 with its bottom (the charge line's) 34 px above the head.</summary>
-        public const float PlateWidth = 132, PlateHeight = 22, PlateGap = 34;
-        /// <summary>Plate rows, down from its top: Health bar 0–14, 2 px gap, charge line 16–22; the effect icons sit beside it, centred on the strip.</summary>
-        public const float HealthTop = 0, HealthBottom = 14, ChargeTop = 16, ChargeBottom = 22;
-        /// <summary>The Health bar's ten cells, 12 x 14 with 1 px gaps (a cell is 10 % of max Health).</summary>
+        /// and far, 132 x 28 with its bottom (the charge line's) 20 px above the head (UI Kit B22, OWNER 2026-12-10).</summary>
+        public const float PlateWidth = 132, PlateHeight = 28, PlateGap = 20;
+        /// <summary>Plate rows, down from its top: Health bar 0–20, 2 px gap, charge line 22–28 (B22); a dark backing 3 px round both.</summary>
+        public const float HealthTop = 0, HealthBottom = 20, ChargeTop = 22, ChargeBottom = 28, BackingPad = 3;
+        /// <summary>The Health bar's ten cells, 2 px dark gaps (a cell is 10 % of max Health; B22).</summary>
         public const int Cells = 10;
-        public const float CellWidth = 12, CellGap = 1;
+        public const float CellGap = 2, CellWidth = (PlateWidth - (Cells - 1) * CellGap) / Cells;
         /// <summary>The "+N" on the third icon: white bold, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
         public const int TextSize = 32, MoreSize = 24;
-        /// <summary>The effect icons (three slots of 40 px (B22, 17.14.1), 4 px apart, after the bar.s inner end, B7 option A), the crown (24 px) and the hit chip.</summary>
-        public const float IconSize = 40, IconGap = 4, CrownSize = 24, HitChipWidth = 156, HitChipHeight = 38;
+        /// <summary>The crown's gap to the bar (4 px), its size (24) and the hit chip.</summary>
+        public const float IconGap = 4, CrownSize = 24, HitChipWidth = 156, HitChipHeight = 38;
+        /// <summary>
+        /// UI Kit B22 (OWNER 2026-12-10): 40 px coloured discs on a 44 px ink edge, a 32 px white symbol, the turns number at the
+        /// slot's right; slots 56 px apart in a row above the bar (disc bottoms 8 px over it), its left edge at bar left + 70.
+        /// </summary>
+        public const float IconSize = 40, IconEdge = 44, SymbolSize = 32, IconPitch = 56, IconRowLeft = 70, IconRise = 8, TurnsRight = 51;
         /// <summary>Three slots; with four or more effects the third reads "+N" (17.3.1).</summary>
         public const int MaxIcons = 3;
         /// <summary>The shield sticker's size; where it and the hit chip sit, as a share of the height above the feet (17.3.1).</summary>
@@ -84,6 +89,8 @@ namespace HeroHQ.Screens
             public Image Frame;
             /// <summary>The short mark, or "+N" on the last slot.</summary>
             public Text Mark;
+            /// <summary>The turns left (B22), or null when the effect has no end.</summary>
+            public Text Turns;
             public bool Bad;
             public bool IsMore => Kind == null;
         }
@@ -91,8 +98,13 @@ namespace HeroHQ.Screens
         readonly RectTransform iconRow;
         readonly List<Icon> icons = new List<Icon>();
         IReadOnlyList<Effect> shownEffects;
-        /// <summary>The steel tint of the cover shield's frame (UI Kit B14: 150, 175, 225).</summary>
+        int shownTurns;
+        /// <summary>The steel tint of the cover shield's frame without the B22 discs (UI Kit B14: 150, 175, 225).</summary>
         public static readonly Color ShieldSteel = new Color32(150, 175, 225, 255);
+        /// <summary>B22 disc tints: buff green, harmful red, cover slate; the ink edge under each disc.</summary>
+        public static readonly Color DiscGreen = new Color32(0x34, 0xBE, 0x54, 0xFF), DiscRed = new Color32(0xE2, 0x30, 0x38, 0xFF),
+                                     DiscSlate = new Color32(0x54, 0x66, 0x8E, 0xFF), DiscInk = new Color32(0x0A, 0x10, 0x22, 0xE6);
+        RectTransform shieldRect;
         readonly List<(Image image, Color colour)> painted = new List<(Image, Color)>();   // the figure's pieces, for dimming
         readonly Image chargeLine;
         readonly Pulse readyGlow;
@@ -183,22 +195,29 @@ namespace HeroHQ.Screens
 
             // The Health bar: the trough (lost Health shows dark), then ten cells in the side colour. The cells sit in a box
             // that spans 0 → Health and clips them, so the last cell drains part-way (exact, not stepped).
+            var backing = BattleView.Panel("Backing", plate, new Color32(0x04, 0x08, 0x14, 214), BattleView.Rounded);
+            backing.type = Image.Type.Sliced;
+            backing.rectTransform.Inset(-BackingPad);
             var health = BattleView.Kit("Health bar", plate, "bar_trough", 0, BattleView.Track).rectTransform;
             health.Band(HealthTop, HealthBottom, left: 0, right: 0);
             HealthFill = BattleView.NewRect("Health", health);
             HealthFill.gameObject.AddComponent<RectMask2D>();
-            var barWidth = Cells * CellWidth + (Cells - 1) * CellGap;
-            var pad = (PlateWidth - barWidth) / 2;
+            // B22: each cell a small tube: the side colour, a top light (28 % of the height) and a bottom shade (22 %).
+            var tubeLight = Color.Lerp(side, Color.white, 0.55f); tubeLight.a = 0.8f;
+            var tubeShade = side * 0.55f; tubeShade.a = 1;
             for (int i = 0; i < Cells; i++)
             {
-                var cell = BattleView.Panel("Cell " + (i + 1), HealthFill, side, BattleView.Ui("bar_fill"));
-                if (cell.sprite != null) cell.color = side;
+                var cell = BattleView.Panel("Cell " + (i + 1), HealthFill, side);
                 var r = cell.rectTransform;
                 r.anchorMin = new Vector2(0, 0);
                 r.anchorMax = new Vector2(0, 1);
                 r.pivot = new Vector2(0, 0.5f);
                 r.sizeDelta = new Vector2(CellWidth, -2);
-                r.anchoredPosition = new Vector2(pad + i * (CellWidth + CellGap), 0);
+                r.anchoredPosition = new Vector2(i * (CellWidth + CellGap), 0);
+                var top = BattleView.Panel("Light", r, tubeLight).rectTransform;
+                top.anchorMin = new Vector2(0, 0.72f); top.anchorMax = Vector2.one; top.offsetMin = top.offsetMax = Vector2.zero;
+                var bottom = BattleView.Panel("Shade", r, tubeShade).rectTransform;
+                bottom.anchorMin = Vector2.zero; bottom.anchorMax = new Vector2(1, 0.22f); bottom.offsetMin = bottom.offsetMax = Vector2.zero;
             }
             BarrierFill = BattleView.Panel("Barrier", health, BattleView.LightBlue).rectTransform;
             HealthRow = health;
@@ -217,35 +236,31 @@ namespace HeroHQ.Screens
             // icon row's free inner corner, so it never covers an icon. Off unless told.
             var crown = BattleView.Panel("Crown", plate, BattleView.Gold, BattleView.Ui("crown") ?? BattleView.Spiked);
             if (BattleView.Ui("crown") != null) crown.color = Color.white;
-            // B7 option A (OWNER 2026-12-04): before the bar's outer end, 4 px gap, centred on the strip.
-            crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(mine ? 0 : 1, 0.5f);
-            crown.rectTransform.pivot = new Vector2(mine ? 1 : 0, 0.5f);
+            // Before the bar's outer end, 4 px gap (B7 option A), its top 2 px above the bar (B22).
+            crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(mine ? 0 : 1, 1);
+            crown.rectTransform.pivot = new Vector2(mine ? 1 : 0, 1);
             crown.rectTransform.sizeDelta = new Vector2(CrownSize, CrownSize);
-            crown.rectTransform.anchoredPosition = new Vector2(mine ? -IconGap : IconGap, 0);
+            crown.rectTransform.anchoredPosition = new Vector2(mine ? -IconGap : IconGap, 2);   // B22: its top 2 px above the bar
             Crown = crown.gameObject;
             Crown.SetActive(false);
 
-            iconRow = BattleView.NewRect("Effect icons", plate);
-            // B7 option A: the icons sit after the bar's inner end (right on yours), centred on the strip.
-            iconRow.anchorMin = new Vector2(mine ? 1 : 0, 0);
-            iconRow.anchorMax = new Vector2(mine ? 1 : 0, 1);
-            iconRow.pivot = new Vector2(mine ? 0 : 1, 0.5f);
-            iconRow.sizeDelta = Vector2.zero;
-            iconRow.anchoredPosition = Vector2.zero;
+            // B22 (OWNER 2026-12-10, replaces B7): the icons sit above the bar, from just right of its middle, both sides alike.
+            iconRow = IconRow("Effect icons", plate);
 
-            // B14 option B (OWNER 2026-12-08, UI Kit "Cover shield"): a covered hero's shield is the first effect icon, in the
-            // round buff frame tinted steel (cover is not a buff), the kit's cover_shield inside. Its own row so ShowEffects keeps it.
-            var shieldRow = BattleView.NewRect("Cover shield row", plate);
-            shieldRow.anchorMin = iconRow.anchorMin; shieldRow.anchorMax = iconRow.anchorMax; shieldRow.pivot = iconRow.pivot;
-            shieldRow.sizeDelta = Vector2.zero;
-            var shieldRect = BattleView.NewRect("Shield", shieldRow);
+            // B14 option B (OWNER 2026-12-08, UI Kit "Cover shield"): a covered hero's shield is effect slot 0, in the round
+            // disc tinted slate (B22; cover is not a buff), the white shield inside. Its own row so ShowEffects keeps it.
+            shieldRect = BattleView.NewRect("Shield", IconRow("Cover shield row", plate));
             Place(shieldRect, 0);
-            var steelFrame = BattleView.Ui("fx_frame_buff");
-            var shieldFrame = BattleView.Panel("Frame", shieldRect, steelFrame != null ? ShieldSteel : BattleView.ShieldColor, steelFrame ?? BattleView.Rounded);
-            if (steelFrame == null) shieldFrame.type = Image.Type.Sliced;
-            var shieldPicture = BattleView.Panel("Picture", shieldRect, Color.white, BattleView.Ui("cover_shield") ?? BattleView.ShieldShape);
-            shieldPicture.preserveAspect = true;
-            shieldPicture.rectTransform.Inset(5);
+            var disc = BattleView.Ui("fx_disc_buff");
+            if (disc != null) Disc(shieldRect, disc, DiscSlate, BattleView.Ui("shield_w"));
+            else
+            {
+                var shieldFrame = BattleView.Panel("Frame", shieldRect, BattleView.ShieldColor, BattleView.Rounded);
+                shieldFrame.type = Image.Type.Sliced;
+                var shieldPicture = BattleView.Panel("Picture", shieldRect, Color.white, BattleView.ShieldShape);
+                shieldPicture.preserveAspect = true;
+                shieldPicture.rectTransform.Inset(5);
+            }
             Shield = shieldRect.gameObject;
             Shield.SetActive(false);
 
@@ -452,14 +467,15 @@ namespace HeroHQ.Screens
         public void ShowCrown(bool leader) => Crown.SetActive(leader);
 
         /// <summary>
-        /// The effect icons (02 GDD 17.3.1, D1e), in the order the effects were put on, after the bar.s inner end (B7 option A): the kit's
-        /// rounded green frame for a buff, spiked red for a bad effect (a shape, not only a colour), the effect's picture inside.
-        /// Up to three slots; with four or more effects the third reads "+N" (24 px, OWNER 2026-12-04), N being the effects
-        /// not shown. No turns-left digit on the plate (OWNER 2026-12-04): the hero card has the turns and the words.
+        /// The effect icons (02 GDD 17.3.1; UI Kit B22, OWNER 2026-12-10), in the order the effects were put on, above the bar:
+        /// a green round disc for a buff, a red spiked one for a bad effect (a shape, not only a colour), the white symbol
+        /// inside and the turns left at the slot's right (none for an effect with no end). Slot 0 is at the outer end. Up to
+        /// three slots; with four or more effects the third reads "+N" (24 px, OWNER 2026-12-04), N being the effects not shown.
         /// </summary>
         public void ShowEffects(IReadOnlyList<Effect> effects, int turnsStarted)
         {
             shownEffects = effects;
+            shownTurns = turnsStarted;
             BattleView.Clear(iconRow);
             icons.Clear();
             // B14: the cover shield takes slot 0; the row still shows three at most (shield + two effects).
@@ -468,50 +484,81 @@ namespace HeroHQ.Screens
             var overflow = effects.Count > room;
             var shown = overflow ? room - 1 : effects.Count;
             var slots = shown + (overflow ? 1 : 0);
+            var count = slots + first;
+            if (first == 1) Place(shieldRect, Position(0, count));
 
             for (int i = 0; i < slots; i++)
             {
-                var fromOuter = (i + first) * (IconSize + IconGap);
-                icons.Add(i < shown ? EffectIcon(effects[i], fromOuter) : MoreIcon(effects.Count - shown, fromOuter));
+                var at = Position(i + first, count);
+                icons.Add(i < shown ? EffectIcon(effects[i], turnsStarted, at) : MoreIcon(effects.Count - shown, at));
             }
         }
 
-        Icon EffectIcon(Effect effect, float fromOuter)
+        // Slot k of n, in pitches from the row's left: yours count from the left (outer end), the rival's from the right.
+        int Position(int k, int n) => facing > 0 ? k : n - 1 - k;
+
+        Icon EffectIcon(Effect effect, int turnsStarted, int at)
         {
             var look = EffectLook.For(effect.Kind);
             var rect = BattleView.NewRect(effect.Kind, iconRow);
-            Place(rect, fromOuter);
+            Place(rect, at);
 
-            // The kit's frame when loaded; without it (tests), the code-drawn rounded / spiked shapes in green / red.
-            var kitFrame = BattleView.Ui(look.Bad ? "fx_frame_bad" : "fx_frame_buff");
-            var frame = BattleView.Panel("Frame", rect, kitFrame != null ? Color.white : look.Bad ? BattleView.Red : BattleView.Green,
-                                         kitFrame ?? (look.Bad ? BattleView.Spiked : BattleView.Rounded));
-            if (kitFrame == null && !look.Bad) frame.type = Image.Type.Sliced;
-
-            // The effect's picture (fx_<kind>); without the kit, its short mark in letters.
-            var picture = BattleView.Ui("fx_" + effect.Kind);
+            // The kit's disc when loaded; without it (tests), the code-drawn rounded / spiked shapes in green / red and a mark.
+            var disc = BattleView.Ui(look.Bad ? "fx_disc_bad" : "fx_disc_buff");
+            Image frame;
             Text mark = null;
-            if (picture != null)
-            {
-                var image = BattleView.Panel("Picture", rect, Color.white, picture);
-                image.preserveAspect = true;
-                image.rectTransform.Inset(5);
-            }
+            if (disc != null)
+                frame = Disc(rect, disc, look.Bad ? DiscRed : DiscGreen, BattleView.Ui("fx_" + effect.Kind + "_w"));
             else
             {
+                frame = BattleView.Panel("Frame", rect, look.Bad ? BattleView.Red : BattleView.Green, look.Bad ? BattleView.Spiked : BattleView.Rounded);
+                if (!look.Bad) frame.type = Image.Type.Sliced;
                 var inside = BattleView.Panel("Inside", rect, BattleView.Body, BattleView.Rounded);
                 inside.rectTransform.Inset(look.Bad ? 7 : 3);
                 if (!look.Bad) inside.type = Image.Type.Sliced;
                 mark = BattleView.Label("Mark", rect, look.Mark, MarkSize, Color.white, TextAnchor.MiddleCenter);
                 mark.fontStyle = FontStyle.Bold;
             }
-            return new Icon { Kind = effect.Kind, Rect = rect, Frame = frame, Mark = mark, Bad = look.Bad };
+
+            // The turns left, 32 px white with a 3 px ink edge, its right at the slot's x + 51, its foot on the disc's bottom.
+            var turns = HeroCard.EffectChip(effect, turnsStarted).Count;
+            Text number = null;
+            if (turns.Length > 0)
+            {
+                number = BattleView.Label("Turns", rect, turns, TextSize, Color.white, TextAnchor.LowerRight);
+                number.horizontalOverflow = HorizontalWrapMode.Overflow;
+                number.verticalOverflow = VerticalWrapMode.Overflow;
+                var r = number.rectTransform;
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 0);
+                r.sizeDelta = new Vector2(TurnsRight, TextSize);
+                r.anchoredPosition = new Vector2(0, -TurnsDrop);
+                BattleView.InkEdge(number, 3);
+            }
+            return new Icon { Kind = effect.Kind, Rect = rect, Frame = frame, Mark = mark, Turns = number, Bad = look.Bad };
         }
 
-        Icon MoreIcon(int more, float fromOuter)
+        /// <summary>How far the turns label's box sits below the disc, so the digits' foot lands about 1 px under it (Barlow's descent).</summary>
+        public const float TurnsDrop = 6;
+
+        // A B22 disc: the ink edge (the disc drawn 44 px, ink), the disc tinted, the white symbol 32 px in the middle.
+        static Image Disc(RectTransform rect, Sprite disc, Color tint, Sprite symbol)
+        {
+            var edge = BattleView.Panel("Edge", rect, DiscInk, disc);
+            edge.rectTransform.Inset(-(IconEdge - IconSize) / 2);
+            var frame = BattleView.Panel("Frame", rect, tint, disc);
+            if (symbol != null)
+            {
+                var picture = BattleView.Panel("Picture", rect, Color.white, symbol);
+                picture.preserveAspect = true;
+                picture.rectTransform.Inset((IconSize - SymbolSize) / 2);
+            }
+            return frame;
+        }
+
+        Icon MoreIcon(int more, int at)
         {
             var rect = BattleView.NewRect("More", iconRow);
-            Place(rect, fromOuter);
+            Place(rect, at);
             var frame = BattleView.Panel("Frame", rect, BattleView.Body, BattleView.Rounded);   // a dark chip
             frame.type = Image.Type.Sliced;
             var mark = BattleView.Label("Mark", rect, "+" + more, MoreSize, Color.white, TextAnchor.MiddleCenter);
@@ -520,15 +567,23 @@ namespace HeroHQ.Screens
             return new Icon { Rect = rect, Frame = frame, Mark = mark };
         }
 
-        // An icon IconSize square, centred on the strip, fromOuter px past the first slot, outward from the bar.s inner end.
-        void Place(RectTransform rect, float fromOuter)
+        // The row: a point above the plate's top-left, 70 px in and 8 px up (B22); slots go right from it.
+        static RectTransform IconRow(string name, RectTransform plate)
         {
-            // fromOuter counts from the bar's inner end (B7 option A): the first icon 4 px after the bar, then outward.
-            var start = facing > 0 ? 0f : 1f;
-            rect.anchorMin = rect.anchorMax = new Vector2(start, 0.5f);
-            rect.pivot = new Vector2(start, 0.5f);
+            var row = BattleView.NewRect(name, plate);
+            row.anchorMin = row.anchorMax = new Vector2(0, 1);
+            row.pivot = Vector2.zero;
+            row.sizeDelta = Vector2.zero;
+            row.anchoredPosition = new Vector2(IconRowLeft, IconRise);
+            return row;
+        }
+
+        // An icon IconSize square, its bottom-left on the row, at pitches along.
+        static void Place(RectTransform rect, int at)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
             rect.sizeDelta = new Vector2(IconSize, IconSize);
-            rect.anchoredPosition = new Vector2(facing * (IconGap + fromOuter), 0);
+            rect.anchoredPosition = new Vector2(at * IconPitch, 0);
         }
 
         // ---- the movements (P2b-04; 02 GDD 17.6) -----------------------------------------------------------------------------
@@ -629,7 +684,7 @@ namespace HeroHQ.Screens
             var on = covered && !KnockedOut;
             if (on == Shield.activeSelf) return;
             Shield.SetActive(on);
-            if (shownEffects != null) ShowEffects(shownEffects, 0);
+            if (shownEffects != null) ShowEffects(shownEffects, shownTurns);
         }
 
         /// <summary>

@@ -216,7 +216,7 @@ namespace HeroHQ.Tests
                 var (feet, scale) = BattleView.Place(fight.Data.Board[hero.Square], hero.Side);
                 var h = 330 * scale;
                 var plate = InField((RectTransform)figure.Plate.transform);
-                Assert.AreEqual(feet.y + h + HeroFigure.PlateGap, plate.yMin, 0.01f, $"{hero.Hero.Id} ({hero.Side}): the plate 34 px over the head (D1e, 17.3.1), whatever the figure is");
+                Assert.AreEqual(feet.y + h + HeroFigure.PlateGap, plate.yMin, 0.01f, $"{hero.Hero.Id} ({hero.Side}): the plate 20 px over the head (UI Kit B22), whatever the figure is");
                 Assert.AreEqual(feet.x, plate.center.x, 0.01f);
             }
         }
