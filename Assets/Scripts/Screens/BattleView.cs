@@ -256,9 +256,7 @@ namespace HeroHQ.Screens
                     figures[hero] = figure;
                 }
             }
-            // Far to near: the higher feet (higher on screen) are drawn first. Plates the same.
-            var farToNear = figures.Values.OrderByDescending(f => f.Rest.y).ToList();
-            for (int i = 0; i < farToNear.Count; i++) farToNear[i].Root.SetSiblingIndex(i);
+            OrderFigures(null);
             OrderPlates();
             HideButtons(slide: false);   // a new fight starts with the buttons away, mid-slide or not
             ShowActing(null);
@@ -270,6 +268,16 @@ namespace HeroHQ.Screens
             layer.Inset(0);
             layer.pivot = new Vector2(0.5f, 1);
             return layer;
+        }
+
+        /// <summary>
+        /// Figures far to near (higher feet first), the acting hero's figure last (B29 option 2, OWNER 2026-12-10): its body
+        /// stands in front of its neighbours. Plates stay on a layer above every figure, so no Health bar is ever covered.
+        /// </summary>
+        void OrderFigures(Fighter acting)
+        {
+            var order = figures.OrderBy(p => p.Key == acting).ThenByDescending(p => p.Value.Rest.y).ToList();
+            for (int i = 0; i < order.Count; i++) order[i].Value.Root.SetSiblingIndex(i);
         }
 
         /// <summary>
@@ -401,6 +409,7 @@ namespace HeroHQ.Screens
         public void ShowActing(Fighter acting)
         {
             foreach (var pair in figures) pair.Value.ShowActing(pair.Key == acting);
+            OrderFigures(acting);
             OrderPlates();
             actingNow = acting;
             ShowRailState();
@@ -1222,8 +1231,12 @@ namespace HeroHQ.Screens
         const float NumberWidth = 280;
         /// <summary>UI Kit B22: floating words in pale green / pale red so they glow on any art (colour backs the word).</summary>
         public static readonly Color FloatGreen = new Color32(0x96, 0xFF, 0xAA, 0xFF), FloatRed = new Color32(0xFF, 0x96, 0x8C, 0xFF);
-        /// <summary>Where a float starts: 0.6 of the height (the chest) plus 60 px, so it clears the plate row of the hero behind (QA B22-b).</summary>
-        public const float NumberLift = 60;
+        /// <summary>
+        /// Where a float starts: 0.3 of the height above the feet (the hips, between the hit chip and the shield), so in QA's
+        /// five a side it starts clear of every other hero's Health bar and icon row (QA B22-b, B29-a). Not for every five:
+        /// a far front hero's body lies under the near back heroes' plates on the diagonal (B29 handoff).
+        /// </summary>
+        public const float NumberShare = 0.3f;
 
         void FloatNumber(HeroFigure figure, FloatingText number)
         {
@@ -1237,7 +1250,7 @@ namespace HeroHQ.Screens
             var rect = label.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
             rect.sizeDelta = new Vector2(NumberWidth, 220);
-            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, 0.6f * figure.Height + NumberLift);
+            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, NumberShare * figure.Height);
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
             floater.rise = 70;

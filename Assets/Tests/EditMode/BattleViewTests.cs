@@ -980,6 +980,36 @@ namespace HeroHQ.Tests
             Assert.AreEqual((hero.MaxHealth - 40).ToString(), figure.ShownHealth.ToString(), "Health from Playback, not from the fighter");
         }
 
+        // QA B29-a: in QA's five a side (F2 F3 F4 B2 B4, both teams) a float starts on its own hero's body, clear of every
+        // other hero's Health bar and icon slots.
+        [Test]
+        public void AFloat_StartsClearOfEveryOtherHerosBarAndIcons()
+        {
+            var five = new[] { "F2", "F3", "F4", "B2", "B4" };
+            var fight = TestFight(five, five);
+            Show(fight);
+            var playback = new Playback(fight);
+            Canvas.ForceUpdateCanvases();
+            Rect World(RectTransform r) { var c = new Vector3[4]; r.GetWorldCorners(c); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
+            foreach (var hero in view.Figures.Keys.ToList())
+            {
+                view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: 1240), playback, Beat);
+                var label = view.LastNumber;
+                var rect = label.rectTransform;
+                var centre = World(rect).center;
+                var scale = rect.lossyScale.x;
+                var text = new Rect(0, 0, label.preferredWidth * scale, label.preferredHeight * scale) { center = centre };
+                foreach (var other in view.Figures)
+                {
+                    if (other.Key == hero) continue;
+                    Assert.IsFalse(text.Overlaps(World(other.Value.HealthRow)), $"{hero.Square} float over {other.Key.Square}'s Health bar");
+                    foreach (var icon in other.Value.Icons)
+                        Assert.IsFalse(text.Overlaps(World(icon.Rect)), $"{hero.Square} float over {other.Key.Square}'s icon slot");
+                }
+                UnityEngine.Object.DestroyImmediate(label.gameObject);
+            }
+        }
+
         [Test]
         public void ABookkeepingEvent_ChangesTheBarAtOnce_HoldsNothing_AndShowsNoNumber()
         {

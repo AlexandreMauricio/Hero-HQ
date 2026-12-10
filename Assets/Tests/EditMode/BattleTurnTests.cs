@@ -657,6 +657,23 @@ namespace HeroHQ.Tests
             Empty("at the result");
         }
 
+        // B29 option 2 (OWNER 2026-12-10): the acting hero's body in front of every other body; the rest far to near; plates stay above all.
+        [Test]
+        public void TheActingHerosFigure_IsDrawnInFront_TheRestFarToNear()
+        {
+            var fight = AtP0();
+            foreach (var acting in new[] { fight.Players[0], fight.Enemies[0] })
+            {
+                View.ShowActing(acting);
+                var bodies = View.Figures.Values.OrderBy(f => f.Root.GetSiblingIndex()).ToList();
+                Assert.AreSame(View.Figures[acting], bodies.Last(), "the acting hero last");
+                for (int i = 1; i < bodies.Count - 1; i++)
+                    Assert.GreaterOrEqual(bodies[i - 1].Rest.y, bodies[i].Rest.y, "the others far to near");
+                Assert.AreSame(View.Figures[acting].Root.parent, bodies[0].Root.parent);
+                Assert.Greater(View.Figures[acting].PlateRoot.parent.GetSiblingIndex(), View.Figures[acting].Root.parent.GetSiblingIndex(), "plates above figures");
+            }
+        }
+
         [Test]
         public void TheTurnLine_ShowsOnlyWithTheRailFace_OnYourOwnChoice()
         {
