@@ -47,16 +47,16 @@ namespace HeroHQ.Tests
         // ---- the board (P2b-07; 02 GDD 2 *The board*, Q12; 03 Architecture 8.2 B1; P2b-09: 8.2 B4, 02 GDD 17.3.1) -------
 
         // P2b-09 (replaces reading R36's stand-in places): 17.3.1's table, all twenty numbers, written out as the GDD has them.
-        [TestCase("F1", 440, 470, 0.65, 5, 470, 0.62)]
-        [TestCase("F2", 365, 560, 0.73, 85, 542, 0.68)]
-        [TestCase("F3", 290, 650, 0.81, 165, 615, 0.74)]
-        [TestCase("F4", 215, 740, 0.90, 245, 688, 0.81)]
-        [TestCase("F5", 140, 830, 0.98, 325, 760, 0.87)]
-        [TestCase("B1", 750, 490, 0.67, 380, 430, 0.58)]
-        [TestCase("B2", 682, 580, 0.75, 450, 495, 0.64)]
-        [TestCase("B3", 615, 670, 0.83, 520, 560, 0.69)]
-        [TestCase("B4", 548, 760, 0.92, 590, 625, 0.75)]
-        [TestCase("B5", 480, 850, 1.00, 660, 690, 0.81)]
+        [TestCase("F1", 440, 470, 0.65, 5, 530, 0.67)]
+        [TestCase("F2", 365, 560, 0.73, 85, 602, 0.73)]
+        [TestCase("F3", 290, 650, 0.81, 165, 675, 0.80)]
+        [TestCase("F4", 215, 740, 0.90, 245, 748, 0.86)]
+        [TestCase("F5", 140, 830, 0.98, 325, 820, 0.92)]
+        [TestCase("B1", 750, 490, 0.67, 380, 490, 0.63)]
+        [TestCase("B2", 682, 580, 0.75, 450, 555, 0.69)]
+        [TestCase("B3", 615, 670, 0.83, 520, 620, 0.75)]
+        [TestCase("B4", 548, 760, 0.92, 590, 685, 0.80)]
+        [TestCase("B5", 480, 850, 1.00, 660, 750, 0.86)]
         public void TheRealBoard_HoldsTheDiagonalFeetAndScalesOf17_14_1(string square, double x, double y, double scale, double rivalX, double rivalY, double rivalScale)
         {
             CollectionAssert.AreEquivalent(Board.Squares, data.Board.Keys);
