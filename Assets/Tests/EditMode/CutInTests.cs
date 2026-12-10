@@ -183,6 +183,7 @@ namespace HeroHQ.Tests
             root = new GameObject("CutInTests");
             screen = root.AddComponent<BattleScreen>();
             screen.cutInArt = BattleSceneBuilder.CutInArt();
+            screen.figureArt = BattleSceneBuilder.FigureArt();
             screen.BuildView();
         }
 
@@ -212,7 +213,7 @@ namespace HeroHQ.Tests
         {
             var (background, glow) = BattleScreen.Colours(fight.Data, who.Hero);
             return CutIn.Show(screen.View.Canvas.transform, who, version, background, glow,
-                              screen.Art(who.Hero.Cutin.Drawing), screen.Art(who.Hero.Cutin.Behind));
+                              screen.CutInDrawing(who.Hero), screen.Art(who.Hero.Cutin.Behind));
         }
 
         static FightEvent UltimateUsed(Fighter who)
@@ -311,7 +312,7 @@ namespace HeroHQ.Tests
         [Test]
         public void AnotherHero_ChangesOnlyThePicture_TheBehindLayer_TheShoutAndTheColours()
         {
-            // Acceptance 2: one template. Kal (Greek, drawing and behind-layer) against Halvard (Norse, placeholder).
+            // Acceptance 2: one template. Kal (Greek, drawing and behind-layer) against Halvard (Norse, battle figure).
             var fight = RealFight();
             var kal = ShowCutIn(fight, Find(fight.Players, "kal"), CutInVersion.Full);
             var halvard = ShowCutIn(fight, Find(fight.Players, "halvard"), CutInVersion.Full);
@@ -334,7 +335,7 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(kal.Shout.localRotation, halvard.Shout.localRotation, at);
             }
             // What does change: the picture, the behind-layer, the shout and the pantheon colours (traits.json).
-            Assert.IsTrue(halvard.Placeholder);
+            Assert.AreEqual("halvard", halvard.Hero.sprite.name);
             Assert.IsNull(halvard.Behind);
             Assert.IsNotNull(kal.Behind);
             Assert.AreEqual(new[] { "I GAVE", "MY WORD!" }, halvard.ShoutLines.Select(l => l.text));
@@ -378,11 +379,30 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void AHeroWithNoDrawing_ShowsTheirBattleFigure_InTheDrawingsFrame_AndKalKeepsHisDrawing()
+        {
+            // OWNER 2026-12-10: the stopgap until the seven drawings exist.
+            var fight = RealFight();
+            var strix = Find(fight.Players, "strix");
+            Assert.IsNull(strix.Hero.Cutin.Drawing, "set-up: Strix has no drawing yet");
+            var cutIn = ShowCutIn(fight, strix, CutInVersion.Full);
+            Assert.IsFalse(cutIn.Placeholder);
+            Assert.AreEqual("strix", cutIn.Hero.sprite.name, "the battle figure");
+            Assert.AreEqual(Color.white, cutIn.Hero.color, "not tinted");
+            Assert.AreEqual(738f, cutIn.Hero.rectTransform.sizeDelta.y, 0.01f, "the drawing's height");
+            UnityEngine.Object.DestroyImmediate(cutIn.gameObject);
+
+            var kal = Find(fight.Enemies, "kal");
+            Assert.AreEqual(kal.Hero.Cutin.Drawing, ShowCutIn(fight, kal, CutInVersion.Full).Hero.sprite.name);
+        }
+
+        [Test]
         public void AHeroWithNoDrawing_GetsThePlaceholderFigure_InADarkShadeOfThePantheonColour_WithGlowingEyes()
         {
             var fight = RealFight();
             var strix = Find(fight.Players, "strix");
             Assert.IsNull(strix.Hero.Cutin.Drawing, "set-up: Strix has no drawing yet");
+            screen.figureArt = null;   // and no battle figure either
             var cutIn = ShowCutIn(fight, strix, CutInVersion.Short);
 
             Assert.IsTrue(cutIn.Placeholder);

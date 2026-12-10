@@ -349,7 +349,7 @@ namespace HeroHQ.Screens
                     playback.Apply(e);
                     var colours = Colours(fight.Data, hero);
                     cutIn = CutIn.Show(View.Canvas.transform, e.Who, version, colours.background, colours.glow,
-                                       Art(hero.Cutin.Drawing), Art(hero.Cutin.Behind));
+                                       CutInDrawing(hero), Art(hero.Cutin.Behind));
                     return 0;
                 }
             }
@@ -390,6 +390,13 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>The picture <paramref name="name"/> names (heroes.json's <c>drawing</c> or <c>behind</c>), or null.</summary>
+        /// <summary>
+        /// The picture in hero <paramref name="hero"/>'s cut-in: their drawing, or until it exists (OWNER 2026-12-10) their
+        /// battle figure from <c>Assets/Art/Figures</c>, so the cut-in still reads as that hero; null, the placeholder.
+        /// </summary>
+        public Sprite CutInDrawing(HeroDef hero) =>
+            Art(hero.Cutin.Drawing) ?? (figureArt == null ? null : figureArt.FirstOrDefault(s => s != null && s.name == hero.Id));
+
         public Sprite Art(string name) =>
             name == null || cutInArt == null ? null : cutInArt.FirstOrDefault(s => s != null && s.name == name);
 
