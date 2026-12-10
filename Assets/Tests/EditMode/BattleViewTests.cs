@@ -383,7 +383,13 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(0, figure.Plate.GetComponentsInChildren<UnityEngine.UI.Text>(true).Length, "no words on the plate");
                 var cells = figure.HealthFill.Cast<RectTransform>().ToList();
                 Assert.AreEqual(10, cells.Count, "ten cells");
-                Assert.AreEqual(11.4f, InField(cells[0]).width, 0.01f, "B22: ten cells with 2 px gaps fill the 132 px bar");
+                Assert.AreEqual(11f, InField(cells[0]).width, 0.01f, "B22: ten cells with 2 px gaps, 2 px inside the rim (B35)");
+                Assert.AreEqual(2, InField(cells[0]).xMin - InField(figure.HealthRow).xMin, 0.01f, "B35: the rim shows at the box ends");
+                Assert.AreEqual(2, InField(figure.HealthRow).xMax - InField(cells[9]).xMax, 0.01f, "both ends");
+                var backing = figure.Plate.transform.Find("Backing").GetComponent<UnityEngine.UI.Image>();
+                Assert.AreEqual(HeroFigure.BackingRadius, 15f / backing.pixelsPerUnitMultiplier, 0.01f, "B35: 5 px corners, a framed box, not a pill");
+                var chargeTrack = figure.ChargeFill.parent.GetComponent<UnityEngine.UI.Image>();
+                Assert.AreEqual(figure.HealthRow.GetComponent<UnityEngine.UI.Image>().sprite, chargeTrack.sprite, "B35: the charge line framed like the Health bar");
                 Assert.AreEqual(18, InField(cells[0]).height, 0.01f, "1 px in from the bar's top and bottom");
                 var crown = InField((RectTransform)figure.Crown.transform);
                 Assert.AreEqual(new Vector2(24, 24), crown.size, "crown 24 px");
@@ -405,7 +411,7 @@ namespace HeroHQ.Tests
             foreach (var hero in new[] { fight.Players[0], fight.Enemies[0] })
             {
                 var figure = view.Figures[hero];
-                Assert.AreEqual(HeroFigure.ChargeCyan, figure.ChargeColour, "pale cyan while charging");
+                Assert.AreEqual(HeroFigure.ChargeCyan, figure.ChargeColour, "light blue while charging");
                 Assert.IsFalse(figure.ReadyGlow.activeSelf);
                 figure.ShowCharge(100);
                 Assert.AreEqual(BattleView.Gold, figure.ChargeColour, "solid gold at charge 100");

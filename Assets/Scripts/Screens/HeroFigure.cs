@@ -28,9 +28,12 @@ namespace HeroHQ.Screens
         public const float PlateWidth = 132, PlateHeight = 28, PlateGap = 20;
         /// <summary>Plate rows, down from its top: Health bar 0–20, 2 px gap, charge line 22–28 (B22); a dark backing 3 px round both.</summary>
         public const float HealthTop = 0, HealthBottom = 20, ChargeTop = 22, ChargeBottom = 28, BackingPad = 3;
-        /// <summary>The Health bar's ten cells, 2 px dark gaps (a cell is 10 % of max Health; B22).</summary>
+        /// <summary>The Health bar's ten cells, 2 px dark gaps (a cell is 10 % of max Health; B22), kept 2 px inside the
+        /// trough's steel rim so the framed box ends show (B35).</summary>
         public const int Cells = 10;
-        public const float CellGap = 2, CellWidth = (PlateWidth - (Cells - 1) * CellGap) / Cells;
+        public const float CellGap = 2, CellInset = 2, CellWidth = (PlateWidth - 2 * CellInset - (Cells - 1) * CellGap) / Cells;
+        /// <summary>The backing's corner radius (B22: 5 px; the code-made rounded sprite has 15 px corners).</summary>
+        public const float BackingRadius = 5;
         /// <summary>The "+N" on the third icon: white bold, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
         public const int TextSize = 32, MoreSize = 24;
         /// <summary>The crown's gap to the bar (4 px), its size (24) and the hit chip.</summary>
@@ -197,10 +200,13 @@ namespace HeroHQ.Screens
             // that spans 0 → Health and clips them, so the last cell drains part-way (exact, not stepped).
             var backing = BattleView.Panel("Backing", plate, new Color32(0x04, 0x08, 0x14, 214), BattleView.Rounded);
             backing.type = Image.Type.Sliced;
+            backing.pixelsPerUnitMultiplier = 15f / BackingRadius;   // B35: a framed box with 5 px corners, not a pill
             backing.rectTransform.Inset(-BackingPad);
             var health = BattleView.Kit("Health bar", plate, "bar_trough", 0, BattleView.Track).rectTransform;
             health.Band(HealthTop, HealthBottom, left: 0, right: 0);
-            HealthFill = BattleView.NewRect("Health", health);
+            var cellArea = BattleView.NewRect("Cells", health);   // B35: inside the rim
+            cellArea.Inset(0); cellArea.offsetMin = new Vector2(CellInset, 0); cellArea.offsetMax = new Vector2(-CellInset, 0);
+            HealthFill = BattleView.NewRect("Health", cellArea);
             HealthFill.gameObject.AddComponent<RectMask2D>();
             // B22: each cell a small tube: the side colour, a top light (28 % of the height) and a bottom shade (22 %).
             var tubeLight = Color.Lerp(side, Color.white, 0.55f); tubeLight.a = 0.8f;
@@ -222,14 +228,15 @@ namespace HeroHQ.Screens
             BarrierFill = BattleView.Panel("Barrier", health, BattleView.LightBlue).rectTransform;
             HealthRow = health;
 
-            // The charge line under it: pale cyan, solid gold with a pulsing glow at 100 (no ULT word, OWNER 2026-12-04).
-            var charge = BattleView.Panel("Charge line", plate, BattleView.Track).rectTransform;
+            // The charge line under it: light blue, solid gold with a pulsing glow at 100 (no ULT word, OWNER 2026-12-04).
+            var charge = BattleView.Kit("Charge line", plate, "bar_trough", 0, BattleView.Track).rectTransform;   // B35: framed like Health
             charge.Band(ChargeTop, ChargeBottom, left: 0, right: 0);
             var glow = BattleView.Panel("Ready glow", charge, BattleView.Gold);
             glow.rectTransform.Inset(-4);
             readyGlow = glow.gameObject.AddComponent<Pulse>();
             glow.gameObject.SetActive(false);
-            chargeLine = BattleView.Panel("Charge", charge, ChargeCyan);
+            chargeLine = BattleView.Panel("Charge", charge, ChargeCyan, BattleView.Ui("bar_fill"));   // B35: the kit's fill, tinted
+            if (chargeLine.sprite != null) chargeLine.type = Image.Type.Sliced;
             ChargeFill = chargeLine.rectTransform;
 
             // The leader's crown: 24 px gold, above the Health bar's inner end (right on yours, left on the rival's), in the
@@ -433,12 +440,12 @@ namespace HeroHQ.Screens
         /// <summary>The effect icons in the order the effects were put on, the "+N" slot last when there are more than four.</summary>
         public IReadOnlyList<Icon> Icons => icons;
         public bool KnockedOut { get; private set; }
-        /// <summary>The charge line's colour: pale cyan, or gold when the ultimate is ready.</summary>
+        /// <summary>The charge line's colour: light blue, or gold when the ultimate is ready.</summary>
         public Color ChargeColour => chargeLine.color;
         /// <summary>The gold glow round the charge line, pulsing while the ultimate is ready.</summary>
         public GameObject ReadyGlow => readyGlow.gameObject;
-        /// <summary>The charge line's pale cyan (17.3.1).</summary>
-        public static readonly Color ChargeCyan = new Color32(0x9F, 0xE8, 0xF2, 0xFF);
+        /// <summary>The charge line's light blue (17.3.1; B22 still's #6EBEFF, B35).</summary>
+        public static readonly Color ChargeCyan = new Color32(0x6E, 0xBE, 0xFF, 0xFF);   // B35: the B22 still's light blue
 
         /// <summary>
         /// The Health bar: the number is the Health; a Barrier is a light-blue stretch right after the Health. When
