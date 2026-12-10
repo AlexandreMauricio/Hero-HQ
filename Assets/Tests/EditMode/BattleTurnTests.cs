@@ -671,6 +671,10 @@ namespace HeroHQ.Tests
                     Assert.GreaterOrEqual(bodies[i - 1].Rest.y, bodies[i].Rest.y, "the others far to near");
                 Assert.AreSame(View.Figures[acting].Root.parent, bodies[0].Root.parent);
                 Assert.Greater(View.Figures[acting].PlateRoot.parent.GetSiblingIndex(), View.Figures[acting].Root.parent.GetSiblingIndex(), "plates above figures");
+                // B41: in one canvas Unity's batching drew a nearer body over the acting one; a nested canvas per body
+                // (no sorting override) makes the bodies draw in exactly this order.
+                foreach (var body in bodies)
+                    Assert.IsFalse(body.Root.GetComponent<Canvas>().overrideSorting, "each body its own canvas, in the hierarchy's order");
             }
         }
 

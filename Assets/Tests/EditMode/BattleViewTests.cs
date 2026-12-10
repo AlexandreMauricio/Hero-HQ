@@ -988,33 +988,58 @@ namespace HeroHQ.Tests
             Assert.AreEqual((hero.MaxHealth - 40).ToString(), figure.ShownHealth.ToString(), "Health from Playback, not from the fighter");
         }
 
-        // QA B29-a, B38: in QA's five a side (F2 F3 F4 B2 B4, both teams) a float starts clear of every hero's Health bar
-        // and icon slots, its own included.
-        [Test]
-        public void AFloat_StartsClearOfEveryOtherHerosBarAndIcons()
+        // B42: a float never reaches the turn track, and its 20 px rise carries it onto no Health bar or icon slot it
+        // didn't start on (QA's five a side, both lines full, a mix). Where it starts is the UX/UI rule still open (B42).
+        [TestCase("F2,F3,F4,B2,B4")]
+        [TestCase("F1,F2,F3,F4,F5")]
+        [TestCase("B1,B2,B3,B4,B5")]
+        [TestCase("F1,B1,F3,B3,F5")]
+        public void AFloat_NeverReachesTheTurnTrack_AndItsRiseCrossesNoNewBar(string squares)
         {
-            var five = new[] { "F2", "F3", "F4", "B2", "B4" };
+            var five = squares.Split(',');
             var fight = TestFight(five, five);
             Show(fight);
+            view.ShowBar(fight.PredictTurns(8));
             var playback = new Playback(fight);
             Canvas.ForceUpdateCanvases();
             Rect World(RectTransform r) { var c = new Vector3[4]; r.GetWorldCorners(c); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
+            // The track and every face on it (a NOW tag hangs under the track).
+            var track = view.BarRow.Cast<RectTransform>().Append(view.BarTrack).Select(World).ToList();
+            var bars = view.Figures.SelectMany(f => f.Value.Icons.Select(i => (f.Key, i.Rect)).Append((f.Key, f.Value.HealthRow))).ToList();
+            var misses = new List<string>();
             foreach (var hero in view.Figures.Keys.ToList())
-            {
-                view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: 1240), playback, Beat);
-                var label = view.LastNumber;
-                var rect = label.rectTransform;
-                var centre = World(rect).center;
-                var scale = rect.lossyScale.x;
-                var text = new Rect(0, 0, label.preferredWidth * scale, label.preferredHeight * scale) { center = centre };
-                foreach (var other in view.Figures)
+                foreach (var e in new[] { Event(FightEventKind.Damaged, hero, amount: 1240), Event(FightEventKind.Damaged, hero, amount: 1240, crit: true) })
                 {
-                    Assert.IsFalse(text.Overlaps(World(other.Value.HealthRow)), $"{hero.Square} float over {other.Key.Square}'s Health bar");
-                    foreach (var icon in other.Value.Icons)
-                        Assert.IsFalse(text.Overlaps(World(icon.Rect)), $"{hero.Square} float over {other.Key.Square}'s icon slot");
+                    view.ShowEvent(e, playback, Beat);
+                    var label = view.LastNumber;
+                    var rect = label.rectTransform;
+                    var scale = rect.lossyScale.x;
+                    var foot = World(rect);   // LowerCenter: the text sits on the box's bottom edge
+                    Rect Text(float lift) => new Rect(foot.center.x - label.preferredWidth * scale / 2, foot.yMin + lift,
+                                                      label.preferredWidth * scale, label.preferredHeight * scale);
+                    var start = Text(0);
+                    var top = Text(label.GetComponent<Floater>().rise * scale);
+                    if (track.Any(t => top.Overlaps(t))) misses.Add($"{hero.Side} {hero.Square} over the turn track");
+                    foreach (var (who, bar) in bars)
+                        if (top.Overlaps(World(bar)) && !start.Overlaps(World(bar))) misses.Add($"{hero.Side} {hero.Square} rises onto {who.Side} {who.Square}'s {bar.name}");
+                    UnityEngine.Object.DestroyImmediate(label.gameObject);
                 }
-                UnityEngine.Object.DestroyImmediate(label.gameObject);
-            }
+            Assert.IsEmpty(misses, string.Join("; ", misses.Distinct()));
+        }
+
+        // B42: two floats on one hero never stack into one smudge: the new one ends the last.
+        [Test]
+        public void ASecondFloatOnTheSameHero_EndsTheFirst()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var playback = new Playback(fight);
+            var hero = fight.Enemies[0];
+            view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: 197), playback, Beat);
+            var first = view.LastNumber;
+            view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: 197), playback, Beat);
+            Assert.IsTrue(first == null, "the first 197 is gone");
+            Assert.AreEqual(1, view.Field.GetComponentsInChildren<Floater>().Length, "one float on the field");
         }
 
         [Test]

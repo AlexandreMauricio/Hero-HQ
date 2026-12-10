@@ -237,6 +237,7 @@ namespace HeroHQ.Screens
             ShowBackground(BattleBackdrop);
             // The lists go first: a box destroyed while held calls HoldEnded, which walks them (P2b-03).
             figures.Clear();
+            floats.Clear();
             bar.Clear();
             Clear(Field);
             Clear(BarRow);
@@ -1089,6 +1090,7 @@ namespace HeroHQ.Screens
         public void ClearFight()
         {
             figures.Clear();
+            floats.Clear();
             bar.Clear();
             Clear(Field);
             Clear(BarRow);
@@ -1253,12 +1255,22 @@ namespace HeroHQ.Screens
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
             rect.pivot = new Vector2(0.5f, 0);
             rect.sizeDelta = new Vector2(NumberWidth, 220);
-            rect.anchoredPosition = figure.Root.anchoredPosition + new Vector2(0, NumberStart(figure));
+            // B42 (UI Kit B22): a 20 px rise, and never into the turn track (the field's top is y 0): a float that would
+            // reach it starts lower. One float per hero: a new one ends the last, so two never stack into one smudge.
+            var feet = figure.Root.anchoredPosition;
+            var start = Mathf.Min(feet.y + NumberStart(figure), -label.preferredHeight - NumberRise);
+            rect.anchoredPosition = new Vector2(feet.x, start);
+            if (floats.TryGetValue(figure, out var last) && last != null) Mover.Remove(last.gameObject);
+            floats[figure] = label;
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
-            floater.rise = 70;
+            floater.rise = NumberRise;
             LastNumber = label;
         }
+
+        /// <summary>B42: how far a float rises over its second (was 70, which crossed the plates above and the turn track).</summary>
+        public const float NumberRise = 20;
+        readonly Dictionary<HeroFigure, Text> floats = new Dictionary<HeroFigure, Text>();
 
         /// <summary>
         /// The banner just under the turn bar (R20): "Strix uses Mark" for an enemy action, "&lt;name&gt; is stunned:

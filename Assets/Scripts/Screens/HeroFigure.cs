@@ -138,6 +138,9 @@ namespace HeroHQ.Screens
             Root = Part(who.Hero.Name, layers.Bodies, feet);
             Root.pivot = new Vector2(0.5f, 0);
             Root.sizeDelta = new Vector2(BodyShare * Height, Height);
+            // B41: each body its own nested canvas, so the bodies draw strictly in their order (acting last); in one canvas
+            // Unity's UI batching drew a nearer body over the acting one even with the acting body last.
+            Root.gameObject.AddComponent<Canvas>();
 
             // The lights round the figure, behind it, so they show as outlines (17.5, 17.7, 17.4). On a placeholder they are
             // rectangles round the body box; on a picture each is the picture's own shape in one colour, a rim (8.11 F7).
@@ -544,7 +547,7 @@ namespace HeroHQ.Screens
             // The turns left, 32 px white with a 3 px ink edge, its right at the slot's x + 51, its foot on the disc's bottom.
             var turns = HeroCard.EffectChip(effect, turnsStarted).Count;
             Text number = null;
-            if (turns.Length > 0)
+            if (turns.Length > 0 && turns != "0")   // B43: at 0 the effect is in its last turn (it ends when that turn ends, Effects.EndTurn): icon, no count
             {
                 number = BattleView.Label("Turns", rect, turns, TextSize, Color.white, TextAnchor.LowerRight);
                 number.horizontalOverflow = HorizontalWrapMode.Overflow;
