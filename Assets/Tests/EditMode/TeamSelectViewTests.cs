@@ -234,6 +234,7 @@ namespace HeroHQ.Tests
             foreach (var row in View.Rows)
             {
                 var words = row.Words;
+                if (!words.gameObject.activeSelf) continue;   // B59: the Leader row has no words
                 Assert.GreaterOrEqual(words.rectTransform.sizeDelta.y + 0.5f, words.preferredHeight, $"{row.Data.Title}: words cut");
                 var title = row.Title.rectTransform;
                 if (row.Title.horizontalOverflow == HorizontalWrapMode.Overflow)
@@ -377,11 +378,11 @@ namespace HeroHQ.Tests
             Assert.AreEqual(TeamSelectView.InviteWords, View.LeaderHint.text);
             Assert.AreEqual(TeamSelectView.Muted, View.LeaderHint.color, "B24: muted, not yellow");
             StringAssert.Contains("leader spot", View.Hint.text);
-            StringAssert.EndsWith("\nDrag a hero onto the leader spot to lead.", View.Hint.text, "B56a: the leader sentence on its own line");
+            StringAssert.EndsWith("\n" + TeamSelectView.LeadWords, View.Hint.text, "B56a: the leader sentence on its own line");
 
             View.DropOnLeader("hori");
             Assert.IsFalse(View.LeaderHint.gameObject.activeSelf, "chosen now");
-            StringAssert.DoesNotContain("leader spot", View.Hint.text);
+            StringAssert.EndsWith("\n" + TeamSelectView.ChangeLeaderWords, View.Hint.text, "B60: once a dragged hero leads, the tip says how to change leader");
 
             View.TapRemove("F3");
             Assert.IsTrue(View.LeaderHint.gameObject.activeSelf, "a leader who goes back to the roster loses the crown");
@@ -548,7 +549,8 @@ namespace HeroHQ.Tests
             {
                 var row = View.Rows[i];
                 Assert.IsTrue(row.Title.text == expected[i].Title || expected[i].Title.StartsWith(row.Title.text + " · "), row.Title.text + ": the title, or its tag word alone");
-                Assert.AreEqual(TeamSelectView.KeepUnits(expected[i].Words), row.Words.text);
+                var leaderRow = expected[i].Tag == null && expected[i].State != SynergyState.None;   // B59: title and ACTIVE only
+                Assert.AreEqual(leaderRow ? "" : TeamSelectView.KeepUnits(expected[i].Words), row.Words.text);
                 Assert.GreaterOrEqual(row.Title.fontSize, 32, "the kit's 32 px floor (team select fixes: titles 36, words 32)");
                 Assert.GreaterOrEqual(row.Words.fontSize, 32, "the kit's 32 px floor");
 
@@ -591,7 +593,7 @@ namespace HeroHQ.Tests
             Assert.IsFalse(View.Scroll.horizontal);
             for (int i = 1; i < View.Rows.Count; i++)
                 Assert.GreaterOrEqual(View.Rows[i].Top, View.Rows[i - 1].Top + View.Rows[i - 1].Rect.sizeDelta.y, $"row {i} below row {i - 1}");
-            foreach (var row in View.Rows)
+            foreach (var row in View.Rows.Where(r => r.Words.gameObject.activeSelf))
                 Assert.LessOrEqual(row.Words.preferredHeight, row.Words.rectTransform.sizeDelta.y + 0.5f, row.Words.text + ": its wrapped lines fit");
         }
 
@@ -866,11 +868,11 @@ namespace HeroHQ.Tests
             }
         }
 
-        // B47 (OWNER 2026-12-10) / B55: when the rows are taller than their panel, the list stops at a title line or a row's end
-        // (no half line, no rule cut mid-sentence) above the cue's strip; with few rows the cue is hidden.
+        // B58 / B59 (OWNER 2026-12-16): only whole rows show, the cue sits 12 px under the last one, with few rows no cue;
+        // the Leader row is its title and ACTIVE only, so the leader rule is on screen once (in the Squad Leader panel).
         [TestCase(true)]
         [TestCase(false)]
-        public void TheSynergyList_EndsAtAWholeLine_AboveTheCue_WithNoEmptyGap(bool full5)
+        public void TheSynergyList_ShowsOnlyWholeRows_CueUnderTheLast_LeaderRowTitleOnly(bool full5)
         {
             if (full5) PlaceGreekStrike();
             else foreach (var (hero, square) in new[] { ("skipjack", "F2"), ("halvard", "F3"), ("strix", "B3") })   // the Partly Filled still
@@ -878,17 +880,17 @@ namespace HeroHQ.Tests
             Canvas.ForceUpdateCanvases();
             var full = TeamSelectView.SynergyHeight - 16 - TeamSelectView.PanelHeader;
             Assert.AreEqual(View.RowsScroll, View.Cue.activeSelf);
-            if (!View.RowsScroll) { Assert.AreEqual(full, View.ShownHeight, 0.5f); return; }
-            Assert.LessOrEqual(View.ShownHeight, full - TeamSelectView.CueStrip + 0.5f, "clear of the cue's strip");
-            // B55: the list ends at a title line or a row's end, never inside a rule, so at most one row's words stay empty.
-            foreach (var row in View.Rows)
+            foreach (var row in View.Rows.Where(r => r.Data.Tag == null && r.Data.State != SynergyState.None))
             {
-                var cut = View.ShownHeight - row.Top;
-                if (cut <= 0 || cut >= row.Rect.sizeDelta.y) continue;   // wholly shown or wholly below
-                var intoWords = cut - TeamSelectView.RowTop - TeamSelectView.RowLead;
-                Assert.GreaterOrEqual(intoWords, -0.5f, row.Data.Title + ": the title line is whole");
-                Assert.AreEqual(0, intoWords, 0.5f, row.Data.Title + ": B55: a cut row shows its title only, never part of its rule");
+                Assert.IsFalse(row.Words.gameObject.activeSelf, "B59: no rule sentence on the Leader row");
+                Assert.AreEqual(TeamSelectView.LeaderRowHeight, row.Rect.sizeDelta.y, 0.5f, "B59: title row height");
             }
+            if (!View.RowsScroll) { Assert.AreEqual(full, View.ShownHeight, 0.5f); return; }
+            var lastBottom = View.Rows.Select(r => r.Top + r.Rect.sizeDelta.y).Where(b => b <= View.ShownHeight + 0.5f).Max();
+            Assert.AreEqual(lastBottom, View.ShownHeight, 0.5f, "B58: the list ends at a row's end, no part row");
+            var cue = (RectTransform)View.Cue.transform;
+            Assert.AreEqual(TeamSelectView.PanelHeader + 8 + lastBottom + TeamSelectView.CueGap, -cue.anchoredPosition.y, 0.5f, "B58: cue 12 px under the last row");
+            Assert.LessOrEqual(-cue.anchoredPosition.y + TeamSelectView.CueSize, TeamSelectView.SynergyHeight - 8 + 0.5f, "cue inside the panel");
         }
 
         // Team select fixes (B31): a number and its unit never split; a narrow wrap never starts a line with "%".

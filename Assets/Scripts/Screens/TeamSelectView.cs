@@ -47,7 +47,7 @@ namespace HeroHQ.Screens
         /// <summary>Placed square (B31, B36): class badge 34 at (10, 10), leader badge 42 at (56.5, 8), remove 36 at (108, 11) in a 120 touch box.</summary>
         public const float SquareBadge = 34, LeaderBadge = 42, RemoveSize = 36, RemoveTouch = 120;
         /// <summary>B44 / B47: the synergy list's foot strip that holds the scroll cue.</summary>
-        public const float CueStrip = 44, CueSize = 36;   // 44, not the still's 52: the next whole line fits above it (B47)
+        public const float CueStrip = 44, CueSize = 36, CueGap = 12;   // B58: the cue sits 12 px under the last whole row (CueStrip only places it before the first draw)
         /// <summary>The roster ring's tint (the still's (96, 150, 240)).</summary>
         public static readonly Color RingTint = new Color32(96, 150, 240, 255);
         public static readonly Color Muted = new Color32(0xA9, 0xBC, 0xE0, 0xFF), WellWords = new Color32(0xE8, 0xEE, 0xFA, 0xFF),
@@ -88,6 +88,8 @@ namespace HeroHQ.Screens
         public const float TagSymbol = 40;
         /// <summary>A synergy row: 4 px top and bottom, a 38 px title line, then the words (two 40 px lines make a 142 px row).</summary>
         public const float RowTop = 4, RowLead = 38;
+        /// <summary>B59 (OWNER 2026-12-16): the Leader synergy row is the 62 px title row, no rule sentence.</summary>
+        public const float LeaderRowHeight = 62;
         /// <summary>The synergy row title (36) as the passed stills; words at 32 (the kit's floor).</summary>
         public const int RowTitleSize = 36;
         const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 12, StateWidth = 160;
@@ -766,7 +768,7 @@ namespace HeroHQ.Screens
             foreach (var slot in slots.Values) DrawSlot(slot, badges);
             DrawLeader();
             DrawRows();
-            Hint.text = "Drag heroes to the squares, or tap a hero and then a square." + (Picker.LeaderChosen ? "" : "\nDrag a hero onto the leader spot to lead.");   // B56a: one sentence a line, no lone "to lead."
+            Hint.text = "Drag heroes to the squares, or tap a hero and then a square.\n" + (Picker.LeaderChosen ? ChangeLeaderWords : LeadWords);   // B56a: one sentence a line; B60: the wording changes once a dragged hero leads
             RosterCount.text = Picker.Count + " / " + (Picker.Count + Picker.Missing);
             StartText.text = Picker.StartLabel;
             StartTitle.gameObject.SetActive(!Picker.CanStart);
@@ -955,6 +957,8 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>02 GDD 17.2 L2 (OWNER 2026-12-04): the empty panels' words, short enough for their wells (B3).</summary>
+        /// <summary>B60 (OWNER 2026-12-16): the tip's leader line before and after the player drags a hero onto the leader spot.</summary>
+        public const string LeadWords = "Drag a hero onto the leader spot to lead.", ChangeLeaderWords = "Drag another hero onto the leader spot to change leader.";
         public const string EmptyLeaderWords = "The first hero placed leads until you drag another here.";
         public const string EmptySynergyWords = "Place heroes to\nsee bonuses.";
         /// <summary>B24: the leader invite, one wording, shown while the leader is only the default or there is none (17.2 Q7).</summary>
@@ -1059,11 +1063,12 @@ namespace HeroHQ.Screens
 
                 // The tag's symbol (its first letter on a blue disc; the crown on the leader's row), the title, ACTIVE or INACTIVE.
                 var crownRow = s.Tag == null && s.State != SynergyState.None;
+                var top = crownRow ? (LeaderRowHeight - RowLead) / 2 : RowTop;   // B59: the title row alone, its line centred
                 var symbolSprite = crownRow ? BattleView.Ui("crown") ?? BattleView.Spiked : BattleView.Ui("disc") ?? BattleView.Rounded;
                 var symbol = BattleView.Panel("Symbol", rect, crownRow ? (BattleView.Ui("crown") != null ? Color.white : BattleView.Gold) : BattleView.Blue, symbolSprite).rectTransform;
                 symbol.anchorMin = symbol.anchorMax = symbol.pivot = new Vector2(0, 1);
                 symbol.sizeDelta = new Vector2(TagSymbol, TagSymbol);
-                symbol.anchoredPosition = new Vector2(RowPad + 4, -(RowTop + (RowLead - TagSymbol) / 2));   // centred on the title line
+                symbol.anchoredPosition = new Vector2(RowPad + 4, -(top + (RowLead - TagSymbol) / 2));   // centred on the title line
                 if (s.Tag != null)
                     BattleView.Label("Letter", symbol, s.Tag.Substring(0, 1).ToUpperInvariant(), TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
 
@@ -1075,23 +1080,24 @@ namespace HeroHQ.Screens
                 var dot = s.Title.IndexOf(" · ", StringComparison.Ordinal);
                 if (title.preferredWidth > room && dot > 0) title.text = s.Title.Substring(0, dot);
                 if (title.preferredWidth > room) title.fontSize = TagTextSize;
-                title.rectTransform.Band(RowTop, RowTop + RowLead, left: titleX, right: StateWidth + Pad);
+                title.rectTransform.Band(top, top + RowLead, left: titleX, right: StateWidth + Pad);
                 var titleHeight = RowLead;
                 var state = BattleView.Label("State", rect, s.State == SynergyState.Active ? "ACTIVE" : s.State == SynergyState.Inactive ? "INACTIVE" : "",
                                              TagTextSize, s.State == SynergyState.Active ? OnGreen : BattleView.MissGrey, TextAnchor.MiddleRight);
-                state.rectTransform.Band(RowTop, RowTop + RowLead, left: RowWidth - StateWidth - Pad, right: Pad);
+                state.rectTransform.Band(top, top + RowLead, left: RowWidth - StateWidth - Pad, right: Pad);
                 var chip = s.State == SynergyState.Active ? "chip_green" : s.State == SynergyState.Inactive ? "chip_grey" : null;
                 if (chip != null && BattleView.Ui(chip) != null)
                 {
                     // D1d: ACTIVE / INACTIVE on its chip, the word centred in it, white.
                     var chipBack = BattleView.Kit("Chip", rect, chip, 0, Color.clear).rectTransform;
-                    chipBack.Band(RowTop, RowTop + RowLead, left: RowWidth - StateWidth - Pad + 4, right: Pad - 4);
+                    chipBack.Band(top, top + RowLead, left: RowWidth - StateWidth - Pad + 4, right: Pad - 4);
                     chipBack.SetSiblingIndex(state.transform.GetSiblingIndex());
                     state.alignment = TextAnchor.MiddleCenter;
                     if (s.State == SynergyState.Active) state.color = Color.white;
                 }
 
-                var words = BattleView.Label("Words", rect, KeepUnits(s.Words), TagTextSize, s.State == SynergyState.Inactive ? BattleView.MissGrey : RowWords, TextAnchor.UpperLeft);
+                // B59 (OWNER 2026-12-16): the Leader row is its title and ACTIVE only; its rule lives in the Squad Leader panel.
+                var words = BattleView.Label("Words", rect, crownRow ? "" : KeepUnits(s.Words), TagTextSize, s.State == SynergyState.Inactive ? BattleView.MissGrey : RowWords, TextAnchor.UpperLeft);
                 words.horizontalOverflow = HorizontalWrapMode.Wrap;
                 var wr = words.rectTransform;
                 wr.anchorMin = wr.anchorMax = wr.pivot = new Vector2(0, 1);
@@ -1099,16 +1105,16 @@ namespace HeroHQ.Screens
                 // a line can wrap one word earlier; the slack keeps the row tall enough either way.
                 var wordsWidth = RowWidth - titleX - Pad;
                 wr.sizeDelta = new Vector2(wordsWidth - MeasureSlack, TagTextSize);
-                var wordsHeight = Mathf.Max(TagTextSize, words.preferredHeight);
+                var wordsHeight = crownRow ? 0 : Mathf.Max(TagTextSize, words.preferredHeight);
+                words.gameObject.SetActive(!crownRow);
                 wr.sizeDelta = new Vector2(wordsWidth, wordsHeight);
-                wr.anchoredPosition = new Vector2(titleX, -(RowTop + titleHeight));
+                wr.anchoredPosition = new Vector2(titleX, -(top + titleHeight));
 
-                var height = RowTop + titleHeight + wordsHeight + RowTop;
+                var height = top + titleHeight + wordsHeight + top;
                 rect.sizeDelta = new Vector2(RowWidth, height);
                 rows.Add(new Row { Data = s, Rect = rect, Button = button, Back = back, Title = title, Words = words, State = state, Top = y });
-                lineCuts.Add(y + RowTop + titleHeight);   // the title line alone (B55: never part of a rule, so no rule ends mid-sentence)
                 y += height + RowGap;
-                lineCuts.Add(y);
+                lineCuts.Add(y - RowGap);   // B58: only whole rows; a row that does not fit is not drawn at all
             }
             RowsContent.sizeDelta = new Vector2(RowWidth, y);
 
@@ -1117,9 +1123,11 @@ namespace HeroHQ.Screens
             var full = SynergyHeight - 16 - PanelHeader;
             var scrolls = y > full;
             var end = full;
-            if (scrolls) end = lineCuts.Where(c => c <= full - CueStrip).DefaultIfEmpty(full - CueStrip).Max();
+            // B58 (OWNER 2026-12-16): the list ends at the last whole row whose cue, 12 px under it, still fits in the panel.
+            if (scrolls) end = lineCuts.Where(c => c + CueGap + CueSize <= full).DefaultIfEmpty(0).Max();
             viewport.Band(PanelHeader + 8, PanelHeader + 8 + end, left: 8, right: 8);
             Cue.SetActive(scrolls);
+            ((RectTransform)Cue.transform).anchoredPosition = new Vector2((RightWidth - CueSize) / 2, -(PanelHeader + 8 + end + CueGap));
         }
 
         /// <summary>Team select fixes (B31): a number and its unit never split: the space before "%" becomes a no-break space.</summary>
