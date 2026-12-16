@@ -106,11 +106,25 @@ namespace HeroHQ.Screens
         static string Bonus(BonusSkillDef def, bool leader)
         {
             var parts = new List<string>();
+            string lastAllies = null; double? lastPercent = null;
             foreach (var b in def.Bonuses ?? new BonusDef[0])
             {
                 var text = $"+{Num(b.Percent)} % {Words(b.Stat)}";
-                // Round 9 (OWNER): "Tech allies get +20 % Damage".
-                if (leader) text = (b.Who == null ? "All allies" : Words(b.Who.Trait ?? b.Who.Class) + " allies") + " get " + text;
+                if (leader)
+                {
+                    // Round 9 (OWNER): "Tech allies get +20 % Damage". B56c: the same allies twice in a row are one sentence:
+                    // "Hero allies get +15 % Health and Armor" (same %), "… +12.5 % Armor and +15 % Health" (not).
+                    var allies = (b.Who == null ? "All allies" : Words(b.Who.Trait ?? b.Who.Class) + " allies") + " get ";
+                    var last = parts.Count - 1;
+                    if (b.If == null && last >= 0 && lastAllies == allies && lastPercent.HasValue)
+                    {
+                        parts[last] += lastPercent == b.Percent ? $" and {Words(b.Stat)}" : $" and {text}";
+                        lastPercent = null;   // three in a row stay readable: the third starts its own sentence
+                        continue;
+                    }
+                    lastAllies = allies; lastPercent = b.If == null ? b.Percent : (double?)null;
+                    text = allies + text;
+                }
                 parts.Add(b.If == null ? text : text + " " + Condition(b.If));
             }
             foreach (var t in def.Triggers ?? new TriggerDef[0])

@@ -90,7 +90,7 @@ namespace HeroHQ.Screens
         public const float RowTop = 4, RowLead = 38;
         /// <summary>The synergy row title (36) as the passed stills; words at 32 (the kit's floor).</summary>
         public const int RowTitleSize = 36;
-        const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 60, StateWidth = 160;
+        const float Pad = 20, RowPad = 10, RowGap = 8, MeasureSlack = 12, StateWidth = 160;
 
         public static readonly Color OnGreen = new Color32(0x6F, 0xE0, 0x9E, 0xFF);   // ACTIVE words: the green of 17.1, lightened for the dark panel
         static readonly Color LitWhite = new Color(1, 1, 1, 0.6f);
@@ -766,11 +766,14 @@ namespace HeroHQ.Screens
             foreach (var slot in slots.Values) DrawSlot(slot, badges);
             DrawLeader();
             DrawRows();
-            Hint.text = "Drag heroes to the squares, or tap a hero and then a square." + (Picker.LeaderChosen ? "" : " Drag a hero onto the leader spot to lead.");
+            Hint.text = "Drag heroes to the squares, or tap a hero and then a square." + (Picker.LeaderChosen ? "" : "\nDrag a hero onto the leader spot to lead.");   // B56a: one sentence a line, no lone "to lead."
             RosterCount.text = Picker.Count + " / " + (Picker.Count + Picker.Missing);
             StartText.text = Picker.StartLabel;
             StartTitle.gameObject.SetActive(!Picker.CanStart);
             StartText.fontSize = Picker.CanStart ? StartSize : LineSize;
+            // B49: "Pick 2 more" in the label font as the still has it; Bangers (all capitals) only for START FIGHT.
+            if (Picker.CanStart) BattleView.Lettering(StartText);
+            else if (BattleView.LabelFont != null) StartText.font = BattleView.LabelFont;
             if (Picker.CanStart) StartText.rectTransform.Inset(0);
             else StartText.rectTransform.Band(92, StartHeight - 12, 6, 6);
             StartText.color = Picker.CanStart ? Color.white : BattleView.MissGrey;
@@ -983,7 +986,7 @@ namespace HeroHQ.Screens
         {
             BattleView.Clear(spotFace);
             var leader = Picker.Leader;
-            LeaderHint.gameObject.SetActive(!Picker.LeaderChosen);
+            LeaderHint.gameObject.SetActive(Picker.Leader == null);   // B56b: once anyone leads (the default too), no invite
             if (leader == null)
             {
                 var empty = BattleView.Panel("Empty", spotFace, BattleView.Body);   // dark inside the gold frame, so the spot reads as a slot
@@ -1097,15 +1100,13 @@ namespace HeroHQ.Screens
                 var wordsWidth = RowWidth - titleX - Pad;
                 wr.sizeDelta = new Vector2(wordsWidth - MeasureSlack, TagTextSize);
                 var wordsHeight = Mathf.Max(TagTextSize, words.preferredHeight);
-                var lines = Mathf.Max(1, words.cachedTextGeneratorForLayout.lineCount);
                 wr.sizeDelta = new Vector2(wordsWidth, wordsHeight);
                 wr.anchoredPosition = new Vector2(titleX, -(RowTop + titleHeight));
 
                 var height = RowTop + titleHeight + wordsHeight + RowTop;
                 rect.sizeDelta = new Vector2(RowWidth, height);
                 rows.Add(new Row { Data = s, Rect = rect, Button = button, Back = back, Title = title, Words = words, State = state, Top = y });
-                lineCuts.Add(y + RowTop + titleHeight);   // the title line alone
-                for (int l = 1; l < lines; l++) lineCuts.Add(y + RowTop + titleHeight + l * wordsHeight / lines);
+                lineCuts.Add(y + RowTop + titleHeight);   // the title line alone (B55: never part of a rule, so no rule ends mid-sentence)
                 y += height + RowGap;
                 lineCuts.Add(y);
             }

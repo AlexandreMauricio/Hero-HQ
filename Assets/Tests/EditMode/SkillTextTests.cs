@@ -253,7 +253,7 @@ namespace HeroHQ.Tests
                 SkillText.LeaderSentence(Bonus("{ 'bonuses': [ { 'stat': 'crit_chance', 'percent': 20, 'who': { 'class': 'hunter' } } ] }")));
             Assert.AreEqual("All allies get +10 % Speed",
                 SkillText.LeaderSentence(Bonus("{ 'bonuses': [ { 'stat': 'speed', 'percent': 10 } ] }")));
-            Assert.AreEqual("Hero allies get +12.5 % Armor; Hero allies get +15 % Health",
+            Assert.AreEqual("Hero allies get +12.5 % Armor and +15 % Health",
                 SkillText.LeaderSentence(Bonus("{ 'bonuses': [ { 'stat': 'armor', 'percent': 12.5, 'who': { 'trait': 'hero' } }, { 'stat': 'health', 'percent': 15, 'who': { 'trait': 'hero' } } ] }")));
         }
 
@@ -289,7 +289,7 @@ namespace HeroHQ.Tests
         [TestCase("skipjack", "At the start of the fight, every Greek ally: fill their own turn meter by 60 %", "+5 % Dodge Chance for each other Greek ally")]
         [TestCase("strix", "Hunter allies get +20 % Crit Chance", "+100 % Crit Chance if it is this hero's first attack; +5 % Crit Chance for each other Outlaw ally")]
         [TestCase("kal", "Tech allies get +20 % Damage", "+20 % Damage for each other Tech ally")]
-        [TestCase("halvard", "Hero allies get +15 % Health; Hero allies get +15 % Armor", "+20 % Barrier if it is Hero; when an ally falls below half Health: Taunt on itself for 1 turn")]
+        [TestCase("halvard", "Hero allies get +15 % Health and Armor", "+20 % Barrier if it is Hero; when an ally falls below half Health: Taunt on itself for 1 turn")]
         [TestCase("thordis", "Outlaw allies get +20 % Damage", "Whenever its attack hits: Momentum on itself; at the start of the fight: Momentum on itself for each other Outlaw ally")]
         [TestCase("ibis", "Sworn allies get +20 % Armor; at the start of the fight, every Sworn ally: Ward on themselves for 2 turns", "+3 % Speed for each other Hero ally; at the start of the fight: Ward on itself for 2 turns, then Ward on the most hurt ally for 2 turns")]
         [TestCase("hori", "Egyptian allies get +20 % Damage", "+5 % Dodge Chance for each other Hero ally; at the start of its turn: Counter on itself for 1 turn")]

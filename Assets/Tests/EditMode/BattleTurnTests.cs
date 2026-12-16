@@ -678,6 +678,17 @@ namespace HeroHQ.Tests
             }
         }
 
+        // B54 (QA 2026-12-14): while your hero waits for a skill choice its body is still the last drawn.
+        [Test]
+        public void B54_WhileChoosing_TheActingBodyIsLast()
+        {
+            var fight = AtP0();
+            View.ShowActing(fight.Acting);
+            screen.BeginYourTurn(fight);
+            var bodies = View.Figures.Values.OrderBy(f => f.Root.GetSiblingIndex()).ToList();
+            Assert.AreSame(View.Figures[fight.Acting], bodies.Last(), "the acting hero last while choosing");
+        }
+
         [Test]
         public void TheTurnLine_ShowsOnlyWithTheRailFace_OnYourOwnChoice()
         {

@@ -368,15 +368,16 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void WhileTheLeaderIsOnlyTheDefault_ThePanelAndTheHintSayDragAHeroHereToLead()
+        public void WhileTheLeaderIsOnlyTheDefault_TheHintSaysDragAHeroHere_ThePanelHasNoInvite()
         {
             View.TapRoster("hori");
             View.TapSlot("F3");
             Assert.AreEqual("hori", Picker.Leader, "the first placed hero leads by default");
-            Assert.IsTrue(View.LeaderHint.gameObject.activeSelf);
+            Assert.IsFalse(View.LeaderHint.gameObject.activeSelf, "B56b: a leader is set (the default), so no invite");
             Assert.AreEqual(TeamSelectView.InviteWords, View.LeaderHint.text);
             Assert.AreEqual(TeamSelectView.Muted, View.LeaderHint.color, "B24: muted, not yellow");
             StringAssert.Contains("leader spot", View.Hint.text);
+            StringAssert.EndsWith("\nDrag a hero onto the leader spot to lead.", View.Hint.text, "B56a: the leader sentence on its own line");
 
             View.DropOnLeader("hori");
             Assert.IsFalse(View.LeaderHint.gameObject.activeSelf, "chosen now");
@@ -865,8 +866,8 @@ namespace HeroHQ.Tests
             }
         }
 
-        // B47 (OWNER 2026-12-10): when the rows are taller than their panel, the list stops at a whole line (no half line) and
-        // leaves less than one line of empty space above the cue's strip; with few rows the cue is hidden.
+        // B47 (OWNER 2026-12-10) / B55: when the rows are taller than their panel, the list stops at a title line or a row's end
+        // (no half line, no rule cut mid-sentence) above the cue's strip; with few rows the cue is hidden.
         [TestCase(true)]
         [TestCase(false)]
         public void TheSynergyList_EndsAtAWholeLine_AboveTheCue_WithNoEmptyGap(bool full5)
@@ -879,16 +880,14 @@ namespace HeroHQ.Tests
             Assert.AreEqual(View.RowsScroll, View.Cue.activeSelf);
             if (!View.RowsScroll) { Assert.AreEqual(full, View.ShownHeight, 0.5f); return; }
             Assert.LessOrEqual(View.ShownHeight, full - TeamSelectView.CueStrip + 0.5f, "clear of the cue's strip");
-            Assert.Less(full - TeamSelectView.CueStrip - View.ShownHeight, 40f, "B47: less than one line left empty");
+            // B55: the list ends at a title line or a row's end, never inside a rule, so at most one row's words stay empty.
             foreach (var row in View.Rows)
             {
                 var cut = View.ShownHeight - row.Top;
                 if (cut <= 0 || cut >= row.Rect.sizeDelta.y) continue;   // wholly shown or wholly below
                 var intoWords = cut - TeamSelectView.RowTop - TeamSelectView.RowLead;
                 Assert.GreaterOrEqual(intoWords, -0.5f, row.Data.Title + ": the title line is whole");
-                var lines = Mathf.Max(1, row.Words.cachedTextGeneratorForLayout.lineCount);
-                var lineHeight = row.Words.rectTransform.sizeDelta.y / lines;
-                Assert.AreEqual(0, Mathf.Repeat(intoWords + 0.5f, lineHeight) - 0.5f, 1f, row.Data.Title + ": cut between two lines");
+                Assert.AreEqual(0, intoWords, 0.5f, row.Data.Title + ": B55: a cut row shows its title only, never part of its rule");
             }
         }
 

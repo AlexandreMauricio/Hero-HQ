@@ -795,6 +795,19 @@ namespace HeroHQ.Tests
             Assert.AreEqual(BattleView.TrackWidth(view.Bar.Count), view.BarTrack.sizeDelta.x, 0.01f);
         }
 
+        // B23 (QA 2026-12-14): Quit fight goes back to team select through ClearFight, which lays no bar out again.
+        [Test]
+        public void B23_TeamSelectAfterQuitFight_HasNoTurnTrack()
+        {
+            var fight = TestFight();
+            Show(fight);
+            fight.AdvanceToChoice();
+            view.ShowBar(fight.PredictTurns((int)fight.Data.Tuning["turn_bar_length"]));
+            Assert.IsTrue(view.BarTrack.gameObject.activeSelf);
+            view.ClearFight();
+            Assert.IsFalse(view.BarTrack.gameObject.activeSelf, "no track behind team select's title");
+        }
+
         [Test]
         public void B33_TheResultScreen_HasNoTurnTrack()
         {

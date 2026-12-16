@@ -1094,6 +1094,7 @@ namespace HeroHQ.Screens
             bar.Clear();
             Clear(Field);
             Clear(BarRow);
+            BarTrack.gameObject.SetActive(false);   // B23: Quit fight lays no bar out again, so the empty track goes here
         }
 
         /// <summary>
