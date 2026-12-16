@@ -37,6 +37,6 @@ fi
 LINE=$(grep -m1 -o '<test-run[^>]*>' TestResults/editmode.xml)
 get() { echo "$LINE" | grep -o " $1=\"[^\"]*\"" | cut -d'"' -f2; }
 [ "$(get total)" -gt 0 ] 2>/dev/null || { echo "NO TESTS RAN (0 in the results file). See TestResults/editmode.log"; exit 1; }
-echo "$(get total) tests: $(get passed) passed, $(get failed) failed, $(get skipped) skipped ($(get result))"
+echo "$(get total) tests: $(get passed) passed, $(get failed) failed, $(get inconclusive) inconclusive, $(get skipped) skipped ($(get result))"
 grep -o '<test-case [^>]*result="Failed"[^>]*>' TestResults/editmode.xml | grep -o ' fullname="[^"]*"' | sed 's/ fullname=/  FAILED: /'
 exit $CODE

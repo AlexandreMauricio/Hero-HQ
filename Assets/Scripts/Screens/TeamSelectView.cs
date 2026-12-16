@@ -47,7 +47,7 @@ namespace HeroHQ.Screens
         /// <summary>Placed square (B31, B36): class badge 34 at (10, 10), leader badge 42 at (56.5, 8), remove 36 at (108, 11) in a 120 touch box.</summary>
         public const float SquareBadge = 34, LeaderBadge = 42, RemoveSize = 36, RemoveTouch = 120;
         /// <summary>B44 / B47: the synergy list's foot strip that holds the scroll cue.</summary>
-        public const float ChipPad = 28, CueStrip = 52, CueSize = 40, FootHintSize = 22;   // B63: a fixed foot strip under a divider: the cue when rows are hidden, else a hint
+        public const float ChipPad = 28, InactiveChipExtra = 12, RowFoot = 8, CueStrip = 52, CueSize = 40, FootHintSize = 22;   // B63: a fixed foot strip under a divider: the cue when rows are hidden, else a hint
         /// <summary>The roster ring's tint (the still's (96, 150, 240)).</summary>
         public static readonly Color RingTint = new Color32(96, 150, 240, 255);
         public static readonly Color Muted = new Color32(0xA9, 0xBC, 0xE0, 0xFF), WellWords = new Color32(0xE8, 0xEE, 0xFA, 0xFF),
@@ -1091,7 +1091,8 @@ namespace HeroHQ.Screens
                 var state = BattleView.Label("State", rect, s.State == SynergyState.Active ? "ACTIVE" : s.State == SynergyState.Inactive ? "INACTIVE" : "",
                                              TagTextSize, s.State == SynergyState.Active ? OnGreen : BattleView.MissGrey, TextAnchor.MiddleRight);
                 // B62: the chip is as wide as its word (the 12-10 still), so the title has room for "Leader · Halvard".
-                var chipWidth = Mathf.Min(StateWidth, Mathf.Ceil(state.preferredWidth) + ChipPad);
+                // B65: INACTIVE's condensed italic word draws wider than measured, so its pill gets extra room to match ACTIVE's margin.
+                var chipWidth = Mathf.Min(StateWidth, Mathf.Ceil(state.preferredWidth) + ChipPad + (s.State == SynergyState.Inactive ? InactiveChipExtra : 0));
                 state.rectTransform.Band(top, top + RowLead, left: RowWidth - chipWidth - Pad, right: Pad);
                 var titleRight = chipWidth + Pad + 4;
                 var title = BattleView.Label("Title", rect, s.Title, RowTitleSize, Color.white, TextAnchor.MiddleLeft);
@@ -1131,7 +1132,8 @@ namespace HeroHQ.Screens
                 wr.sizeDelta = new Vector2(wordsWidth, wordsHeight);
                 wr.anchoredPosition = new Vector2(titleX, -(top + titleHeight));
 
-                var height = top + titleHeight + wordsHeight + top;
+                // B64: the last line's glyphs reach its box's foot, so a little extra room under it matches the title's top margin.
+                var height = top + titleHeight + wordsHeight + top + (crownRow ? 0 : RowFoot);
                 rect.sizeDelta = new Vector2(RowWidth, height);
                 rows.Add(new Row { Data = s, Rect = rect, Button = button, Back = back, Title = title, Words = words, State = state, Top = y });
                 y += height + RowGap;
