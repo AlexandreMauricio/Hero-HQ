@@ -340,7 +340,8 @@ namespace HeroHQ.Tests
             Assert.AreEqual("Kal & Talos", View.LeaderName.text);
             Assert.IsTrue(View.LeaderTag.gameObject.activeSelf);
             Assert.AreEqual(TeamSelectView.KeepUnits(SkillText.LeaderSentence(Real().Heroes["kal"].Leader)), View.LeaderSkill.text);
-            Assert.AreEqual("Leader", View.Rows[0].Title.text, "too long beside the chip: the tag word alone");
+            StringAssert.StartsWith("Leader", View.Rows[0].Title.text, "B62: the hero's name at 32 if it fits, else the tag word alone");
+            Assert.LessOrEqual(View.Rows[0].Title.preferredWidth, View.Rows[0].Title.rectTransform.rect.width + 0.5f, "fits beside the chip");
             Assert.GreaterOrEqual(View.LeaderSkill.resizeTextMinSize, 32);
             Assert.GreaterOrEqual(TeamSelectView.SpotSize, 144f, "the spot is a touch target");
         }
@@ -872,25 +873,44 @@ namespace HeroHQ.Tests
         // the Leader row is its title and ACTIVE only, so the leader rule is on screen once (in the Squad Leader panel).
         [TestCase(true)]
         [TestCase(false)]
-        public void TheSynergyList_ShowsOnlyWholeRows_CueUnderTheLast_LeaderRowTitleOnly(bool full5)
+        public void TheSynergyList_ShowsOnlyWholeRows_FootStripCueOrHint_LeaderRowNamesHero(bool full5)
         {
             if (full5) PlaceGreekStrike();
             else foreach (var (hero, square) in new[] { ("skipjack", "F2"), ("halvard", "F3"), ("strix", "B3") })   // the Partly Filled still
                 { View.TapRoster(hero); View.TapSlot(square); }
             Canvas.ForceUpdateCanvases();
-            var full = TeamSelectView.SynergyHeight - 16 - TeamSelectView.PanelHeader;
+            var full = TeamSelectView.ViewportHeight;
+            Assert.AreEqual(!View.RowsScroll, View.FootHint.gameObject.activeSelf, "B63: the hint only when every row fits");
             Assert.AreEqual(View.RowsScroll, View.Cue.activeSelf);
             foreach (var row in View.Rows.Where(r => r.Data.Tag == null && r.Data.State != SynergyState.None))
             {
                 Assert.IsFalse(row.Words.gameObject.activeSelf, "B59: no rule sentence on the Leader row");
                 Assert.AreEqual(TeamSelectView.LeaderRowHeight, row.Rect.sizeDelta.y, 0.5f, "B59: title row height");
+                Assert.AreEqual(row.Data.Title, row.Title.text, "B62: the Leader row names its hero");
+                Assert.LessOrEqual(row.Title.preferredWidth, row.Title.rectTransform.rect.width + 0.5f, "B62: the title fits beside the chip");
             }
             if (!View.RowsScroll) { Assert.AreEqual(full, View.ShownHeight, 0.5f); return; }
             var lastBottom = View.Rows.Select(r => r.Top + r.Rect.sizeDelta.y).Where(b => b <= View.ShownHeight + 0.5f).Max();
             Assert.AreEqual(lastBottom, View.ShownHeight, 0.5f, "B58: the list ends at a row's end, no part row");
             var cue = (RectTransform)View.Cue.transform;
-            Assert.AreEqual(TeamSelectView.PanelHeader + 8 + lastBottom + TeamSelectView.CueGap, -cue.anchoredPosition.y, 0.5f, "B58: cue 12 px under the last row");
-            Assert.LessOrEqual(-cue.anchoredPosition.y + TeamSelectView.CueSize, TeamSelectView.SynergyHeight - 8 + 0.5f, "cue inside the panel");
+            var stripTop = TeamSelectView.SynergyHeight - 8 - TeamSelectView.CueStrip;
+            Assert.AreEqual(stripTop + (TeamSelectView.CueStrip - TeamSelectView.CueSize) / 2, -cue.anchoredPosition.y, 0.5f, "B63: cue centred in the foot strip");
+            Assert.LessOrEqual(TeamSelectView.PanelHeader + 8 + View.ShownHeight, stripTop + 0.5f, "B63: rows end above the divider");
+        }
+
+        // B61 (OWNER 2026-12-16): an inactive row reads "… per <Type> ally · none yet", two lines at most.
+        [Test]
+        public void InactiveRows_SayNoneYet_InTwoLinesAtMost()
+        {
+            foreach (var (hero, square) in new[] { ("skipjack", "F2"), ("kal", "F3") }) { View.TapRoster(hero); View.TapSlot(square); }
+            Canvas.ForceUpdateCanvases();
+            var off = View.Rows.Where(r => r.Data.State == SynergyState.Inactive).ToList();
+            Assert.IsNotEmpty(off);
+            foreach (var row in off)
+            {
+                StringAssert.DoesNotContain(":", row.Words.text, "no \"0 other … allies\" count");
+                Assert.LessOrEqual(row.Words.preferredHeight, 2 * row.Words.fontSize * 1.3f, "B61: two lines at most: " + row.Words.text);
+            }
         }
 
         // Team select fixes (B31): a number and its unit never split; a narrow wrap never starts a line with "%".

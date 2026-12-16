@@ -47,7 +47,7 @@ namespace HeroHQ.Screens
         /// <summary>Placed square (B31, B36): class badge 34 at (10, 10), leader badge 42 at (56.5, 8), remove 36 at (108, 11) in a 120 touch box.</summary>
         public const float SquareBadge = 34, LeaderBadge = 42, RemoveSize = 36, RemoveTouch = 120;
         /// <summary>B44 / B47: the synergy list's foot strip that holds the scroll cue.</summary>
-        public const float CueStrip = 44, CueSize = 36, CueGap = 12;   // B58: the cue sits 12 px under the last whole row (CueStrip only places it before the first draw)
+        public const float ChipPad = 28, CueStrip = 52, CueSize = 40, FootHintSize = 22;   // B63: a fixed foot strip under a divider: the cue when rows are hidden, else a hint
         /// <summary>The roster ring's tint (the still's (96, 150, 240)).</summary>
         public static readonly Color RingTint = new Color32(96, 150, 240, 255);
         public static readonly Color Muted = new Color32(0xA9, 0xBC, 0xE0, 0xFF), WellWords = new Color32(0xE8, 0xEE, 0xFA, 0xFF),
@@ -188,6 +188,9 @@ namespace HeroHQ.Screens
         public UnityEngine.UI.Button BackButton { get; private set; }
         /// <summary>B44: the scroll cue in its own strip at the list's foot, shown while rows are below.</summary>
         public GameObject Cue { get; private set; }
+        /// <summary>B63: the foot strip's quiet line when every row fits.</summary>
+        public Text FootHint { get; private set; }
+        public GameObject FootDivider { get; private set; }
         RectTransform viewport;
 
         public RectTransform LeaderPanel { get; private set; }
@@ -475,16 +478,25 @@ namespace HeroHQ.Screens
             viewport.gameObject.AddComponent<RectMask2D>();
 
             var cue = Box("Scroll cue", SynergyPanel, (RightWidth - CueSize) / 2, SynergyHeight - 8 - CueStrip + (CueStrip - CueSize) / 2, CueSize, CueSize);
-            var disc = BattleView.Panel("Disc", cue, BattleView.Ui("disc") != null ? new Color32(0x3A, 0x40, 0x50, 0xFF) : BattleView.Body, BattleView.Ui("disc") ?? BattleView.Rounded);
+            // B63: the still's cue, a full 40 px graphite disc with a white chevron (the kit's disc art draws much smaller than its box).
+            var disc = BattleView.Panel("Disc", cue, new Color32(0x3A, 0x40, 0x50, 0xFF), BattleView.Rounded);
             disc.raycastTarget = false;
             if (BattleView.Ui("back") != null)
             {
                 var arrow = BattleView.Panel("Arrow", cue, Color.white, BattleView.Ui("back"));   // the back arrow turned to point down
                 arrow.raycastTarget = false;
-                arrow.rectTransform.Inset(8);
+                arrow.rectTransform.Inset(4);   // the back sprite has its own margin
                 arrow.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
             }
             Cue = cue.gameObject;
+
+            // B63 (OWNER 2026-12-16): the strip's top edge is a 1 px divider in the panel's edge colour, inset 16 px.
+            var divider = BattleView.Panel("Foot divider", SynergyPanel, BattleView.Grey).rectTransform;
+            divider.Band(SynergyHeight - 8 - CueStrip, SynergyHeight - 8 - CueStrip + 1, left: 16, right: 16);
+            divider.GetComponent<Image>().raycastTarget = false;
+            FootDivider = divider.gameObject;
+            FootHint = BattleView.Label("Foot hint", SynergyPanel, FootHintWords, (int)FootHintSize, Muted, TextAnchor.MiddleCenter);
+            FootHint.rectTransform.Band(SynergyHeight - 8 - CueStrip, SynergyHeight - 8, left: Pad, right: Pad);
 
             RowsContent = BattleView.NewRect("Rows", viewport);
             RowsContent.anchorMin = RowsContent.anchorMax = new Vector2(0.5f, 1);
@@ -503,7 +515,7 @@ namespace HeroHQ.Screens
         /// <summary>A row's width: the panel less its frame and padding.</summary>
         public const float RowWidth = RightWidth - 16;
         /// <summary>How tall the visible part of the rows is.</summary>
-        public const float ViewportHeight = SynergyHeight - 16 - PanelHeader;
+        public const float ViewportHeight = SynergyHeight - 16 - PanelHeader - CueStrip;   // B63: the foot strip is always kept
 
         void BuildStart()
         {
@@ -960,6 +972,7 @@ namespace HeroHQ.Screens
         /// <summary>B60 (OWNER 2026-12-16): the tip's leader line before and after the player drags a hero onto the leader spot.</summary>
         public const string LeadWords = "Drag a hero onto the leader spot to lead.", ChangeLeaderWords = "Drag another hero onto the leader spot to change leader.";
         public const string EmptyLeaderWords = "The first hero placed leads until you drag another here.";
+        public const string FootHintWords = "Add heroes of one type for more bonuses.";
         public const string EmptySynergyWords = "Place heroes to\nsee bonuses.";
         /// <summary>B24: the leader invite, one wording, shown while the leader is only the default or there is none (17.2 Q7).</summary>
         public const string InviteWords = "Drag here to lead";
@@ -1042,12 +1055,12 @@ namespace HeroHQ.Screens
             if (synergies.Count == 0)
             {
                 // B24: an intentional empty state, like the empty squares: one sunk well, the dim crest, two muted lines.
-                var well = Box("Empty well", RowsContent, 0, y, RowWidth, ViewportHeight - 2 * RowGap);
+                var well = Box("Empty well", RowsContent, 0, y, RowWidth, ViewportHeight + CueStrip - 2 * RowGap);   // B63: no foot strip while empty
                 BattleView.Kit("Well", well, "well", 0, BattleView.Track).raycastTarget = false;
                 if (BattleView.Ui("crest") != null)
                     BattleView.Panel("Crest", Box("Crest", well, (RowWidth - 140) / 2, 24, 140, 140), new Color(1, 1, 1, 0.55f), BattleView.Ui("crest")).preserveAspect = true;
                 var none = BattleView.Label("Nothing yet", well, EmptySynergyWords, TagTextSize, Muted, TextAnchor.UpperCenter);
-                none.rectTransform.Band(180, ViewportHeight - 2 * RowGap - 8, left: Pad, right: Pad);
+                none.rectTransform.Band(180, ViewportHeight + CueStrip - 2 * RowGap - 8, left: Pad, right: Pad);
                 y += well.sizeDelta.y + RowGap;
             }
             for (int i = 0; i < synergies.Count; i++)
@@ -1075,22 +1088,27 @@ namespace HeroHQ.Screens
                 // Team select fixes: "Tag · Hero" at 36 when it fits beside the chip, else the tag word alone ("Leader",
                 // "Greek"), never the hero alone; the chip always on the title line.
                 var titleX = RowPad + 4 + TagSymbol + 12;
-                var title = BattleView.Label("Title", rect, s.Title, RowTitleSize, Color.white, TextAnchor.MiddleLeft);
-                var room = RowWidth - titleX - StateWidth - Pad;
-                var dot = s.Title.IndexOf(" · ", StringComparison.Ordinal);
-                if (title.preferredWidth > room && dot > 0) title.text = s.Title.Substring(0, dot);
-                if (title.preferredWidth > room) title.fontSize = TagTextSize;
-                title.rectTransform.Band(top, top + RowLead, left: titleX, right: StateWidth + Pad);
-                var titleHeight = RowLead;
                 var state = BattleView.Label("State", rect, s.State == SynergyState.Active ? "ACTIVE" : s.State == SynergyState.Inactive ? "INACTIVE" : "",
                                              TagTextSize, s.State == SynergyState.Active ? OnGreen : BattleView.MissGrey, TextAnchor.MiddleRight);
-                state.rectTransform.Band(top, top + RowLead, left: RowWidth - StateWidth - Pad, right: Pad);
+                // B62: the chip is as wide as its word (the 12-10 still), so the title has room for "Leader · Halvard".
+                var chipWidth = Mathf.Min(StateWidth, Mathf.Ceil(state.preferredWidth) + ChipPad);
+                state.rectTransform.Band(top, top + RowLead, left: RowWidth - chipWidth - Pad, right: Pad);
+                var titleRight = chipWidth + Pad + 4;
+                var title = BattleView.Label("Title", rect, s.Title, RowTitleSize, Color.white, TextAnchor.MiddleLeft);
+                var room = RowWidth - titleX - titleRight;
+                var dot = s.Title.IndexOf(" · ", StringComparison.Ordinal);
+                // B62: the Leader row keeps its hero's name, at 32 if 36 is too wide; other rows fall back to the tag word.
+                if (title.preferredWidth > room && crownRow) title.fontSize = TagTextSize;
+                if (title.preferredWidth > room && dot > 0) title.text = s.Title.Substring(0, dot);
+                if (title.preferredWidth > room) title.fontSize = TagTextSize;
+                title.rectTransform.Band(top, top + RowLead, left: titleX, right: titleRight);
+                var titleHeight = RowLead;
                 var chip = s.State == SynergyState.Active ? "chip_green" : s.State == SynergyState.Inactive ? "chip_grey" : null;
                 if (chip != null && BattleView.Ui(chip) != null)
                 {
                     // D1d: ACTIVE / INACTIVE on its chip, the word centred in it, white.
                     var chipBack = BattleView.Kit("Chip", rect, chip, 0, Color.clear).rectTransform;
-                    chipBack.Band(top, top + RowLead, left: RowWidth - StateWidth - Pad + 4, right: Pad - 4);
+                    chipBack.Band(top, top + RowLead, left: RowWidth - chipWidth - Pad + 4, right: Pad - 4);
                     chipBack.SetSiblingIndex(state.transform.GetSiblingIndex());
                     state.alignment = TextAnchor.MiddleCenter;
                     if (s.State == SynergyState.Active) state.color = Color.white;
@@ -1105,6 +1123,9 @@ namespace HeroHQ.Screens
                 // a line can wrap one word earlier; the slack keeps the row tall enough either way.
                 var wordsWidth = RowWidth - titleX - Pad;
                 wr.sizeDelta = new Vector2(wordsWidth - MeasureSlack, TagTextSize);
+                // B61: two lines at most; a third line drops " · none yet" (the INACTIVE chip says it already).
+                if (!crownRow && words.text.EndsWith(NoneYet, StringComparison.Ordinal) && LinesOf(words) > 2)
+                    words.text = words.text.Substring(0, words.text.Length - NoneYet.Length);
                 var wordsHeight = crownRow ? 0 : Mathf.Max(TagTextSize, words.preferredHeight);
                 words.gameObject.SetActive(!crownRow);
                 wr.sizeDelta = new Vector2(wordsWidth, wordsHeight);
@@ -1118,16 +1139,16 @@ namespace HeroHQ.Screens
             }
             RowsContent.sizeDelta = new Vector2(RowWidth, y);
 
-            // B44 / B47: when the rows are taller than the panel, the list ends at the last whole line that fits above the
-            // cue's strip (a row's end, its title line, or one of its lines), so no half line shows and no empty gap is left.
-            var full = SynergyHeight - 16 - PanelHeader;
+            // B58: only whole rows, top-aligned above the foot strip. B63 (OWNER 2026-12-16): the strip stays; it holds the
+            // cue, centred, when rows are hidden, else the quiet hint.
+            var full = ViewportHeight;
             var scrolls = y > full;
-            var end = full;
-            // B58 (OWNER 2026-12-16): the list ends at the last whole row whose cue, 12 px under it, still fits in the panel.
-            if (scrolls) end = lineCuts.Where(c => c + CueGap + CueSize <= full).DefaultIfEmpty(0).Max();
+            var end = rows.Count == 0 ? full + CueStrip : full;
+            if (scrolls) end = lineCuts.Where(c => c <= full).DefaultIfEmpty(0).Max();
             viewport.Band(PanelHeader + 8, PanelHeader + 8 + end, left: 8, right: 8);
             Cue.SetActive(scrolls);
-            ((RectTransform)Cue.transform).anchoredPosition = new Vector2((RightWidth - CueSize) / 2, -(PanelHeader + 8 + end + CueGap));
+            FootHint.gameObject.SetActive(!scrolls && rows.Count > 0);
+            FootDivider.SetActive(rows.Count > 0);
         }
 
         /// <summary>Team select fixes (B31): a number and its unit never split: the space before "%" becomes a no-break space.</summary>
@@ -1136,6 +1157,14 @@ namespace HeroHQ.Screens
 
         /// <summary>The rows' full height, and whether they are taller than their panel (then they scroll).</summary>
         public float RowsHeightNow => RowsContent.sizeDelta.y;
+        const string NoneYet = Synergies.NoneYet;
+        static int LinesOf(Text text)
+        {
+            var settings = text.GetGenerationSettings(text.rectTransform.rect.size);
+            text.cachedTextGeneratorForLayout.Populate(text.text, settings);
+            return text.cachedTextGeneratorForLayout.lineCount;
+        }
+
         public bool RowsScroll => RowsHeightNow > ViewportHeight;
         /// <summary>B47: how tall the visible list is at rest (the viewport ends at the last whole line above the cue's strip).</summary>
         public float ShownHeight => viewport.rect.height;

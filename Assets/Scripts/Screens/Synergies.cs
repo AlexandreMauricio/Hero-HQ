@@ -45,6 +45,9 @@ namespace HeroHQ.Screens
     /// </summary>
     public static class Synergies
     {
+        /// <summary>B61: what an inactive per-ally row ends with.</summary>
+        public const string NoneYet = " · none yet";
+
         public static IReadOnlyList<SynergyRow> Of(TeamPicker picker, GameData data)
         {
             var rows = new List<SynergyRow>();
@@ -82,7 +85,7 @@ namespace HeroHQ.Screens
         }
 
         // A counted passive: "Greek · Skipjack", "Dodge Chance +10 % for 2 other Greek allies" (ON) or
-        // "Damage +20 % per Tech ally: 0 Tech allies" (OFF).
+        // "Damage +20 % per Tech ally · none yet" (OFF, B61).
         static SynergyRow Passive(HeroDef hero, BonusLine line, IReadOnlyList<HeroDef> placed, GameData data)
         {
             var condition = line.Bonus.If;
@@ -99,7 +102,7 @@ namespace HeroHQ.Screens
             var allies = $"{line.Allies} other {tagName} {(line.Allies == 1 ? "ally" : "allies")}";
             string words;
             if (condition.Test == "per_ally_with")
-                words = line.On ? $"{stat} +{Num(line.Percent)} % for {allies}" : $"{stat} +{written} % per {tagName} ally: {allies}";
+                words = line.On ? $"{stat} +{Num(line.Percent)} % for {allies}" : $"{stat} +{written} % per {tagName} ally{NoneYet}";   // B61
             else
                 words = $"{stat} +{written} % with {condition.Count} or more other {tagName} allies: {allies}";
 

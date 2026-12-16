@@ -67,7 +67,7 @@ namespace HeroHQ.Tests
 
             Assert.AreEqual("Tech · Kal & Talos", rows[4].Title);
             Assert.AreEqual(SynergyState.Inactive, rows[4].State);
-            Assert.AreEqual("Damage +20 % per Tech ally: 0 other Tech allies", rows[4].Words);
+            Assert.AreEqual("Damage +20 % per Tech ally · none yet", rows[4].Words);
             CollectionAssert.AreEqual(new[] { "kal" }, rows[4].Heroes, "nobody else counts yet");
         }
 
