@@ -18,6 +18,7 @@ namespace HeroHQ.Screens.Editor
         public const string OutputFolder = "Builds/Android";
         public const string ApkName = "HeroHQ.apk";
         public const string PackageName = "com.herohq.game";
+        public const string DebugStartDefine = "HEROHQ_DEBUG_START";
 
         [MenuItem("Hero HQ/Build for Android")]
         static void BuildFromMenu()
@@ -49,6 +50,10 @@ namespace HeroHQ.Screens.Editor
                 target = BuildTarget.Android,
                 options = BuildOptions.None,
             };
+            // tools/build-android.sh --debug-start: the shot tool's start into battle states (DebugStart.cs) is compiled
+            // in. Never for a release: a normal build leaves the define out, so none of that code is in it.
+            if (System.Environment.GetEnvironmentVariable("HEROHQ_DEBUG_START_BUILD") == "1")
+                options.extraScriptingDefines = new[] { DebugStartDefine };
             BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
             if (summary.result != BuildResult.Succeeded)
                 throw new System.Exception("AndroidBuild failed: " + summary.result + ", " + summary.totalErrors + " error(s).");

@@ -105,6 +105,9 @@ namespace HeroHQ.Screens
         Playback playback;
         int turns;
         bool playAgainPressed, startPressed;
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+        DebugStart.State? debugState;   // read by Play to freeze on the state's event
+#endif
 
         void Start()
         {
@@ -171,21 +174,47 @@ namespace HeroHQ.Screens
         {
             var enemies = Data.Teams[EnemyTeam];
             var barLength = (int)Data.Tuning["turn_bar_length"];
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+            var debug = DebugStart.Requested();   // shot tool: straight into one battle state (DebugStart.cs)
+            debugState = debug;
+            if (debug != null) Debug.Log($"Battle: debug start {debug}");
+#endif
             while (true)
             {
-                // P2b-11: team select first; Start fight (five placed) carries on.
-                ShowTeamSelect();
-                yield return new WaitUntil(() => startPressed);
-                var players = Picker.ToTeam();
-                PlayerPrefs.SetString(LastTeamKey, Picker.Saved());
-                PlayerPrefs.Save();
+                TeamDef players;
+                int seed;
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                if (debug != null)
+                {
+                    ShowTeamSelect();   // the same clearing as a normal start
+                    players = Data.Teams[DebugStart.Team];
+                    seed = DebugStart.SeedFor(Data, debug.Value);
+                }
+                else
+#endif
+                {
+                    // P2b-11: team select first; Start fight (five placed) carries on.
+                    ShowTeamSelect();
+                    yield return new WaitUntil(() => startPressed);
+                    players = Picker.ToTeam();
+                    PlayerPrefs.SetString(LastTeamKey, Picker.Saved());
+                    PlayerPrefs.Save();
+                    // A new seed every fight, printed in the corner and the Console so a strange fight can be replayed.
+                    seed = Random.Range(1, 1000000);
+                }
                 TeamSelect.Hide();
                 View.BottomBand.gameObject.SetActive(true);
 
-                // A new seed every fight, printed in the corner and the Console so a strange fight can be replayed.
-                var seed = Random.Range(1, 1000000);
                 Debug.Log($"Battle: {Describe(players)} against {EnemyTeam}, seed {seed}");
                 fight = Fight.Create(Data, players, enemies, seed);
+                var autoplay = false;
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                if (debug != null)
+                {
+                    DebugStart.Prepare(fight, debug.Value);
+                    autoplay = DebugStart.PlaysYourSide(debug.Value);
+                }
+#endif
                 PlayerLeaderId = players.Leader;
                 EnemyLeaderId = enemies.Leader;
                 playback = new Playback(fight);
@@ -203,7 +232,7 @@ namespace HeroHQ.Screens
                     View.ShowActing(fight.Acting);
 
                     Choice choice;
-                    if (fight.Acting.Side == Side.Player)
+                    if (fight.Acting.Side == Side.Player && !autoplay)
                     {
                         BeginYourTurn(fight);                           // P2a-09: your side waits for your taps
                         yield return new WaitUntil(() => Committed.HasValue);
@@ -217,12 +246,19 @@ namespace HeroHQ.Screens
                         View.ClearAim();
                     }
 
-                    yield return StartCoroutine(Play(fight.Act(choice)));
+                    var acted = fight.Act(choice);
+                    yield return StartCoroutine(Play(acted));
                     View.ShowActing(null);
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                    if (autoplay && DebugStart.Reached(debug.Value, acted)) autoplay = false;   // from here, your taps again
+#endif
                 }
 
                 Debug.Log($"Battle: {fight.Outcome} after {turns} turns (seed {seed})");
                 ShowResult();
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                debug = debugState = null;   // Play again is a normal start
+#endif
                 yield return new WaitUntil(() => playAgainPressed);    // Play again goes back to team select, the same five on the same squares
             }
         }
@@ -322,6 +358,14 @@ namespace HeroHQ.Screens
             foreach (var e in batch)
             {
                 var hold = Show(fight, playback, e, out var cutIn);
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                if (debugState != null && DebugStart.FreezeAfter(debugState.Value) >= 0 && DebugStart.Shows(debugState.Value, e))
+                {
+                    yield return new WaitForSeconds(DebugStart.FreezeAfter(debugState.Value));
+                    Time.timeScale = 0;   // the shot tool's still: a debug start ends here, the fight held for good
+                    while (true) yield return null;
+                }
+#endif
                 if (cutIn != null) yield return new WaitUntil(() => cutIn == null || cutIn.BattleShows);
                 else if (hold > 0) yield return new WaitForSeconds(hold);
             }

@@ -2,9 +2,14 @@
 # Makes an Android build (an APK) of Battle.unity into Builds/Android/ with AndroidBuild, with no window
 # (03 Architecture 9.3, P3-01). The Unity editor must be closed (one project can only be open once).
 # Builds/ and *.apk are git-ignored. The first run is slow (every asset is imported for Android, IL2CPP compiles).
-# Usage: tools/build-android.sh      then put it on the phone with tools/install-android.sh
+# Usage: tools/build-android.sh [--debug-start]      then put it on the phone with tools/install-android.sh
+#   --debug-start  compiles in the shot tool's start into battle states (DebugStart.cs; tools/shot.sh --state). Never ship it.
+# Writes Builds/Android/HeroHQ.commit beside the APK: the commit it was built from (+ "-dirty" with uncommitted changes)
+# and "debug-start" when made so, so a shot or a check can name exactly what it ran.
 set -u
 cd "$(dirname "$0")/.."
+FLAVOUR=release
+if [ "${1:-}" = --debug-start ]; then FLAVOUR=debug-start; export HEROHQ_DEBUG_START_BUILD=1; fi
 UNITY="${UNITY:-/c/Program Files/Unity/Hub/Editor/6000.3.28f1/Editor/Unity.exe}"
 APK=Builds/Android/HeroHQ.apk
 mkdir -p TestResults
@@ -34,4 +39,6 @@ if [ ! "$APK" -nt "$STAMP" ]; then
   echo "Unity exited 0 but did not write $APK. See TestResults/build-android.log"
   exit 1
 fi
-echo "Built $APK ($(( $(stat -c %s "$APK") / 1048576 )) MB)"
+COMMIT="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- Assets ProjectSettings Packages || echo -dirty)"
+echo "$COMMIT $FLAVOUR" > Builds/Android/HeroHQ.commit
+echo "Built $APK from $COMMIT ($FLAVOUR, $(( $(stat -c %s "$APK") / 1048576 )) MB)"

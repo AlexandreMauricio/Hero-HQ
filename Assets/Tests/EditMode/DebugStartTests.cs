@@ -1,0 +1,66 @@
+using System.IO;
+using System.Linq;
+using HeroHQ.Rules;
+using HeroHQ.Rules.Data;
+using HeroHQ.Screens;
+using NUnit.Framework;
+
+namespace HeroHQ.Tests.EditMode
+{
+    // The shot tool's debug start (DebugStart.cs): each state has a seed that really shows it, played as the screen plays it.
+    public class DebugStartTests
+    {
+        static GameData Data()
+        {
+            string Read(string f) => File.ReadAllText(Path.Combine(UnityEngine.Application.dataPath, "Data", f));
+            return GameData.Load(Read("heroes.json"), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("board.json"));
+        }
+
+        [TestCase("miss", DebugStart.State.Miss)]
+        [TestCase(" Result ", DebugStart.State.Result)]
+        public void ReadsTheWord(string word, DebugStart.State state) => Assert.AreEqual(state, DebugStart.Parse(word));
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("win")]
+        [TestCase("7")]
+        public void AnythingElseIsANormalStart(string word) => Assert.IsNull(DebugStart.Parse(word));
+
+        [Test]
+        public void UltimateFillsEveryChargeOfYours()
+        {
+            var data = Data();
+            var fight = Fight.Create(data, data.Teams[DebugStart.Team], data.Teams[BattleScreen.EnemyTeam], 1);
+            DebugStart.Prepare(fight, DebugStart.State.Ultimate);
+            Assert.That(fight.Players.All(h => h.Charge >= 100));
+            Assert.IsFalse(DebugStart.PlaysYourSide(DebugStart.State.Ultimate));
+        }
+
+        [Test]
+        public void OnlyTheFloatsFreeze()
+        {
+            Assert.Greater(DebugStart.FreezeAfter(DebugStart.State.Miss), 0);
+            Assert.Greater(DebugStart.FreezeAfter(DebugStart.State.Barrier), 0);
+            Assert.Less(DebugStart.FreezeAfter(DebugStart.State.Result), 0, "the result panel waits by itself");
+        }
+
+        [TestCase(DebugStart.State.Miss)]
+        [TestCase(DebugStart.State.Barrier)]
+        [TestCase(DebugStart.State.Result)]
+        public void TheSeedShowsTheState(DebugStart.State state)
+        {
+            var data = Data();
+            var seed = DebugStart.SeedFor(data, state);
+            var fight = Fight.Create(data, data.Teams[DebugStart.Team], data.Teams[BattleScreen.EnemyTeam], seed);
+            DebugStart.Prepare(fight, state);
+            var reached = DebugStart.Reached(state, fight.StartEvents);
+            while (!reached && fight.Outcome == Outcome.Going)
+            {
+                fight.AdvanceToChoice();
+                if (fight.Acting == null) break;
+                reached = DebugStart.Reached(state, fight.Act(EnemyAI.Choose(fight)));
+            }
+            Assert.IsTrue(reached, $"seed {seed}");
+        }
+    }
+}

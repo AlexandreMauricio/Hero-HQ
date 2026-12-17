@@ -1,0 +1,107 @@
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HeroHQ.Rules;
+using HeroHQ.Rules.Data;
+using UnityEngine;
+
+namespace HeroHQ.Screens
+{
+    // A start straight into one battle state, so tools/shot.sh can photograph it (shot tool second pass, retro 2026-12-17).
+    // Compiled only in the editor and in a build made with tools/build-android.sh --debug-start (scripting define
+    // HEROHQ_DEBUG_START); a normal build has none of this. Asked for by the Android intent extra "debug_start"
+    // (tools/shot.sh --state) or, in the editor, the environment variable HEROHQ_DEBUG_START.
+    //   ultimate  every hero of yours has a full Ultimate; the fight waits on your first turn
+    //   miss      the computer plays both sides until the first MISS; the game freezes 0.3 s after it shows
+    //   barrier   your heroes start behind a Barrier; played until a hit is soaked by one, then frozen the same way
+    //   result    every enemy has 1 Health; played to the end, so the result screen shows
+    // The team is hero_squad against enemy_crew; the seed is found by playing the fight here first, so the same state
+    // comes up every time. Nothing of the rules changes: only the starting numbers.
+    public static class DebugStart
+    {
+        public enum State { Ultimate, Miss, Barrier, Result }
+
+        public const string Team = "hero_squad";
+        const int Actions = 12;  // the state must show within this many actions of the start
+
+        /// <summary>The state asked for, or null for a normal start.</summary>
+        public static State? Requested()
+        {
+            string word = null;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
+                    word = intent.Call<string>("getStringExtra", "debug_start");
+            }
+            catch (Exception e) { Debug.LogWarning("DebugStart: could not read the intent: " + e.Message); }
+#else
+            word = Environment.GetEnvironmentVariable("HEROHQ_DEBUG_START");
+#endif
+            return Parse(word);
+        }
+
+        public static State? Parse(string word) =>
+            Enum.TryParse(word?.Trim(), true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
+
+        /// <summary>Changes the starting numbers for the state (before the fight-start events play).</summary>
+        public static void Prepare(Fight fight, State state)
+        {
+            switch (state)
+            {
+                case State.Ultimate:
+                    foreach (var h in fight.Players) h.Charge = 100;
+                    break;
+                case State.Barrier:
+                    foreach (var h in fight.Players) Effects.Apply(h, "barrier", 2, h.MaxHealth / 4);
+                    break;
+                case State.Result:
+                    foreach (var h in fight.Enemies) h.Health = 1;
+                    break;
+            }
+        }
+
+        /// <summary>True while the computer should also choose for your side.</summary>
+        public static bool PlaysYourSide(State state) => state != State.Ultimate;
+
+        /// <summary>This event shows the state: from here the fight goes back to your taps.</summary>
+        public static bool Shows(State state, FightEvent e)
+        {
+            switch (state)
+            {
+                case State.Miss: return e.Kind == FightEventKind.Missed;
+                case State.Barrier: return e.Kind == FightEventKind.Damaged && e.Soaked > 0;
+                case State.Result: return e.Kind == FightEventKind.FightWon || e.Kind == FightEventKind.FightLost;
+                default: return true;
+            }
+        }
+
+        public static bool Reached(State state, IReadOnlyList<FightEvent> batch) => batch.Any(e => Shows(state, e));
+
+        /// <summary>A MISS or a soaked hit is frozen this long after it shows (Time.timeScale 0), its float mid-rise, for the shot.</summary>
+        public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier ? 0.3f : -1;
+
+        /// <summary>The first seed whose fight shows the state within a few actions, the computer choosing for both sides.</summary>
+        public static int SeedFor(GameData data, State state)
+        {
+            if (state == State.Ultimate) return 1;
+            for (var seed = 1; seed <= 5000; seed++)
+            {
+                var fight = Fight.Create(data, data.Teams[Team], data.Teams[BattleScreen.EnemyTeam], seed);
+                Prepare(fight, state);
+                if (Reached(state, fight.StartEvents)) return seed;
+                for (var i = 0; i < Actions && fight.Outcome == Outcome.Going; i++)
+                {
+                    fight.AdvanceToChoice();
+                    if (fight.Acting == null) break;
+                    if (Reached(state, fight.Act(EnemyAI.Choose(fight)))) return seed;
+                }
+            }
+            throw new InvalidOperationException("DebugStart: no seed up to 5000 shows " + state);
+        }
+    }
+}
+#endif

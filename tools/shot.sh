@@ -1,24 +1,38 @@
 #!/usr/bin/env bash
-# Full-size screenshots of HeroHQ in BlueStacks at two phone widths (retro 2026-12-09, screenshot fast lane).
+# Full-size screenshots of HeroHQ in BlueStacks at two phone widths (retro 2026-12-09; second pass, retro 2026-12-17).
 # Starts BlueStacks if it's off, reconnects adb, launches the installed app, waits until it's up, then saves
 # <folder>/<name>-1920.png (1920x1080) and <folder>/<name>-2340.png (2340x1080, S24-like). Screen size is reset and the app restarted after.
-# Usage: tools/shot.sh [--tap x,y]... [--hold x,y] <folder> [name] [wait-seconds]   e.g. tools/shot.sh Shots/b4 teamselect
-#   --tap x,y   taps there after the wait, in the order given (each followed by 2 s), e.g. FIGHT then a skill
-#   --hold x,y  then holds a finger there and takes the shot while it is still held (hero card)
-#   x,y are screen pixels of the 1080-high frame being shot; the same numbers go to both widths, so pick
-#   points that sit in the same place at 1920 and 2340 (the middle of the screen, or shoot one width at a time).
+# Usage: tools/shot.sh [--width 1920|2340] [--state S] [--tap P]... [--hold P] [--after s] <folder> [name] [wait-seconds]
+#   e.g. tools/shot.sh Shots/b4 teamselect          tools/shot.sh --state miss --after 0 Shots/b42 miss 9
+#   --width W   shoot only this width (default both)
+#   --state S   start straight into a battle state: ultimate | miss | barrier | result (needs an APK made with
+#               tools/build-android.sh --debug-start; see Assets/Scripts/Screens/DebugStart.cs for what each one is)
+#   --tap P     taps there after the wait, in the order given (each followed by 2 s), e.g. FIGHT then a skill
+#   --hold P    then holds a finger there and takes the shot while it is still held (hero card)
+#   --after s   seconds to wait after the taps, before the shot (default 0)
+#   P is x,y in screen pixels of the 1080-high frame, the same at both widths, or x1920:x2340,y when the point moves
+#   with the width (e.g. --tap 1700:2120,980 for something pinned to the right edge).
 #   wait-seconds (default 6): extra settle time after the app is up, so the first screen has drawn.
-# Install the APK first (adb -s 127.0.0.1:5555 install -r Builds/Android/HeroHQ.apk). Taps only what --tap/--hold name.
+# Install the APK first (tools/install-android.sh, or adb -s 127.0.0.1:5555 install -r Builds/Android/HeroHQ.apk).
+# After a new install the first launch is slow (one-time setup), so the tool launches once and waits before the first shot.
+# Prints the build's commit from Builds/Android/HeroHQ.commit when it is there. Taps only what --tap/--hold name.
 set -u
-TAPS=(); HOLD=""
+cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1   # Git Bash would rewrite the device path /data/local/tmp into a Windows one
+TAPS=(); HOLD=""; WIDTHS="1920 2340"; STATE=""; AFTER=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --tap) TAPS+=("$2"); shift 2 ;;
     --hold) HOLD="$2"; shift 2 ;;
+    --width) WIDTHS="$2"; shift 2 ;;
+    --state) STATE="$2"; shift 2 ;;
+    --after) AFTER="$2"; shift 2 ;;
     *) break ;;
   esac
 done
-[ $# -ge 1 ] || { echo "Usage: tools/shot.sh [--tap x,y]... [--hold x,y] <folder> [name] [wait-seconds]"; exit 2; }
+[ $# -ge 1 ] || { sed -n 5p "$0" | cut -c3-; exit 2; }
+for w in $WIDTHS; do case "$w" in 1920|2340) ;; *) echo "--width is 1920 or 2340, not $w"; exit 2 ;; esac; done
+case "$STATE" in ""|ultimate|miss|barrier|result) ;; *) echo "--state is ultimate, miss, barrier or result, not $STATE"; exit 2 ;; esac
 OUT="$1"; NAME="${2:-shot}"; SETTLE="${3:-6}"
 ADB="${ADB:-/c/Program Files/Unity/Hub/Editor/6000.3.28f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe}"
 PLAYER="${BLUESTACKS:-/c/Program Files/BlueStacks_nxt/HD-Player.exe}"
@@ -26,6 +40,7 @@ DEV="${DEV:-127.0.0.1:5555}"
 PKG=com.herohq.game
 A() { "$ADB" -s "$DEV" "$@"; }
 mkdir -p "$OUT"
+[ -f Builds/Android/HeroHQ.commit ] && echo "Last APK built: $(cat Builds/Android/HeroHQ.commit)"
 
 # 1. BlueStacks on?
 if ! tasklist //FI "IMAGENAME eq HD-Player.exe" 2>/dev/null | grep -qi HD-Player; then
@@ -40,30 +55,49 @@ for i in $(seq 1 60); do
   sleep 2
 done
 A shell pm path "$PKG" >/dev/null 2>&1 || { echo "HeroHQ ($PKG) isn't installed in BlueStacks."; exit 1; }
+ACTIVITY="$(A shell cmd package resolve-activity --brief "$PKG" | tr -d '\r' | tail -1)"
+
+launch() { # [state]
+  A shell am force-stop "$PKG"
+  if [ -n "${1:-}" ]; then A shell am start -n "$ACTIVITY" --es debug_start "$1" >/dev/null
+  else A shell am start -n "$ACTIVITY" >/dev/null; fi
+  for i in $(seq 1 30); do   # up = its window has focus (up to 30 s)
+    A shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG" && return 0
+    sleep 1
+  done
+  echo "HeroHQ didn't come up within 30 s."; A shell wm size reset; exit 1
+}
+point() { # <P> <width> -> "x y"
+  local x="${1%,*}" y="${1#*,}"
+  case "$x" in *:*) [ "$2" = 1920 ] && x="${x%:*}" || x="${x#*:}" ;; esac
+  echo "$x $y"
+}
+
+# 3. A new install: the first launch sets itself up slowly and its first frame can be blank, so warm it up once.
+INSTALLED="$(A shell dumpsys package "$PKG" | tr -d '\r ' | grep -m1 lastUpdateTime)"
+if [ "$(A shell cat /data/local/tmp/herohq-warm 2>/dev/null | tr -d '\r')" != "$INSTALLED" ]; then
+  echo "New install: warming up once..."
+  launch; sleep 15
+  A shell "echo '$INSTALLED' > /data/local/tmp/herohq-warm"
+fi
 
 shoot() { # <width>
   A shell wm size "$1"x1080 >/dev/null
-  A shell am force-stop "$PKG"
-  A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  for i in $(seq 1 30); do   # up = its window has focus (up to 30 s)
-    A shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG" && break
-    [ "$i" = 30 ] && { echo "HeroHQ didn't come up within 30 s."; A shell wm size reset; exit 1; }
-    sleep 1
-  done
+  launch "$STATE"
   sleep "$SETTLE"
-  for t in "${TAPS[@]}"; do A shell input tap "${t%,*}" "${t#*,}"; sleep 2; done
+  for t in "${TAPS[@]}"; do A shell input tap $(point "$t" "$1"); sleep 2; done
   local held=""
   if [ -n "$HOLD" ]; then   # a 6 s press, as a swipe that doesn't move; the shot is taken 2 s into it
-    A shell input swipe "${HOLD%,*}" "${HOLD#*,}" "${HOLD%,*}" "${HOLD#*,}" 6000 & held=$!; sleep 2
+    local p; p="$(point "$HOLD" "$1")"
+    A shell input swipe $p $p 6000 & held=$!; sleep 2
   fi
+  sleep "$AFTER"
   A exec-out screencap -p > "$OUT/$NAME-$1.png"
   [ -n "$held" ] && wait "$held"
   [ -s "$OUT/$NAME-$1.png" ] || { echo "Screenshot $1 is empty."; A shell wm size reset; exit 1; }
   echo "Saved $OUT/$NAME-$1.png"
 }
-shoot 1920
-shoot 2340
+for w in $WIDTHS; do shoot "$w"; done
 A shell wm size reset >/dev/null
 # The battle doesn't re-lay out on a size change, so restart the app at the reset size (B19-B21 handoff).
-A shell am force-stop "$PKG"
-A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+launch
