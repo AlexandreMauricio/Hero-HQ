@@ -6,13 +6,14 @@
 #   e.g. tools/shot.sh Shots/b4 teamselect          tools/shot.sh --state miss --after 0 Shots/b42 miss 9
 #   --width W   shoot only this width (default both)
 #   --state S   start straight into a battle state: ultimate | miss | barrier | result (needs an APK made with
-#               tools/build-android.sh --debug-start; see Assets/Scripts/Screens/DebugStart.cs for what each one is)
+#               tools/build-android.sh --debug-start; see Assets/Scripts/Screens/DebugStart.cs for what each one is);
+#               the shot waits until the game logs that the state is on screen
 #   --tap P     taps there after the wait, in the order given (each followed by 2 s), e.g. FIGHT then a skill
 #   --hold P    then holds a finger there and takes the shot while it is still held (hero card)
 #   --after s   seconds to wait after the taps, before the shot (default 0)
 #   P is x,y in screen pixels of the 1080-high frame, the same at both widths, or x1920:x2340,y when the point moves
 #   with the width (e.g. --tap 1700:2120,980 for something pinned to the right edge).
-#   wait-seconds (default 6): extra settle time after the app is up, so the first screen has drawn.
+#   wait-seconds (default 6): extra settle time after the app is up (with --state: after the state is on screen).
 # Install the APK first (tools/install-android.sh, or adb -s 127.0.0.1:5555 install -r Builds/Android/HeroHQ.apk).
 # After a new install the first launch is slow (one-time setup), so the tool launches once and waits before the first shot.
 # Prints the build's commit from Builds/Android/HeroHQ.commit when it is there. Taps only what --tap/--hold name.
@@ -43,7 +44,7 @@ mkdir -p "$OUT"
 [ -f Builds/Android/HeroHQ.commit ] && echo "Last APK built: $(cat Builds/Android/HeroHQ.commit)"
 
 # 1. BlueStacks on?
-if ! tasklist //FI "IMAGENAME eq HD-Player.exe" 2>/dev/null | grep -qi HD-Player; then
+if ! tasklist /FI "IMAGENAME eq HD-Player.exe" 2>/dev/null | grep -qi HD-Player; then
   echo "Starting BlueStacks..."
   "$PLAYER" --instance Pie64 >/dev/null 2>&1 &
 fi
@@ -59,6 +60,7 @@ ACTIVITY="$(A shell cmd package resolve-activity --brief "$PKG" | tr -d '\r' | t
 
 launch() { # [state]
   A shell am force-stop "$PKG"
+  A logcat -c
   if [ -n "${1:-}" ]; then A shell am start -n "$ACTIVITY" --es debug_start "$1" >/dev/null
   else A shell am start -n "$ACTIVITY" >/dev/null; fi
   for i in $(seq 1 30); do   # up = its window has focus (up to 30 s)
@@ -84,6 +86,13 @@ fi
 shoot() { # <width>
   A shell wm size "$1"x1080 >/dev/null
   launch "$STATE"
+  if [ -n "$STATE" ]; then   # the game says when the state is on screen (DebugStart.ReadyLine), up to 90 s
+    for i in $(seq 1 90); do
+      A logcat -d -s Unity | grep -q "DebugStart: ready" && break
+      [ "$i" = 90 ] && { echo "No 'DebugStart: ready' within 90 s: is the APK built with --debug-start?"; A shell wm size reset; exit 1; }
+      sleep 1
+    done
+  fi
   sleep "$SETTLE"
   for t in "${TAPS[@]}"; do A shell input tap $(point "$t" "$1"); sleep 2; done
   local held=""

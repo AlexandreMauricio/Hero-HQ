@@ -81,6 +81,10 @@ namespace HeroHQ.Screens
 
         public static bool Reached(State state, IReadOnlyList<FightEvent> batch) => batch.Any(e => Shows(state, e));
 
+        /// <summary>The line tools/shot.sh waits for in the device log before it shoots.</summary>
+        public const string ReadyLine = "DebugStart: ready";
+        public static void SayReady(State state) => Debug.Log($"{ReadyLine} ({state})");
+
         /// <summary>A MISS or a soaked hit is frozen this long after it shows (Time.timeScale 0), its float mid-rise, for the shot.</summary>
         public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier ? 0.3f : -1;
 

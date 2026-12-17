@@ -235,6 +235,9 @@ namespace HeroHQ.Screens
                     if (fight.Acting.Side == Side.Player && !autoplay)
                     {
                         BeginYourTurn(fight);                           // P2a-09: your side waits for your taps
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                        if (debug == DebugStart.State.Ultimate) DebugStart.SayReady(debug.Value);
+#endif
                         yield return new WaitUntil(() => Committed.HasValue);
                         choice = Committed.Value;
                     }
@@ -257,6 +260,7 @@ namespace HeroHQ.Screens
                 Debug.Log($"Battle: {fight.Outcome} after {turns} turns (seed {seed})");
                 ShowResult();
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
+                if (debug == DebugStart.State.Result) DebugStart.SayReady(debug.Value);
                 debug = debugState = null;   // Play again is a normal start
 #endif
                 yield return new WaitUntil(() => playAgainPressed);    // Play again goes back to team select, the same five on the same squares
@@ -363,6 +367,7 @@ namespace HeroHQ.Screens
                 {
                     yield return new WaitForSeconds(DebugStart.FreezeAfter(debugState.Value));
                     Time.timeScale = 0;   // the shot tool's still: a debug start ends here, the fight held for good
+                    DebugStart.SayReady(debugState.Value);
                     while (true) yield return null;
                 }
 #endif
