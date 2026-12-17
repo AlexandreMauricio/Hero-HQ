@@ -10,7 +10,7 @@ namespace HeroHQ.Tests
 {
     // Look pass D1d (03 Architecture 11.1; Hero HQ — UI Kit v2): every row of the art source's kit_manifest.md is in its
     // folder with its 9-slice border, PPU 200 and import settings; nothing the manifest lacks; none of the 12 old kit
-    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (112).
+    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (117).
     public class KitArtTests
     {
         const string Manifest = "../HeroHQ-ArtSource/ui/kit_manifest.md";
@@ -38,12 +38,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has112Rows()
+        public void TheManifest_Has117Rows()
         {
             var rows = Rows();
             Assert.AreEqual(51, rows.Count(r => r.Folder.EndsWith("Frames")));   // + the team-select fixes four (make_ts_fixes.py) + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py)
-            Assert.AreEqual(21, rows.Count(r => r.Folder.EndsWith("Kit")));   // + B22's two discs
-            Assert.AreEqual(40, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols
+            Assert.AreEqual(23, rows.Count(r => r.Folder.EndsWith("Kit")));   // + B22's two discs + card 76's graded backing and ring
+            Assert.AreEqual(43, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols + card 76's three rewards
         }
 
         [Test]
@@ -78,11 +78,11 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly112_FramesFirst()
+        public void TheBuildersList_HoldsExactly117_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt();
-            Assert.AreEqual(112, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four)");
-            Assert.AreEqual(112, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual(117, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four + card 76's five)");
+            Assert.AreEqual(117, art.Select(s => s.name).Distinct().Count());
             Assert.AreEqual("btn_main", art.Take(51).Single(s => s.name == "btn_main").name);
         }
 

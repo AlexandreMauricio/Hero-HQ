@@ -154,7 +154,11 @@ namespace HeroHQ.Tests
                 ("max_dodge", 30), ("armor_k", 1000), ("offense_change", 25), ("defense_change", 25),
                 ("momentum_step", 8), ("momentum_max", 5),
             };
-            Assert.AreEqual(expected.Length, data.Tuning.Count, "no extra values");
+            // card 76: the three placeholder rewards of the result screen (card 70; which rewards exist is a /designer task)
+            Assert.AreEqual(250, data.Tuning["reward_coins"]);
+            Assert.AreEqual(10, data.Tuning["reward_crystals"]);
+            Assert.AreEqual(5, data.Tuning["reward_shards"]);
+            Assert.AreEqual(expected.Length + 3, data.Tuning.Count, "no extra values");
             foreach (var (name, value) in expected) Assert.AreEqual(value, data.Tuning[name], name);
         }
 

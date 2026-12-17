@@ -1618,7 +1618,8 @@ namespace HeroHQ.Screens
         /// shows "Fight took N turns · M of 5 heroes standing" with one Play again button that calls
         /// <paramref name="onPlayAgain"/>. <paramref name="standing"/> counts your heroes on their feet. No tap anywhere else does anything.
         /// </summary>
-        public void ShowEnd(Outcome outcome, int turns, int standing, int of, Action onPlayAgain)
+        public void ShowEnd(Outcome outcome, int turns, int standing, int of, Action onPlayAgain,
+                            IReadOnlyList<(string icon, int amount)> rewards = null)
         {
             if (outcome == Outcome.Going) throw new ArgumentException("The fight is still going.", nameof(outcome));
             bar.Clear();   // first: a box destroyed while held calls HoldEnded, which walks the list (see ShowFight)
@@ -1627,8 +1628,61 @@ namespace HeroHQ.Screens
             ShowActing(null);
             if (ButtonsShown) HideButtons();
             Layers?.Plates.gameObject.SetActive(false);   // B39: plates and effect icons go with the field, none over the letters
-            Result.Show(outcome, turns, standing, of, onPlayAgain);
+            BottomBand.gameObject.SetActive(false);   // B34: the rail hides, the field runs the full height (no black strip)
+            GroupForResult();
+            var faces = Fight?.Players.Select(h => (FaceOf(h.Hero, HeroFace.Shape.Square), !h.KnockedOut)).ToList();
+            Result.Show(outcome, turns, standing, of, onPlayAgain, faces, rewards);
             Result.transform.SetAsLastSibling();
+        }
+
+        /// <summary>Card 70 (UI Kit <i>Result screen</i>): each squad's x is pulled to this share of its width about its own middle, heroes this much bigger.</summary>
+        public const float ResultGroup = 0.72f, ResultGrow = 1.10f, ResultSpread = 128;
+        /// <summary>B73/B75: every hero's half-width this far from the panel's rim and from the screen's edge.</summary>
+        public const float ResultRimClear = 24, ResultEdgeClear = 24;
+        /// <summary>A figure's half-width on screen, as a share of its height (the picture is 640/700 H wide; the body fills about 0.6 of it).</summary>
+        public const float ResultHalfWidth = 0.3f;
+
+        /// <summary>
+        /// Card 70's field on the result: only standing heroes show (the fallen go, B34); each squad is grouped towards its
+        /// own middle (0.72 of its width), 1.10x bigger, and pushed 128 px out from the centre (yours left, the rival right),
+        /// further if a hero would still touch the panel (≥ 24 px from its rim); if the squad then runs past the screen's
+        /// edge it is scaled down about the panel's side until it fits (B75). Feet stay on their rows. Works for any team and
+        /// both screen widths, not only the still's. Moves the figures' boxes and ground rings (the plates are already away).
+        /// </summary>
+        void GroupForResult()
+        {
+            if (Fight == null) return;
+            var half = ((RectTransform)Canvas.transform).rect.width / 2;
+            var rim = ResultPanel.PanelWidth / 2 + ResultRimClear;
+            foreach (var team in new[] { Fight.Players, Fight.Enemies })
+            {
+                foreach (var h in team.Where(h => h.KnockedOut && figures.ContainsKey(h)))
+                {
+                    figures[h].Root.gameObject.SetActive(false);
+                    figures[h].Ground.gameObject.SetActive(false);
+                }
+                var up = team.Where(h => !h.KnockedOut && figures.ContainsKey(h)).Select(h => figures[h]).ToList();
+                if (up.Count == 0) continue;
+                var sign = up[0].Who.Side == Rules.Side.Player ? -1 : 1;
+                var mid = (up.Min(f => f.Rest.x) + up.Max(f => f.Rest.x)) / 2;
+                // distances from the centre, outward positive; each hero's inner and outer edge
+                var at = up.Select(f => (f, d: sign * (mid + (f.Rest.x - mid) * ResultGroup) + ResultSpread, w: ResultHalfWidth * f.Height * ResultGrow)).ToList();
+                var push = Mathf.Max(0, at.Max(a => rim - (a.d - a.w)));
+                var outer = at.Max(a => a.d + push + a.w);
+                var fit = outer > half - ResultEdgeClear ? (half - ResultEdgeClear - rim) / (outer - rim) : 1f;
+                foreach (var (f, d, _) in at)
+                {
+                    var x = sign * (rim + (d + push - rim) * fit);
+                    var grow = ResultGrow * fit;
+                    foreach (var part in new[] { f.Root, f.Ground })
+                    {
+                        // the last actor's step back (a Mover slide) would carry it to its old spot: stop it there
+                        if (part.TryGetComponent<Mover>(out var mover)) mover.SnapTo(new Vector2(x, f.Rest.y));
+                        else part.anchoredPosition = new Vector2(x, f.Rest.y);
+                    }
+                    f.Root.localScale = f.Ground.localScale = new Vector3(grow, grow, 1);
+                }
+            }
         }
 
         // ---- the safe area (P2a-04) ------------------------------------------------------------------------------

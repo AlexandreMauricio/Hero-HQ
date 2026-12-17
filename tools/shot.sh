@@ -5,7 +5,7 @@
 # Usage: tools/shot.sh [--width 1920|2340] [--state S] [--tap P]... [--hold P] [--after s] <folder> [name] [wait-seconds]
 #   e.g. tools/shot.sh Shots/b4 teamselect          tools/shot.sh --state miss --after 0 Shots/b42 miss 9
 #   --width W   shoot only this width (default both)
-#   --state S   start straight into a battle state: ultimate | ultimate:<hero id> (that hero acts first) | miss | barrier | result (needs an APK made with
+#   --state S   start straight into a battle state: ultimate | ultimate:<hero id> (that hero acts first) | miss | barrier | result | defeat (needs an APK made with
 #               tools/build-android.sh --debug-start; see Assets/Scripts/Screens/DebugStart.cs for what each one is);
 #               the shot waits until the game logs that the state is on screen
 #   --tap P     taps there after the wait, in the order given (2 s between taps), e.g. FIGHT then a skill
@@ -33,7 +33,7 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || { sed -n 5p "$0" | cut -c3-; exit 2; }
 for w in $WIDTHS; do case "$w" in 1920|2340) ;; *) echo "--width is 1920 or 2340, not $w"; exit 2 ;; esac; done
-case "$STATE" in ""|ultimate|ultimate:*|miss|barrier|result) ;; *) echo "--state is ultimate, miss, barrier or result, not $STATE"; exit 2 ;; esac
+case "$STATE" in ""|ultimate|ultimate:*|miss|barrier|result|defeat) ;; *) echo "--state is ultimate, miss, barrier, result or defeat, not $STATE"; exit 2 ;; esac
 OUT="$1"; NAME="${2:-shot}"; SETTLE="${3:-6}"
 ADB="${ADB:-/c/Program Files/Unity/Hub/Editor/6000.3.28f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe}"
 PLAYER="${BLUESTACKS:-/c/Program Files/BlueStacks_nxt/HD-Player.exe}"

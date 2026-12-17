@@ -18,6 +18,7 @@ namespace HeroHQ.Tests.EditMode
 
         [TestCase("miss", DebugStart.State.Miss)]
         [TestCase(" Result ", DebugStart.State.Result)]
+        [TestCase("defeat", DebugStart.State.Defeat)]
         public void ReadsTheWord(string word, DebugStart.State state) => Assert.AreEqual(state, DebugStart.Parse(word));
 
         [TestCase(null)]

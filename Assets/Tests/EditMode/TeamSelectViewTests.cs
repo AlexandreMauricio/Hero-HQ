@@ -927,6 +927,34 @@ namespace HeroHQ.Tests
             }
         }
 
+        // Card 76 (B70, B72, B74; OWNER 2026-12-17): placed squares and the leader spot sit on the graded backing, and the
+        // roster rings are the graded ring (untinted at rest, darker when placed, the gold ring while held).
+        [Test]
+        public void PlacedSquares_AndTheLeaderSpot_HaveTheGradedBacking_AndTheRosterRingsAreGraded()
+        {
+            PlaceGreekStrike();
+            Canvas.ForceUpdateCanvases();
+            foreach (var slot in View.Slots.Values.Where(x => x.Hero != null))
+            {
+                var face = slot.Content.GetComponentsInChildren<Image>(true).First(i => i.name == "Face");
+                Assert.AreEqual(TeamSelectView.GradedBacking, face.sprite != null ? face.sprite.name : null, slot.Square + ": graded backing (B70)");
+                Assert.AreEqual(Color.white, face.color);
+            }
+            var leaderFace = View.LeaderSpot.GetComponentsInChildren<Image>(true).FirstOrDefault(i => i.name == "Face" && i.sprite != null);
+            Assert.IsNotNull(leaderFace, "the leader spot has a picture");
+            Assert.AreEqual(TeamSelectView.GradedBacking, leaderFace.sprite.name, "B72: the leader spot uses the same backing");
+
+            foreach (var card in View.Cards)
+            {
+                Assert.AreEqual(TeamSelectView.GradedRing, card.Frame.sprite.name, card.Hero + ": graded ring (B74)");
+                Assert.AreEqual(card.Dimmed ? new Color(0.6f, 0.6f, 0.6f, 1) : Color.white, card.Frame.color, card.Hero);
+            }
+            var free = View.Cards.First(c => !c.Dimmed).Hero;
+            View.TapRoster(free);
+            Assert.AreEqual("frame_round", CardOf(free).Frame.sprite.name, "held: the gold ring");
+            Assert.AreEqual(BattleView.Gold, CardOf(free).Frame.color);
+        }
+
         // Team select fixes (B31): a number and its unit never split; a narrow wrap never starts a line with "%".
         [Test]
         public void ANumberAndItsUnit_NeverSplit_ANarrowWrapNeverStartsWithPercent()

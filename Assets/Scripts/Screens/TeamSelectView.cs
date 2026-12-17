@@ -725,6 +725,13 @@ namespace HeroHQ.Screens
             var face = BattleView.Panel("Face", parent, BattleView.Blue);
             if (picture != null)
             {
+                // B70/B72 (UI Kit *Team-select squares*): a graded backing, steel-blue light behind the head to navy, with
+                // a 14 px inner shade along the frame; the flat blue only without the kit.
+                if (BattleView.Ui(GradedBacking) != null)
+                {
+                    BattleView.SetKit(face, GradedBacking);
+                    face.pixelsPerUnitMultiplier = BackingBorderPpu;
+                }
                 face.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c): the picture never shows past its frame
                 // B4 (UI Kit *Team-select square*): scale to cover, aspect kept, top aligned: the sprite is cut to the window's shape.
                 var size = face.rectTransform.rect.size;
@@ -735,6 +742,10 @@ namespace HeroHQ.Screens
             letters.fontStyle = FontStyle.Bold;
             return face;
         }
+
+        /// <summary>B70/B72: the graded portrait backing's kit name; its 16 px slice border drawn 14 px wide.</summary>
+        public const string GradedBacking = "backing_graded", GradedRing = "ring_graded";
+        public const float BackingBorderPpu = 16 * 0.5f / 14;
 
         static readonly Dictionary<(Sprite, int), Sprite> covers = new Dictionary<(Sprite, int), Sprite>();
 
@@ -767,7 +778,12 @@ namespace HeroHQ.Screens
                 // colour; the name, class word and LVL grey), not see-through; the green check says where it went.
                 var dim = square != null && !held;
                 card.Dimmed = dim;
-                card.Frame.color = held ? BattleView.Gold : BattleView.Ui("frame_round") != null ? (dim ? RingTint * 0.6f + new Color(0, 0, 0, 0.4f) : RingTint) : dim ? BattleView.Grey : BattleView.LightBlue;
+                // B74: the graded ring (light top, navy foot, dark rim) untinted, darkened when placed; held, the gold ring.
+                var graded = !held && BattleView.Ui(GradedRing) != null;
+                if (BattleView.Ui("frame_round") != null) card.Frame.sprite = BattleView.Ui(graded ? GradedRing : "frame_round");
+                card.Frame.color = held ? BattleView.Gold
+                    : graded ? (dim ? new Color(0.6f, 0.6f, 0.6f, 1) : Color.white)
+                    : BattleView.Ui("frame_round") != null ? (dim ? RingTint * 0.6f + new Color(0, 0, 0, 0.4f) : RingTint) : dim ? BattleView.Grey : BattleView.LightBlue;
                 CardLook(card.Frame, held);
                 foreach (var (part, by, colour) in card.Dims)
                     part.color = dim ? new Color(colour.r * by, colour.g * by, colour.b * by, colour.a) : colour;

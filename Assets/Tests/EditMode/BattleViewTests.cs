@@ -917,7 +917,9 @@ namespace HeroHQ.Tests
             view.ShowEnd(outcome, 57, 3, 5, () => tapped = true);
             Assert.IsTrue(view.End.activeSelf);
             Assert.AreEqual(title, view.Result.Title.text);
-            Assert.AreEqual("Fight took 57 turns · 3 of 5 heroes standing", view.Result.Line.text);
+            Assert.AreEqual("57", view.Result.Numbers[0].text, "fight length");
+            Assert.AreEqual("3", view.Result.Numbers[1].text, "heroes standing");
+            Assert.AreEqual("OF 5", view.Result.Units[1].text);
             view.Result.PlayAgain.onClick.Invoke();
             Assert.IsTrue(tapped);
 

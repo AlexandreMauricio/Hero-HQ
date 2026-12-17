@@ -259,7 +259,7 @@ namespace HeroHQ.Screens
                 Debug.Log($"Battle: {fight.Outcome} after {turns} turns (seed {seed})");
                 ShowResult();
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                if (debugState == DebugStart.State.Result) DebugStart.SayReady(debugState.Value);
+                if (debugState == DebugStart.State.Result || debugState == DebugStart.State.Defeat) DebugStart.SayReady(debugState.Value);
                 debugState = null;   // Play again is a normal start
 #endif
                 yield return new WaitUntil(() => playAgainPressed);    // Play again goes back to team select, the same five on the same squares
@@ -341,8 +341,17 @@ namespace HeroHQ.Screens
         {
             playAgainPressed = false;
             var standing = fight.Players.Count(h => !h.KnockedOut);
-            View.ShowEnd(fight.Outcome, turns, standing, fight.Players.Count, PlayAgain);
+            View.ShowEnd(fight.Outcome, turns, standing, fight.Players.Count, PlayAgain, Rewards(Data));
         }
+
+        /// <summary>The kit icons of the placeholder rewards (card 70) and their tuning names; which rewards exist is a /designer task.</summary>
+        public static readonly (string icon, string tuning)[] RewardKinds =
+            { ("reward_coins", "reward_coins"), ("reward_crystal", "reward_crystals"), ("reward_shard", "reward_shards") };
+
+        /// <summary>The Victory rewards from tuning.json (placeholders, card 70); a missing or zero amount is left out.</summary>
+        public static List<(string icon, int amount)> Rewards(GameData data) =>
+            RewardKinds.Where(k => data != null && data.Tuning.TryGetValue(k.tuning, out var n) && n > 0)
+                       .Select(k => (k.icon, (int)data.Tuning[k.tuning])).ToList();
 
         /// <summary>The Play again button: the loop goes back to team select with the same five (P2b-11).</summary>
         public void PlayAgain() => playAgainPressed = true;

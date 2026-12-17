@@ -36,6 +36,8 @@ namespace HeroHQ.Tests
             root = new GameObject("ResultTests");
             screen = root.AddComponent<BattleScreen>();
             screen.cutInArt = BattleSceneBuilder.CutInArt();
+            screen.labelFont = BattleSceneBuilder.LabelFont();   // card 76: the fit test measures in the phone's fonts
+            screen.letteringFont = BattleSceneBuilder.LetteringFont();
             screen.BuildView();
         }
 
@@ -68,8 +70,8 @@ namespace HeroHQ.Tests
             View.ShowEnd(outcome, 40, 2, 5, () => { });
 
             Assert.AreEqual(word, result.Title.text);
-            var want = outcome == Outcome.Won ? BattleView.Gold : BattleView.Red;
-            Assert.AreEqual(want.r, result.Title.color.r, 0.01f, "gold for a victory, red for a defeat");
+            var want = outcome == Outcome.Won ? BattleView.Gold : ResultPanel.DefeatWord;
+            Assert.AreEqual(want.r, result.Title.color.r, 0.01f, "gold for a victory, white-blue for a defeat (B34)");
             Assert.AreEqual(want.g, result.Title.color.g, 0.01f);
             Assert.AreEqual(want.b, result.Title.color.b, 0.01f);
             Assert.Greater(result.TitleRect.localScale.x, 2.5f, "starts big");
@@ -87,8 +89,9 @@ namespace HeroHQ.Tests
             Assert.AreEqual(1f, result.TitleRect.localScale.x, 1e-4f, "stays at its size");
             Assert.AreEqual(word, result.Title.text);
 
-            // The same helper the cut-in's shout uses: bold italic with an outline (so the Bangers swap reaches it).
-            Assert.AreEqual(FontStyle.BoldAndItalic, result.Title.fontStyle);
+            // The same helper the cut-in's shout uses: Bangers, slanted, with an outline (card 76 loads the real fonts).
+            Assert.AreEqual("Bangers", result.Title.font.name.Split('-')[0]);
+            Assert.AreEqual(FontStyle.Italic, result.Title.fontStyle);
             Assert.IsNotNull(result.Title.GetComponent<Outline>());
         }
 
@@ -116,13 +119,110 @@ namespace HeroHQ.Tests
             fight.Players[3].KnockedOut = true;
             Decide(fight, Outcome.Won);
             screen.ShowResult();
-            Assert.AreEqual("Fight took 0 turns · 3 of 5 heroes standing", View.Result.Line.text, "the enemy's fallen do not count");
+            Assert.AreEqual("0", View.Result.Numbers[0].text);
+            Assert.AreEqual("TURNS", View.Result.Units[0].text);
+            Assert.AreEqual("3", View.Result.Numbers[1].text, "the enemy's fallen do not count");
+            Assert.AreEqual("OF 5", View.Result.Units[1].text);
 
             foreach (var hero in fight.Players) hero.KnockedOut = true;
             Decide(fight, Outcome.Lost);
             screen.ShowResult();
             Assert.AreEqual("DEFEAT", View.Result.Title.text);
-            StringAssert.EndsWith("0 of 5 heroes standing", View.Result.Line.text);
+            Assert.AreEqual("0", View.Result.Numbers[1].text);
+        }
+
+        // ---- card 76: the passed B34 / card-70 look -------------------------------------------------------------------------
+
+        [Test]
+        public void Victory_ShowsTheThreePlaceholderRewardsFromTuning_Defeat_ShowsNone_AndSitsLower()
+        {
+            var fight = AtP0();
+            screen.Data = Real();
+            Decide(fight, Outcome.Won);
+            screen.ShowResult();
+            var result = View.Result;
+            Assert.IsTrue(result.RewardsRow.gameObject.activeSelf);
+            CollectionAssert.AreEqual(new[] { "x250", "x10", "x5" }, result.Rewards.Select(r => r.amount.text).ToArray(), "tuning.json's reward_*");
+            Assert.AreEqual(ResultPanel.VictoryHeight, result.BoxRect.sizeDelta.y);
+            var top = result.BoxRect.anchoredPosition.y;
+
+            Decide(fight, Outcome.Lost);
+            screen.ShowResult();
+            Assert.IsFalse(result.RewardsRow.gameObject.activeSelf, "no rewards on a defeat");
+            Assert.AreEqual(0, result.Rewards.Count);
+            Assert.AreEqual(ResultPanel.DefeatHeight, result.BoxRect.sizeDelta.y);
+            Assert.AreEqual(top - ResultPanel.DefeatDrop, result.BoxRect.anchoredPosition.y, 0.01f, "centred in the same space");
+        }
+
+        [Test]
+        public void TheFacesRow_IsYourFiveInTeamOrder_FallenGreyed()
+        {
+            var fight = AtP0();
+            fight.Players[2].KnockedOut = true;
+            Decide(fight, Outcome.Won);
+            screen.ShowResult();
+            var faces = View.Result.Faces;
+            Assert.AreEqual(5, faces.Count);
+            for (int i = 0; i < 5; i++)
+            {
+                var fallen = i == 2;
+                Assert.AreEqual(fallen ? ResultPanel.FallenFace : Color.white, faces[i].face.color, $"face {i}");
+            }
+        }
+
+        [Test]
+        public void EveryTextFitsItsBox_AndEveryPieceStaysInThePanel_AndThePanelOnScreen([Values(1920, 2340)] int width)
+        {
+            var fight = AtP0();
+            screen.Data = Real();
+            foreach (var outcome in new[] { Outcome.Won, Outcome.Lost })
+            {
+                Decide(fight, outcome);
+                screen.ShowResult();
+                var r = View.Result;
+                r.Advance(ResultPanel.LetteringSeconds);
+                var box = r.BoxRect;
+                Assert.GreaterOrEqual(-box.anchoredPosition.y + box.sizeDelta.y, 0);
+                Assert.LessOrEqual(-box.anchoredPosition.y + box.sizeDelta.y, 1080 - 24, $"{outcome}: panel bottom on screen");
+                Assert.LessOrEqual(box.sizeDelta.x, width, "panel inside the width");
+                for (int i = 0; i < 2; i++)
+                {
+                    var room = r.Wells[i].sizeDelta.x - 24;
+                    Assert.LessOrEqual(r.WellLabels[i].preferredWidth, room, $"{r.WellLabels[i].text} fits its well");
+                    Assert.LessOrEqual(r.Numbers[i].preferredWidth + 14 + r.Units[i].preferredWidth, room, "number and unit fit");
+                }
+                Assert.LessOrEqual(r.PlayAgainText.preferredWidth, ResultPanel.ButtonWidth - 32, "PLAY AGAIN fits");
+                foreach (var (tile, _, amount) in r.Rewards)
+                    Assert.LessOrEqual(amount.preferredWidth, ResultPanel.Tile - 20, amount.text + " fits its tile");
+                var ringOut = ResultPanel.Face * 156 / 144f - ResultPanel.Face;   // the ring art reaches 4 px past the face's box
+                var facesRow = 5 * ResultPanel.Face + 4 * ResultPanel.FaceGap + ringOut;
+                Assert.LessOrEqual(facesRow, r.FacesWell.sizeDelta.x - 4, "faces and rings inside their well");
+                var rewardsRow = 3 * ResultPanel.Tile + 2 * ResultPanel.TileGap;
+                Assert.LessOrEqual(rewardsRow, ResultPanel.PanelWidth - 2 * ResultPanel.Margin, "rewards inside the panel");
+            }
+        }
+
+        // Card 70 / B73 / B75: on the result only standing heroes show, each clear of the panel's rim and inside the screen.
+        [Test]
+        public void TheField_ShowsOnlyStandingHeroes_ClearOfThePanel_AndOnScreen([Values(1920, 2340)] int width)
+        {
+            var canvas = (RectTransform)View.SafeArea.GetComponentInParent<Canvas>().transform;
+            canvas.sizeDelta = new Vector2(width, 1080);
+            var fight = AtP0();
+            fight.Enemies[0].KnockedOut = true;
+            Decide(fight, Outcome.Won);
+            screen.ShowResult();
+            Assert.IsFalse(View.Figures[fight.Enemies[0]].Root.gameObject.activeSelf, "the fallen go");
+            foreach (var pair in View.Figures)
+            {
+                if (pair.Key.KnockedOut) continue;
+                var f = pair.Value;
+                var x = Mathf.Abs(f.Root.anchoredPosition.x);
+                var w = BattleView.ResultHalfWidth * f.Height * f.Root.localScale.x;
+                Assert.GreaterOrEqual(x - w, ResultPanel.PanelWidth / 2 + BattleView.ResultRimClear - 0.01f, pair.Key.Hero.Name + ": clear of the panel");
+                Assert.LessOrEqual(x + w, width / 2f - BattleView.ResultEdgeClear + 0.01f, pair.Key.Hero.Name + ": on screen");
+                Assert.AreEqual(f.Rest.y, f.Root.anchoredPosition.y, 0.01f, "feet stay on their row");
+            }
         }
 
         [Test]
@@ -260,13 +360,12 @@ namespace HeroHQ.Tests
             Assert.GreaterOrEqual(result.PlayAgainRect.sizeDelta.y, 144f);
             Assert.GreaterOrEqual(ResultPanel.MinPress, 144f);
             Assert.GreaterOrEqual(result.PlayAgainText.fontSize, 40);
-            Assert.AreEqual("Play again", result.PlayAgainText.text);
-            Assert.GreaterOrEqual(result.Line.resizeTextMinSize, 40, "the line never shrinks under 40 px");
+            Assert.AreEqual("PLAY AGAIN", result.PlayAgainText.text);
 
             var box = ((RectTransform)result.Box.transform).sizeDelta;
             var press = result.PlayAgainRect;
             Assert.LessOrEqual(press.sizeDelta.x, box.x);
-            Assert.LessOrEqual(press.anchoredPosition.y + press.sizeDelta.y, box.y);
+            Assert.LessOrEqual(press.anchoredPosition.y + press.sizeDelta.y, box.y - ResultPanel.Margin - ResultPanel.WellHeight - ResultPanel.RowGap - ResultPanel.FacesHeight, "under the faces row");
 
             Assert.IsFalse(screen.PlayAgainPressed);
             result.PlayAgain.onClick.Invoke();

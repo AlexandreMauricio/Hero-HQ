@@ -16,11 +16,12 @@ namespace HeroHQ.Screens
     //   miss      the computer plays both sides until the first MISS; the game freezes 0.3 s after it shows
     //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
+    //   defeat    every hero of yours has 1 Health; played to the end, so the Defeat result shows (card 76)
     // The team is hero_squad against enemy_crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -73,6 +74,9 @@ namespace HeroHQ.Screens
                 case State.Result:
                     foreach (var h in fight.Enemies) h.Health = 1;
                     break;
+                case State.Defeat:
+                    foreach (var h in fight.Players) h.Health = 1;
+                    break;
             }
         }
 
@@ -86,7 +90,8 @@ namespace HeroHQ.Screens
             {
                 case State.Miss: return e.Kind == FightEventKind.Missed;
                 case State.Barrier: return e.Kind == FightEventKind.Damaged && !e.Crit && e.Soaked >= e.Amount;   // soaked whole: the light-blue number
-                case State.Result: return e.Kind == FightEventKind.FightWon || e.Kind == FightEventKind.FightLost;
+                case State.Result:
+                case State.Defeat: return e.Kind == FightEventKind.FightWon || e.Kind == FightEventKind.FightLost;
                 default: return true;
             }
         }

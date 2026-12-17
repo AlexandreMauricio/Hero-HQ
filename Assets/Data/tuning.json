@@ -9,5 +9,8 @@
   "offense_change": 25,
   "defense_change": 25,
   "momentum_step": 8,
-  "momentum_max": 5
+  "momentum_max": 5,
+  "reward_coins": 250,
+  "reward_crystals": 10,
+  "reward_shards": 5
 }
