@@ -106,7 +106,7 @@ namespace HeroHQ.Screens
         int turns;
         bool playAgainPressed, startPressed;
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-        DebugStart.State? debugState;   // read by Play to freeze on the state's event
+        DebugStart.State? debugState;   // the shot tool's debug start, until its fight ends (null: a normal start)
 #endif
 
         void Start()
@@ -175,20 +175,19 @@ namespace HeroHQ.Screens
             var enemies = Data.Teams[EnemyTeam];
             var barLength = (int)Data.Tuning["turn_bar_length"];
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-            var debug = DebugStart.Requested();   // shot tool: straight into one battle state (DebugStart.cs)
-            debugState = debug;
-            if (debug != null) Debug.Log($"Battle: debug start {debug}");
+            debugState = DebugStart.Requested();   // shot tool: straight into one battle state (DebugStart.cs)
+            if (debugState != null) Debug.Log($"Battle: debugState start {debugState}");
 #endif
             while (true)
             {
                 TeamDef players;
                 int seed;
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                if (debug != null)
+                if (debugState != null)
                 {
                     ShowTeamSelect();   // the same clearing as a normal start
                     players = Data.Teams[DebugStart.Team];
-                    seed = DebugStart.SeedFor(Data, debug.Value);
+                    seed = DebugStart.SeedFor(Data, debugState.Value);
                 }
                 else
 #endif
@@ -209,10 +208,10 @@ namespace HeroHQ.Screens
                 fight = Fight.Create(Data, players, enemies, seed);
                 var autoplay = false;
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                if (debug != null)
+                if (debugState != null)
                 {
-                    DebugStart.Prepare(fight, debug.Value);
-                    autoplay = DebugStart.PlaysYourSide(debug.Value);
+                    DebugStart.Prepare(fight, debugState.Value);
+                    autoplay = DebugStart.PlaysYourSide(debugState.Value);
                 }
 #endif
                 PlayerLeaderId = players.Leader;
@@ -236,7 +235,7 @@ namespace HeroHQ.Screens
                     {
                         BeginYourTurn(fight);                           // P2a-09: your side waits for your taps
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                        if (debug == DebugStart.State.Ultimate) DebugStart.SayReady(debug.Value);
+                        if (debugState == DebugStart.State.Ultimate) DebugStart.SayReady(debugState.Value);
 #endif
                         yield return new WaitUntil(() => Committed.HasValue);
                         choice = Committed.Value;
@@ -253,15 +252,15 @@ namespace HeroHQ.Screens
                     yield return StartCoroutine(Play(acted));
                     View.ShowActing(null);
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                    if (autoplay && DebugStart.Reached(debug.Value, acted)) autoplay = false;   // from here, your taps again
+                    if (autoplay && DebugStart.Reached(debugState.Value, acted)) autoplay = false;   // from here, your taps again
 #endif
                 }
 
                 Debug.Log($"Battle: {fight.Outcome} after {turns} turns (seed {seed})");
                 ShowResult();
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                if (debug == DebugStart.State.Result) DebugStart.SayReady(debug.Value);
-                debug = debugState = null;   // Play again is a normal start
+                if (debugState == DebugStart.State.Result) DebugStart.SayReady(debugState.Value);
+                debugState = null;   // Play again is a normal start
 #endif
                 yield return new WaitUntil(() => playAgainPressed);    // Play again goes back to team select, the same five on the same squares
             }

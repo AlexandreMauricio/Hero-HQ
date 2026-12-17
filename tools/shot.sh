@@ -8,9 +8,9 @@
 #   --state S   start straight into a battle state: ultimate | miss | barrier | result (needs an APK made with
 #               tools/build-android.sh --debug-start; see Assets/Scripts/Screens/DebugStart.cs for what each one is);
 #               the shot waits until the game logs that the state is on screen
-#   --tap P     taps there after the wait, in the order given (each followed by 2 s), e.g. FIGHT then a skill
+#   --tap P     taps there after the wait, in the order given (2 s between taps), e.g. FIGHT then a skill
 #   --hold P    then holds a finger there and takes the shot while it is still held (hero card)
-#   --after s   seconds to wait after the taps, before the shot (default 0)
+#   --after s   seconds from the last tap to the shot (default 2; e.g. 0.3 to catch an ultimate's cut-in)
 #   P is x,y in screen pixels of the 1080-high frame, the same at both widths, or x1920:x2340,y when the point moves
 #   with the width (e.g. --tap 1700:2120,980 for something pinned to the right edge).
 #   wait-seconds (default 6): extra settle time after the app is up (with --state: after the state is on screen).
@@ -20,7 +20,7 @@
 set -u
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1   # Git Bash would rewrite the device path /data/local/tmp into a Windows one
-TAPS=(); HOLD=""; WIDTHS="1920 2340"; STATE=""; AFTER=0
+TAPS=(); HOLD=""; WIDTHS="1920 2340"; STATE=""; AFTER=2
 while [ $# -gt 0 ]; do
   case "$1" in
     --tap) TAPS+=("$2"); shift 2 ;;
@@ -94,13 +94,14 @@ shoot() { # <width>
     done
   fi
   sleep "$SETTLE"
-  for t in "${TAPS[@]}"; do A shell input tap $(point "$t" "$1"); sleep 2; done
+  local n=0
+  for t in "${TAPS[@]}"; do [ $((n++)) -gt 0 ] && sleep 2; A shell input tap $(point "$t" "$1"); done
+  [ ${#TAPS[@]} -gt 0 ] && sleep "$AFTER"
   local held=""
   if [ -n "$HOLD" ]; then   # a 6 s press, as a swipe that doesn't move; the shot is taken 2 s into it
     local p; p="$(point "$HOLD" "$1")"
     A shell input swipe $p $p 6000 & held=$!; sleep 2
   fi
-  sleep "$AFTER"
   A exec-out screencap -p > "$OUT/$NAME-$1.png"
   [ -n "$held" ] && wait "$held"
   [ -s "$OUT/$NAME-$1.png" ] || { echo "Screenshot $1 is empty."; A shell wm size reset; exit 1; }
