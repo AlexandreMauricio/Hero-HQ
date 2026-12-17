@@ -305,7 +305,54 @@ namespace HeroHQ.Tests
             Assert.AreEqual(new Vector2(-738 * 1776f / 1920 / 2, 560 - 173.5f), hero.anchoredPosition);
             Assert.AreEqual(990.66f, cutIn.Behind.rectTransform.sizeDelta.x, 0.01f, "2508 px x 0.395");
             Assert.AreEqual(TALOSTopLeft, cutIn.Behind.rectTransform.anchoredPosition, "risen into place by the hold");
+            Assert.IsNull(cutIn.HeroCamera.parent.GetComponentInParent<UnityEngine.UI.Mask>(), "only Kal breaks out of the band");
         }
+
+        /// <summary>Takes a hero's drawing name away (all eight have one since 2026-12-17) to reach the fallbacks.</summary>
+        /// The cached real data is dropped so the next test reads the file again.
+        static void NoDrawing(Fighter who)
+        {
+            typeof(CutinDef).GetProperty("Drawing").SetValue(who.Hero.Cutin, null);
+            real = null;
+        }
+
+        [Test]
+        public void TheSevenNewDrawings_ImportWhole_AndSitAtTheirLayoutSheetsPlacement()
+        {
+            // 01 Vision, each hero's cut-in *Placement*: the file's pixels x scale, its hips pixel on the hips point.
+            var data = Real();
+            var placed = data.Heroes.Values.Where(h => h.Cutin.Place != null).Select(h => h.Id).OrderBy(i => i).ToArray();
+            CollectionAssert.AreEqual(new[] { "doc_nefer", "halvard", "hori", "ibis", "skipjack", "strix", "thordis" }, placed);
+            foreach (var id in placed)
+            {
+                var importer = (TextureImporter)AssetImporter.GetAtPath($"{BattleSceneBuilder.CutInArtFolder}/{id}.png");
+                Assert.AreEqual(SpriteImportMode.Single, importer.spriteImportMode, id);
+                var sprite = screen.Art(id);
+                Assert.Less(Mathf.Max(sprite.texture.width, sprite.texture.height), 2049, id);
+
+                var fight = data.Teams.Values.Select(t => Fight.Create(data, t, data.Teams["enemy_crew"], 1))
+                                .First(f => f.Players.Concat(f.Enemies).Any(x => x.Hero.Id == id));
+                var who = fight.Players.Concat(fight.Enemies).First(x => x.Hero.Id == id);
+                var cutIn = ShowCutIn(fight, who, CutInVersion.Full);
+                cutIn.Step(1f);                                       // the hold
+                var p = data.Heroes[id].Cutin.Place;
+                Assert.AreSame(sprite, cutIn.Hero.sprite, id);
+                Assert.AreEqual(new Vector2(sprite.rect.width, sprite.rect.height) * p.Scale, cutIn.Hero.rectTransform.sizeDelta, id);
+                // the hips pixel, from the hips point the camera pushes from, lands on the placement's hips
+                var hipsAt = cutIn.Hero.rectTransform.anchoredPosition + new Vector2(p.HipsInFile[0], -p.HipsInFile[1]) * p.Scale;
+                var spread = cutIn.HeroCamera.anchoredPosition.x - (720 - 960);
+                Assert.AreEqual(p.Hips[0] - 720, hipsAt.x + spread, 0.01f, id + " x");
+                Assert.AreEqual(560 - p.Hips[1], hipsAt.y, 0.01f, id + " y");
+                Assert.AreEqual(-spread, ShoutX(cutIn) - 425, 0.01f, id + ": the shout moves the other way");
+                Assert.IsNotNull(cutIn.HeroCamera.GetComponentInParent<UnityEngine.UI.Mask>(), id + ": cut on the band's bottom line");
+                Assert.AreEqual(data.Heroes[id].Cutin.Shout.Replace(" ", ""), string.Concat(cutIn.ShoutLines.Select(l => l.text)).Replace(" ", ""),
+                                id + ": the shout's lines say the shout");
+                if (id == "strix") Assert.AreEqual(new[] { "FROM", "ABOVE" }, cutIn.ShoutLines.Select(l => l.text), "as her layout sheet");
+                UnityEngine.Object.DestroyImmediate(cutIn.gameObject);
+            }
+        }
+
+        static float ShoutX(CutIn cutIn) => cutIn.Shout.anchoredPosition.x;
 
         static readonly Vector2 TALOSTopLeft = new Vector2(376 - 720, 560 - 75);
 
@@ -381,10 +428,10 @@ namespace HeroHQ.Tests
         [Test]
         public void AHeroWithNoDrawing_ShowsTheirBattleFigure_InTheDrawingsFrame_AndKalKeepsHisDrawing()
         {
-            // OWNER 2026-12-10: the stopgap until the seven drawings exist.
+            // OWNER 2026-12-10: the stopgap, still there for a hero whose drawing is missing.
             var fight = RealFight();
             var strix = Find(fight.Players, "strix");
-            Assert.IsNull(strix.Hero.Cutin.Drawing, "set-up: Strix has no drawing yet");
+            NoDrawing(strix);
             var cutIn = ShowCutIn(fight, strix, CutInVersion.Full);
             Assert.IsFalse(cutIn.Placeholder);
             Assert.AreEqual("strix", cutIn.Hero.sprite.name, "the battle figure");
@@ -401,7 +448,7 @@ namespace HeroHQ.Tests
         {
             var fight = RealFight();
             var strix = Find(fight.Players, "strix");
-            Assert.IsNull(strix.Hero.Cutin.Drawing, "set-up: Strix has no drawing yet");
+            NoDrawing(strix);
             screen.figureArt = null;   // and no battle figure either
             var cutIn = ShowCutIn(fight, strix, CutInVersion.Short);
 
@@ -412,7 +459,7 @@ namespace HeroHQ.Tests
             var eyes = cutIn.HeroOffset.GetComponentsInChildren<UnityEngine.UI.Image>().Where(i => i.name == "Eye").ToList();
             Assert.AreEqual(2, eyes.Count);
             Assert.IsTrue(eyes.All(e => e.color == Hex("#ffd23f")), "in the glow colour");
-            Assert.AreEqual(new[] { "FROM ABOVE" }, cutIn.ShoutLines.Select(l => l.text));
+            Assert.AreEqual(new[] { "FROM", "ABOVE" }, cutIn.ShoutLines.Select(l => l.text), "her sheet's lines");
         }
 
         [Test]

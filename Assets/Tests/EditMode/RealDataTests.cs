@@ -247,9 +247,10 @@ namespace HeroHQ.Tests
         {
             foreach (var hero in data.Heroes.Values)
                 Assert.AreEqual(hero.Ultimate.Name, hero.Cutin.Shout, hero.Id);
-            Assert.AreEqual("kal", data.Heroes["kal"].Cutin.Drawing, "Kal & Talos is the one finished drawing (01 Vision)");
             Assert.AreEqual("kal_behind", data.Heroes["kal"].Cutin.Behind);
-            Assert.IsNull(data.Heroes["hori"].Cutin.Drawing, "the seven placeholders have no drawing (03 Architecture 3.3)");
+            Assert.IsNull(data.Heroes["kal"].Cutin.Place, "Kal keeps the mock-up's placement");
+            foreach (var hero in data.Heroes.Values)
+                Assert.AreEqual(hero.Id, hero.Cutin.Drawing, "every hero has their own drawing (OWNER 2026-12-17)");
         }
 
         // ---- teams (02 GDD 10.1) -------------------------------------------------------------------------------

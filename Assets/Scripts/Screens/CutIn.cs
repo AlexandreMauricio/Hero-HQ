@@ -66,6 +66,8 @@ namespace HeroHQ.Screens
         Image tapCatcher;
         RectTransform behindCamera;
         Vector2 behindAt;
+        /// <summary>The placed drawing's 2340 spread, scaled to this screen's extra width (0 at 1920 and for Kal).</summary>
+        float spread;
 
         /// <summary>
         /// Builds a cut-in over the whole <paramref name="canvas"/> and shows its first frame. <paramref name="drawing"/>
@@ -151,10 +153,22 @@ namespace HeroHQ.Screens
             TopBar = Bar("Top bar", root, top: true);
             BottomBar = Bar("Bottom bar", root, top: false);
 
-            // 4. The hero, pushed by the camera from the hips.
-            HeroCamera = Centred("Hero camera", stage, Mock(FX, FY));
+            // 4. The hero, pushed by the camera from the hips. A placed drawing (01 Vision, each hero's *Placement*) is cut on
+            // the band's bottom line, as its layout sheet; Kal's is not (only Kal breaks out).
+            var place = drawing != null && drawing.name == who.Hero.Cutin.Drawing ? who.Hero.Cutin.Place : null;
+            var heroParent = place == null ? stage : BottomClip(stage);
+            if (place != null) spread = place.Spread * Mathf.Clamp01((root.rect.width - Width) / (2340 - Width));
+            HeroCamera = Centred("Hero camera", heroParent, Mock(FX - spread, FY));
             HeroOffset = Centred("Hero", HeroCamera, Vector2.zero);
-            if (drawing != null)
+            if (place != null)
+            {
+                Hero = Picture("Drawing", HeroOffset, drawing, Color.white);
+                var left = place.Hips[0] - place.HipsInFile[0] * place.Scale - spread;
+                var top = place.Hips[1] - place.HipsInFile[1] * place.Scale;
+                TopLeft(Hero.rectTransform, new Vector2(left - (FX - spread), FY - top),
+                        new Vector2(drawing.rect.width, drawing.rect.height) * place.Scale);
+            }
+            else if (drawing != null)
             {
                 Hero = Picture("Drawing", HeroOffset, drawing, Color.white);
                 var width = DrawingHeight * drawing.rect.width / drawing.rect.height;
@@ -167,6 +181,26 @@ namespace HeroHQ.Screens
 
             // 6. The white flash over everything.
             Flash = BattleView.Panel("Flash", root, Color.white);
+        }
+
+        /// <summary>
+        /// A mask turned with the band whose bottom side is the top of the band's bottom white edge, reaching far up; inside
+        /// it a straight full-frame rect, so what is put in it keeps the stage's positions and is cut only below the band.
+        /// </summary>
+        RectTransform BottomClip(RectTransform stage)
+        {
+            const float up = 3000;
+            var bottom = -BandHalfHeight + EdgeWidth / 2;
+            var clip = Centred("Band bottom clip", stage, Vector2.zero);
+            clip.sizeDelta = new Vector2(2 * BandHalfWidth, up);
+            var centre = (bottom + up / 2);
+            clip.localRotation = Quaternion.Euler(0, 0, BandAngle);
+            clip.anchoredPosition = clip.localRotation * new Vector2(0, centre);
+            clip.gameObject.AddComponent<Image>().raycastTarget = false;
+            clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var inside = Centred("Inside", clip, new Vector2(0, -centre));
+            inside.localRotation = Quaternion.Euler(0, 0, -BandAngle);
+            return inside;
         }
 
         void BuildSpeedLines(RectTransform inside)
@@ -229,9 +263,9 @@ namespace HeroHQ.Screens
 
         void BuildShout(RectTransform stage, Fighter who, Color glow)
         {
-            Shout = Centred("Shout", stage, Mock(ShoutX, ShoutY));
+            Shout = Centred("Shout", stage, Mock(ShoutX + spread, ShoutY));
             Shout.localRotation = Quaternion.Euler(0, 0, ShoutAngle);
-            var lines = ShoutLinesOf(who.Hero.Cutin.Shout);
+            var lines = who.Hero.Cutin.Place?.ShoutLines?.ToList() ?? ShoutLinesOf(who.Hero.Cutin.Shout);
 
             // Unity's built-in font for now (OWNER D3), bold and slanted, white, thick dark outline, pantheon-colour
             // shadow (01 Vision lettering), shrunk if the widest line is over 800 px, as the mock-up does.
@@ -348,7 +382,7 @@ namespace HeroHQ.Screens
             HeroOffset.anchoredPosition = new Vector2(-Mathf.Cos(angleRad) * off + s.ShakeX, -(Mathf.Sin(angleRad) * off + s.ShakeY));
 
             Shout.gameObject.SetActive(s.ShoutVisible);
-            Shout.anchoredPosition = Mock(ShoutX + s.ShakeX, ShoutY + s.ShakeY);
+            Shout.anchoredPosition = Mock(ShoutX + spread + s.ShakeX, ShoutY + s.ShakeY);
             Shout.localScale = new Vector3(s.ShoutScale, s.ShoutScale, 1);
         }
 

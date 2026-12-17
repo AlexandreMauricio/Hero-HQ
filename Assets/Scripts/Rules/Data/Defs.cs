@@ -140,6 +140,23 @@ namespace HeroHQ.Rules.Data
         [JsonProperty("drawing")] public string Drawing { get; private set; }
         /// <summary>Optional behind-layer picture name.</summary>
         [JsonProperty("behind")] public string Behind { get; private set; }
+        /// <summary>Where the drawing sits (01 Vision, each hero's cut-in *Placement*); null = Kal's mock-up placement.</summary>
+        [JsonProperty("place")] public CutinPlaceDef Place { get; private set; }
+    }
+
+    /// <summary>
+    /// A drawing's placement on the 1920 x 1080 frame (y down), as the art layout script kept it: the file's pixels times
+    /// <see cref="Scale"/>, with its hips pixel <see cref="HipsInFile"/> landing on <see cref="Hips"/>. The tilt is baked
+    /// into the file. <see cref="Spread"/>: px the hero moves left and the shout right on a 2340-wide screen.
+    /// </summary>
+    public class CutinPlaceDef
+    {
+        [JsonProperty("scale")] public float Scale { get; private set; }
+        [JsonProperty("hips")] public IReadOnlyList<float> Hips { get; private set; }
+        [JsonProperty("hips_in_file")] public IReadOnlyList<float> HipsInFile { get; private set; }
+        [JsonProperty("spread")] public float Spread { get; private set; }
+        /// <summary>The shout's lines as the layout sheet set them, when they differ from the mock-up's split; null = that split.</summary>
+        [JsonProperty("shout_lines")] public IReadOnlyList<string> ShoutLines { get; private set; }
     }
 
     /// <summary>One class (classes.json).</summary>

@@ -186,7 +186,7 @@ namespace HeroHQ.Screens
                 if (debugState != null)
                 {
                     ShowTeamSelect();   // the same clearing as a normal start
-                    players = Data.Teams[DebugStart.Team];
+                    players = DebugStart.TeamFor(Data);
                     seed = DebugStart.SeedFor(Data, debugState.Value);
                 }
                 else

@@ -36,6 +36,22 @@ namespace HeroHQ.Tests.EditMode
             Assert.IsFalse(DebugStart.PlaysYourSide(DebugStart.State.Ultimate));
         }
 
+        [TestCase("thordis")]
+        [TestCase("strix")]
+        [TestCase("ibis")]
+        public void UltimateWithAHero_PutsThemInYourTeam_AndTheyActFirst(string id)
+        {
+            var data = Data();
+            Assert.AreEqual(DebugStart.State.Ultimate, DebugStart.Parse("ultimate:" + id));
+            var fight = Fight.Create(data, DebugStart.TeamFor(data), data.Teams[BattleScreen.EnemyTeam], 1);
+            DebugStart.Prepare(fight, DebugStart.State.Ultimate);
+            fight.AdvanceToChoice();
+            Assert.AreEqual(id, fight.Acting.Hero.Id);
+            Assert.AreEqual(Side.Player, fight.Acting.Side);
+            DebugStart.Parse("ultimate");
+            Assert.IsNull(DebugStart.Hero);
+        }
+
         [Test]
         public void OnlyTheFloatsFreeze()
         {

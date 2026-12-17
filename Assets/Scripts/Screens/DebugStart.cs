@@ -44,8 +44,19 @@ namespace HeroHQ.Screens
             return Parse(word);
         }
 
-        public static State? Parse(string word) =>
-            Enum.TryParse(word?.Trim(), true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
+        /// <summary>"ultimate:&lt;hero id&gt;": that hero acts first, in a team of yours that has them (card 75's shots).</summary>
+        public static string Hero { get; private set; }
+
+        public static State? Parse(string word)
+        {
+            var parts = (word ?? "").Trim().Split(':');
+            Hero = parts.Length > 1 ? parts[1] : null;
+            return Enum.TryParse(parts[0], true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
+        }
+
+        /// <summary>The team you play: hero_squad, or with <see cref="Hero"/> the first non-enemy team that has them.</summary>
+        public static TeamDef TeamFor(GameData data) => Hero == null ? data.Teams[Team]
+            : data.Teams.Values.First(t => t.Kind != "enemy" && t.Placed.Values.Contains(Hero));
 
         /// <summary>Changes the starting numbers for the state (before the fight-start events play).</summary>
         public static void Prepare(Fight fight, State state)
@@ -54,6 +65,7 @@ namespace HeroHQ.Screens
             {
                 case State.Ultimate:
                     foreach (var h in fight.Players) h.Charge = 100;
+                    if (Hero != null) fight.Players.Single(h => h.Hero.Id == Hero).Meter = 1000000;   // first to act
                     break;
                 case State.Barrier:
                     foreach (var h in fight.Players) Effects.Apply(h, "barrier", 2, h.MaxHealth / 2);

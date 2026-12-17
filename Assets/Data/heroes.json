@@ -13,7 +13,8 @@
                     { "when": "fight_start", "who": { "trait": "greek" },
                       "pieces": [ { "do": "meter", "target": "self", "percent": 60 } ] } ] },
     "passive":  { "bonuses": [ { "stat": "dodge_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "greek" } } ] },
-    "cutin":    { "shout": "SPECIAL DELIVERY!" }
+    "cutin":    { "shout": "SPECIAL DELIVERY!", "drawing": "skipjack",
+                  "place": { "scale": 0.76, "hips": [700, 605], "hips_in_file": [420, 400] } }
   },
   {
     "id": "strix", "name": "Strix", "class": "hunter", "traits": ["outlaw", "greek", "sworn"],
@@ -29,7 +30,9 @@
     "leader":   { "bonuses": [ { "stat": "crit_chance", "percent": 20, "who": { "class": "hunter" } } ] },
     "passive":  { "bonuses": [ { "stat": "crit_chance", "percent": 100, "if": { "test": "first_attack" } },
                                { "stat": "crit_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "outlaw" } } ] },
-    "cutin":    { "shout": "FROM ABOVE" }
+    "cutin":    { "shout": "FROM ABOVE", "drawing": "strix",
+                  "place": { "scale": 0.78, "hips": [800, 610], "hips_in_file": [449, 466],
+                             "shout_lines": ["FROM", "ABOVE"] } }
   },
   {
     "id": "kal", "name": "Kal & Talos", "short_name": "Kal", "class": "caster", "traits": ["outlaw", "greek", "tech"],
@@ -60,7 +63,8 @@
                     { "stat": "armor", "percent": 15, "who": { "trait": "hero" } } ] },
     "passive":  { "bonuses": [ { "stat": "barrier", "percent": 20, "if": { "test": "target_has", "trait": "hero" } } ],
                   "triggers": [ { "when": "ally_below_half", "pieces": [ { "do": "effect", "target": "self", "effect": "taunt", "turns": 1 } ] } ] },
-    "cutin":    { "shout": "I GAVE MY WORD!" }
+    "cutin":    { "shout": "I GAVE MY WORD!", "drawing": "halvard",
+                  "place": { "scale": 0.62, "hips": [700, 618], "hips_in_file": [564, 526] } }
   },
   {
     "id": "thordis", "name": "Thordis", "class": "bruiser", "traits": ["outlaw", "norse", "tech"],
@@ -77,7 +81,8 @@
     "passive":  { "triggers": [ { "when": "attack_hits", "pieces": [ { "do": "effect", "target": "self", "effect": "momentum" } ] },
                                 { "when": "fight_start", "pieces": [ { "do": "effect", "target": "self", "effect": "momentum",
                                                                        "if": { "test": "per_ally_with", "trait": "outlaw" } } ] } ] },
-    "cutin":    { "shout": "STORM'S COMING!" }
+    "cutin":    { "shout": "STORM'S COMING!", "drawing": "thordis",
+                  "place": { "scale": 0.8, "hips": [712, 694], "hips_in_file": [719, 457], "spread": 60 } }
   },
   {
     "id": "ibis", "name": "Ibis", "leader_short": "+20 % Armor for Sworn allies; they start with a 2-turn Ward", "class": "disruptor", "traits": ["hero", "egyptian", "sworn"],
@@ -99,7 +104,8 @@
                   "triggers": [ { "when": "fight_start", "pieces": [
                     { "do": "effect", "target": "self", "effect": "ward", "turns": 2 },
                     { "do": "effect", "target": "most_hurt_ally", "effect": "ward", "turns": 2 } ] } ] },
-    "cutin":    { "shout": "BY THE WORD OF THOTH!" }
+    "cutin":    { "shout": "BY THE WORD OF THOTH!", "drawing": "ibis",
+                  "place": { "scale": 0.7, "hips": [640, 640], "hips_in_file": [372, 477] } }
   },
   {
     "id": "hori", "name": "Hori", "class": "bruiser", "traits": ["hero", "egyptian", "godborn"],
@@ -113,7 +119,8 @@
     "leader":   { "bonuses": [ { "stat": "damage", "percent": 20, "who": { "trait": "egyptian" } } ] },
     "passive":  { "bonuses": [ { "stat": "dodge_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "hero" } } ],
                   "triggers": [ { "when": "turn_start", "pieces": [ { "do": "effect", "target": "self", "effect": "counter", "turns": 1 } ] } ] },
-    "cutin":    { "shout": "EYE OF HORUS!" }
+    "cutin":    { "shout": "EYE OF HORUS!", "drawing": "hori",
+                  "place": { "scale": 0.64, "hips": [840, 570], "hips_in_file": [387, 428] } }
   },
   {
     "id": "doc_nefer", "name": "Doc Nefer", "leader_short": "Every ally heals 3 % of max Health at the start of its turn", "class": "mender", "traits": ["outlaw", "egyptian", "relic"],
@@ -129,6 +136,7 @@
     "leader":   { "triggers": [
                     { "when": "turn_start", "pieces": [ { "do": "heal", "target": "self", "percent": 3 } ] } ] },
     "passive":  { "bonuses": [ { "stat": "healing", "percent": 20, "if": { "test": "target_has", "trait": "outlaw" } } ] },
-    "cutin":    { "shout": "NOT ON MY TABLE!" }
+    "cutin":    { "shout": "NOT ON MY TABLE!", "drawing": "doc_nefer",
+                  "place": { "scale": 0.88, "hips": [800, 760], "hips_in_file": [331, 506] } }
   }
 ]
