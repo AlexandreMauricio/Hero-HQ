@@ -14,7 +14,7 @@ namespace HeroHQ.Screens
     // (tools/shot.sh --state) or, in the editor, the environment variable HEROHQ_DEBUG_START.
     //   ultimate  every hero of yours has a full Ultimate; the fight waits on your first turn
     //   miss      the computer plays both sides until the first MISS; the game freezes 0.3 s after it shows
-    //   barrier   your heroes start behind a Barrier; played until a hit is soaked by one, then frozen the same way
+    //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
     // The team is hero_squad against enemy_crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
@@ -56,7 +56,7 @@ namespace HeroHQ.Screens
                     foreach (var h in fight.Players) h.Charge = 100;
                     break;
                 case State.Barrier:
-                    foreach (var h in fight.Players) Effects.Apply(h, "barrier", 2, h.MaxHealth / 4);
+                    foreach (var h in fight.Players) Effects.Apply(h, "barrier", 2, h.MaxHealth / 2);
                     break;
                 case State.Result:
                     foreach (var h in fight.Enemies) h.Health = 1;
@@ -73,7 +73,7 @@ namespace HeroHQ.Screens
             switch (state)
             {
                 case State.Miss: return e.Kind == FightEventKind.Missed;
-                case State.Barrier: return e.Kind == FightEventKind.Damaged && e.Soaked > 0;
+                case State.Barrier: return e.Kind == FightEventKind.Damaged && !e.Crit && e.Soaked >= e.Amount;   // soaked whole: the light-blue number
                 case State.Result: return e.Kind == FightEventKind.FightWon || e.Kind == FightEventKind.FightLost;
                 default: return true;
             }
