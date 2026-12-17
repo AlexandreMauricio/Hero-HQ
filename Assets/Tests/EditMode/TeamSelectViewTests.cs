@@ -650,7 +650,7 @@ namespace HeroHQ.Tests
             }
             var kalFace = SlotOf("kal").Content.Find("Face box/Face");
             var kalPicture = kalFace.Find("Picture").GetComponent<Image>().sprite;
-            var kalCrop = screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Square);
+            var kalCrop = screen.FaceOf(Real().Heroes["kal"], HeroFace.Shape.Roster);
             Assert.AreSame(kalCrop.texture, kalPicture.texture);
             // B4: cut to the 139 x 174 window's shape, top kept, never stretched
             var window = ((RectTransform)kalFace).rect;
@@ -747,6 +747,20 @@ namespace HeroHQ.Tests
                 Assert.AreSame(picture, drawn.transform.Find("Picture").GetComponent<Image>().sprite);
             }
             finally { Object.DestroyImmediate(parent.gameObject); }
+        }
+
+        [Test]
+        public void ThePlacedSquare_ShowsHeadAndShoulders_TheWholeWidth_TopKept_ForEveryHero()
+        {
+            // B66 (OWNER 2026-12-17 "too close") / UI Kit B4: the square covers its window with the portrait's full width, top kept.
+            foreach (var hero in Real().Heroes.Values)
+            {
+                var whole = screen.FaceOf(hero, HeroFace.Shape.Roster);
+                if (whole == null) continue;   // no portrait: letters
+                var shown = TeamSelectView.CoverCrop(whole, 139f / 174f).rect;
+                Assert.GreaterOrEqual(shown.width, HeroFace.PictureWidth * 0.95f, hero.Id + ": nearly the whole width");
+                Assert.AreEqual(whole.rect.yMax, shown.yMax, 0.5f, hero.Id + ": top kept");
+            }
         }
 
         // ---- the gear on team select -------------------------------------------------------------------------------------

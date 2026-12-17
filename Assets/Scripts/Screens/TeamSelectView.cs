@@ -717,7 +717,7 @@ namespace HeroHQ.Screens
         /// <summary>
         /// <b>The one place team select draws a hero's face</b> (a slot card and the Squad Leader panel's spot): today the
         /// placeholder of 17.2, a side-coloured panel with the hero's initials as the turn bar shows them; where the hero has
-        /// drawn art (<paramref name="picture"/>, the face crop of <see cref="HeroFace"/>) the picture fills the panel instead of the letters
+        /// drawn art (<paramref name="picture"/>, the full-width Roster crop of <see cref="HeroFace"/>, B66) the picture fills the panel instead of the letters
         /// (hero-card fast lane, OWNER 2026-11-20).
         /// </summary>
         public static Image Face(RectTransform parent, HeroDef hero, int letterSize, Sprite picture = null)
@@ -866,7 +866,7 @@ namespace HeroHQ.Screens
 
             var faceBox = BattleView.NewRect("Face box", slot.Content);
             faceBox.Band(FrameWidth, FaceHeight, FrameWidth, FrameWidth);
-            Face(faceBox, def, 64, FaceFor?.Invoke(def, HeroFace.Shape.Square));
+            Face(faceBox, def, 64, FaceFor?.Invoke(def, HeroFace.Shape.Roster));
 
             var plate = BattleView.Ui("square_plate") != null;
             var band = (plate ? BattleView.Kit("Name plate", slot.Content, "square_plate", 0, BattleView.Body)   // B6: solid foot plate
@@ -1024,7 +1024,7 @@ namespace HeroHQ.Screens
             else
             {
                 var def = data.Heroes[leader];
-                Face(spotFace, def, 72, FaceFor?.Invoke(def, HeroFace.Shape.Square));
+                Face(spotFace, def, 72, FaceFor?.Invoke(def, HeroFace.Shape.Roster));
                 LeaderName.text = def.Name;
                 FitOneLine(LeaderName, RightWidth - 3 * SkillMargin - SpotSize);
                 LeaderName.color = Color.white;

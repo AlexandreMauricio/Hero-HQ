@@ -11,7 +11,7 @@ namespace HeroHQ.Screens
     /// </summary>
     public static class HeroFace
     {
-        /// <summary>The two shapes: <see cref="Square"/> for the bar, the corner and team select, <see cref="Tall"/> for the card's portrait slot.</summary>
+        /// <summary>The two shapes: <see cref="Square"/> for the bar, the corner and the roster ring, <see cref="Roster"/> for the roster cards and team select squares (B66), <see cref="Tall"/> for the card's portrait slot.</summary>
         public enum Shape { Square, Tall, Roster }
 
         /// <summary>A hero's two crop boxes, in pixels of the picture, counted from its top-left corner.</summary>
