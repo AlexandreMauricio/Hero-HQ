@@ -28,6 +28,17 @@ namespace HeroHQ.Tests.EditMode
         public void AnythingElseIsANormalStart(string word) => Assert.IsNull(DebugStart.Parse(word));
 
         [Test]
+        public void Waiting_AsUltimate_WithEverySpecialOfYoursCoolingOneTurn()
+        {
+            Assert.AreEqual(DebugStart.State.Waiting, DebugStart.Parse("waiting"));
+            var data = Data();
+            var fight = Fight.Create(data, data.Teams[DebugStart.Team], BattleScreen.CrewFor(data, 1), 1);
+            DebugStart.Prepare(fight, DebugStart.State.Waiting);
+            foreach (var h in fight.Players) { Assert.AreEqual(100, h.Charge); Assert.AreEqual(1, h.Cooldown); }
+            Assert.IsFalse(DebugStart.PlaysYourSide(DebugStart.State.Waiting));
+        }
+
+        [Test]
         public void UltimateFillsEveryChargeOfYours()
         {
             var data = Data();

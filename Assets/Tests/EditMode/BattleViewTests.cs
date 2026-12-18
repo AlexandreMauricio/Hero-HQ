@@ -1356,6 +1356,22 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void B88_SettleBar_EndsTheSlides_SoOnlyOneNowEntryIsLeft()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var p = fight.Players;
+            var e = fight.Enemies;
+            view.ShowBar(new[] { Turn(p[0]), Turn(p[1]), Turn(e[0]), Turn(p[2]), Turn(e[1]) });
+            Finish(view.BarRow);
+            view.ShowBar(new[] { Turn(p[1]), Turn(e[0]), Turn(p[2]), Turn(e[1]), Turn(p[3]) });
+            Assert.AreEqual(6, view.BarRow.childCount, "mid-slide: the old NOW entry still leaving");
+            view.SettleBar();   // what opening settings does before the pause freezes the slide
+            Assert.AreEqual(5, view.BarRow.childCount, "the old NOW entry is gone");
+            foreach (var m in view.BarRow.GetComponentsInChildren<Mover>()) Assert.IsFalse(m.Moving);
+        }
+
+        [Test]
         public void TheBar_AKnockedOutHerosEntries_VanishWhereTheyStood_AndTheOthersCloseUp()
         {
             var fight = TestFight();

@@ -133,6 +133,13 @@ namespace HeroHQ.Screens
             // ---- the ring on the ground (a knockout leaves nothing: OWNER 2026-12-03) ----
             Ground = Part(who.Hero.Name, layers.Rings, feet);
             Shadow = GroundRing("Shadow", Ground, side, Height).gameObject;
+            // 17.15 fix 1: your acting hero's floor disc becomes a soft gold ring (under the hero, in the rings layer), pulsing.
+            var floor = BattleView.Panel("Acting floor", Ground, Color.white, FloorGlowSprite());
+            floor.rectTransform.anchorMin = floor.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            floor.rectTransform.sizeDelta = RingSize(Height) * FloorGlowGrow;
+            floor.gameObject.AddComponent<Pulse>().Low = FloorPulseLow;
+            ActingFloor = floor.gameObject;
+            ActingFloor.SetActive(false);
 
             // ---- the figure: its box is the body (0.38 H by H), standing on the feet ----
             Root = Part(who.Hero.Name, layers.Bodies, feet);
@@ -160,7 +167,7 @@ namespace HeroHQ.Screens
                 TargetRing = Rim("Target ring", BattleView.Red, TargetRim);
                 AimOutline = Rim("Aim outline", Color.white, OutlineWidth);
                 Glow = Rim("Glow", MayPickPale, OutlineWidth);
-                Ring = Rim("Acting ring", BattleView.Gold, OutlineWidth);
+                Ring = SoftRim("Acting ring", BattleView.Gold);
             }
             foreach (var light in new[] { SpotRing, AimEdge, TargetRing, AimOutline, Glow, Ring }) light.SetActive(false);
 
@@ -198,6 +205,11 @@ namespace HeroHQ.Screens
             var plate = BattleView.NewRect("Plate", PlateRoot);
             At(plate, new Vector2(0, Height + PlateGap), new Vector2(PlateWidth, PlateHeight), new Vector2(0.5f, 0));
             Plate = plate.gameObject;
+            // 17.15 fix 1: the gold down-arrow over your choosing hero's plate (and its effect icons).
+            var pointer = BattleView.Panel("Pointer", PlateRoot, Color.white, PointerSprite());
+            At(pointer.rectTransform, new Vector2(0, Height + PlateGap + PlateHeight + PointerRise), PointerSize, new Vector2(0.5f, 0));
+            Pointer = pointer.gameObject;
+            Pointer.SetActive(false);
 
             // The Health bar: the trough (lost Health shows dark), then ten cells in the side colour. The cells sit in a box
             // that spans 0 → Health and clips them, so the last cell drains part-way (exact, not stepped).
@@ -631,12 +643,109 @@ namespace HeroHQ.Screens
         {
             var on = acting && !KnockedOut;
             Ring.SetActive(on);
+            // The gold floor ring on your heroes' turns only; enemies keep the outline alone (17.15, 17.7).
+            var gold = on && Who.Side == Side.Player;
+            ActingFloor.SetActive(gold);
+            Shadow.SetActive(!gold && !KnockedOut);
+            if (!on) ShowPointer(false);
             Acting = on;
             if (on == stepped) return;
             stepped = on;
             var forward = new Vector2(Who.Side == Side.Player ? StepPixels : -StepPixels, 0);   // yours stand left of the middle
             foreach (var part in Parts) MoverOf(part).MoveTo(on ? Rest + forward : Rest, StepSeconds);
         }
+
+        /// <summary>17.15: the soft gold floor ring in place of the blue disc while your hero acts.</summary>
+        public GameObject ActingFloor { get; }
+        /// <summary>17.15: the gold down-arrow over the plate, only while you choose for this hero.</summary>
+        public GameObject Pointer { get; }
+        public void ShowPointer(bool on) => Pointer.SetActive(on && Acting);
+
+        /// <summary>17.15: the floor glow is this much bigger than the disc (the bloom outside the edge); its pulse's low;
+        /// the pointer's size and its gap over the plate (room for the effect icons).</summary>
+        public const float FloorGlowGrow = 1.3f, FloorPulseLow = 0.75f, PointerRise = 62;
+        public static readonly Vector2 PointerSize = new Vector2(60, 38);
+
+        static Sprite floorGlow, pointerArrow;
+        static readonly Color32 GlowGold = new Color32(0xF5, 0xA8, 0x14, 0xFF), GlowCore = new Color32(0xFF, 0xF2, 0xB8, 0xFF);
+
+        // The floor glow, drawn once: a soft gold fill rising toward the rim, a bright warm-gold edge with a pale core at
+        // 0.77 of the radius, and a bloom fading outside it. No hard line anywhere (17.15's look, made exact).
+        static Sprite FloorGlowSprite()
+        {
+            if (floorGlow != null) return floorGlow;
+            const int n = 256;
+            const float edge = 1 / FloorGlowGrow, band = 0.08f;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Acting floor" };
+            var px = new Color32[n * n];
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    var dx = (x + 0.5f) / n * 2 - 1; var dy = (y + 0.5f) / n * 2 - 1;
+                    var d = Mathf.Sqrt(dx * dx + dy * dy);
+                    var fill = d < edge ? 0.5f + 0.4f * Mathf.Pow(d / edge, 2) : 0;
+                    var rim = Mathf.Exp(-Mathf.Pow((d - edge) / band, 2));                                 // the bright edge
+                    var bloom = d > edge ? 0.75f * Mathf.Pow(Mathf.Clamp01(1 - (d - edge) / (1 - edge)), 2) : 0;
+                    var a = Mathf.Clamp01(Mathf.Max(fill, bloom) + rim);
+                    var c = Color32.Lerp(GlowGold, GlowCore, Mathf.Exp(-Mathf.Pow((d - edge) / (band * 0.35f), 2)));
+                    c.a = (byte)(255 * a);
+                    px[y * n + x] = c;
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return floorGlow = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        }
+
+        // The pointer, drawn once: a gold down-pointing triangle with a lighter top and a dark ink edge, smooth edges.
+        static Sprite PointerSprite()
+        {
+            if (pointerArrow != null) return pointerArrow;
+            const int w = 120, h = 76; const float ink = 5;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Pointer" };
+            var px = new Color32[w * h];
+            // Each pixel's distance inside the triangle (corners anticlockwise: tip, top right, top left): the nearest edge.
+            var corners = new[] { new Vector2(w / 2f, 0), new Vector2(w, h), new Vector2(0, h) };
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    var inside = float.MaxValue;
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var e = corners[(i + 1) % 3] - corners[i]; var q = p - corners[i];
+                        inside = Mathf.Min(inside, (e.x * q.y - e.y * q.x) / e.magnitude);
+                    }
+                    Color c = inside < ink ? new Color(0.06f, 0.06f, 0.1f) : Color.Lerp(GlowGold, GlowCore, Mathf.Clamp01(p.y / h - 0.35f));
+                    c.a = Mathf.Clamp01(inside + 0.5f);
+                    px[y * w + x] = c;
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return pointerArrow = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+        }
+
+        // 17.15: the acting outline as a soft glow, not a stepped edge: the silhouette drawn in rings of copies, faint and
+        // far to strong and near, so the colour fades out about 3 px past a 6 px line.
+        GameObject SoftRim(string name, Color colour)
+        {
+            var root = BattleView.NewRect(name, Root);
+            root.Inset(0);
+            var steps = new[] { (12f, 0.05f), (9f, 0.08f), (6f, 0.22f), (4f, 0.35f), (2f, 0.5f) };
+            foreach (var (r, alpha) in steps)
+                for (var k = 0; k < SoftRimCopies; k++)
+                {
+                    var angle = k * 2 * Mathf.PI / SoftRimCopies;
+                    var image = BattleView.Panel("Copy", root, new Color(colour.r, colour.g, colour.b, alpha), art.Sprite);
+                    image.material = art.Silhouette;
+                    image.raycastTarget = false;
+                    PlacePicture(image.rectTransform);
+                    image.rectTransform.anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * r;
+                }
+            return root.gameObject;
+        }
+
+        /// <summary>How many silhouette copies make each ring of the soft acting glow.</summary>
+        public const int SoftRimCopies = 12;
 
         /// <summary>This hero is acting now (the gold outline is on).</summary>
         public bool Acting { get; private set; }
@@ -729,6 +838,8 @@ namespace HeroHQ.Screens
             }
             Acting = false;
             Ring.SetActive(false);
+            ActingFloor.SetActive(false);
+            Pointer.SetActive(false);
             TargetRing.SetActive(false);
             SpotRing.SetActive(false);
             ShowChoosing(false, false, false, null);

@@ -238,7 +238,7 @@ namespace HeroHQ.Screens
                     {
                         BeginYourTurn(fight);                           // P2a-09: your side waits for your taps
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                        if (debugState == DebugStart.State.Ultimate) DebugStart.SayReady(debugState.Value);
+                        if (debugState == DebugStart.State.Ultimate || debugState == DebugStart.State.Waiting) DebugStart.SayReady(debugState.Value);
 #endif
                         yield return new WaitUntil(() => Committed.HasValue);
                         choice = Committed.Value;
@@ -502,6 +502,7 @@ namespace HeroHQ.Screens
             SettingsOpen = true;
             CardOf = null;
             View.HideHold();
+            View.SettleBar();   // B88: a bar slide frozen by the pause left the old NOW entry on screen beside the new one
             Time.timeScale = 0;
             View.Settings.Show(CutInSetting, fightOver: View.Result.gameObject.activeSelf,
                                teamSelect: TeamSelect != null && TeamSelect.Visible);
@@ -649,6 +650,12 @@ namespace HeroHQ.Screens
             {
                 Armed = button;
                 Aimed = null;
+            }
+            else if (button == Button.Special)
+            {
+                // 17.15: a waiting Special shakes and says when it is ready; it arms nothing.
+                Reason = BattleView.ReadyWhen(option.Skill.Name, fight.Acting.Cooldown);
+                View.ShakeButton(button);
             }
             ShowChoosing();
         }

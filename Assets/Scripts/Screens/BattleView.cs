@@ -465,6 +465,9 @@ namespace HeroHQ.Screens
             /// <summary>B4: the charge on a small chip at the round's foot (gold 32 px), while the Ultimate charges.</summary>
             public GameObject ChargeChip;
             public Text ChargeText;
+            /// <summary>17.15: the dark pill under a waiting Special, "NEXT TURN" or "N TURNS".</summary>
+            public GameObject WaitPill;
+            public Text WaitText;
             public float Diameter;
             public GameObject Outline;
             public CanvasGroup Group;
@@ -664,7 +667,7 @@ namespace HeroHQ.Screens
         public static string RailClause(string sentence, string skillName)
         {
             var text = sentence ?? "";
-            if (skillName != null && text.StartsWith(skillName + ": ")) text = text.Substring(skillName.Length + 2);   // the gold name says it
+            if (skillName != null && text.StartsWith(SkillText.Lead(skillName))) text = text.Substring(SkillText.Lead(skillName).Length);   // the gold name says it
             var cut = text.IndexOf(", then", StringComparison.Ordinal);
             return cut < 0 ? text : text.Substring(0, cut) + "…";
         }
@@ -756,6 +759,20 @@ namespace HeroHQ.Screens
             var chargeText = Label("Charge", chip, "", 32, SkillGold, TextAnchor.MiddleCenter);
             chargeText.fontStyle = FontStyle.Bold;
             chip.gameObject.SetActive(false);
+            // 10 17.15: the waiting pill under the round, over its foot: a gold edge, dark inside, the words in the label font.
+            var pill = NewRect("Wait pill", lift);
+            pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 0.5f);
+            pill.anchoredPosition = new Vector2(0, -(d / 2 + PillDrop));
+            pill.sizeDelta = new Vector2(PillMinWidth, PillHeight);
+            var pillEdge = Panel("Edge", pill, SkillGold, Rounded);
+            pillEdge.type = Image.Type.Sliced;
+            pillEdge.rectTransform.Inset(0);
+            var pillBack = Panel("Back", pill, PillBack, Rounded);
+            pillBack.type = Image.Type.Sliced;
+            pillBack.rectTransform.Inset(PillEdge);
+            var waitText = Label("Words", pill, "", 32, Color.white, TextAnchor.MiddleCenter);
+            waitText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            pill.gameObject.SetActive(false);
 
             // The tap target is the round (D); the badges are not targets.
             var hit = Centred("Hit", d, Color.clear, Rounded);
@@ -780,6 +797,7 @@ namespace HeroHQ.Screens
                 Kind = kind, Ui = ui, Rect = lift, Frame = round, State = state, ChargeArc = arc, ChargeTrack = track, Emblem = emblem, EmblemShadow = shadow,
                 ReadyShine = shine.gameObject, Outline = light.gameObject, Group = group, RestY = 0, SymbolRow = symbolRow,
                 Hold = hold, Lift = lift, Fill = fill, Surface = surface, ChargeChip = chip.gameObject, ChargeText = chargeText, Diameter = d,
+                WaitPill = pill.gameObject, WaitText = waitText,
             };
         }
 
@@ -917,11 +935,31 @@ namespace HeroHQ.Screens
                     ? (b.Kind == HeroHQ.Rules.Button.Ultimate ? ButtonLook.Charging : ButtonLook.Waiting)
                     : armed == b.Kind ? ButtonLook.Armed
                     : b.Kind == HeroHQ.Rules.Button.Ultimate ? ButtonLook.UltimateReady : ButtonLook.Ready;
-                var state = look == ButtonLook.Waiting ? cooldown.ToString()
+                // 17.15: a waiting Special keeps its icon, dimmed, unless 2 or more turns are left (the number stays big).
+                var state = look == ButtonLook.Waiting ? (cooldown >= 2 ? cooldown.ToString() : "")
                           : look == ButtonLook.Charging ? Mathf.FloorToInt((float)charge).ToString()
                           : "";   // B11: no word on a ready Ultimate; its gold and shine say it
-                Draw(b, look, state, Mathf.Clamp01((float)(charge / 100)));
+                Draw(b, look, state, Mathf.Clamp01((float)(charge / 100)), look == ButtonLook.Waiting ? WaitWords(cooldown) : "");
             }
+        }
+
+        /// <summary>17.15: the waiting pill's words: "NEXT TURN" for one turn left, else "N TURNS".</summary>
+        public static string WaitWords(int turnsLeft) => turnsLeft <= 1 ? "NEXT TURN" : $"{turnsLeft} TURNS";
+        /// <summary>17.15: the rail's hint after a tap on a waiting Special.</summary>
+        public static string ReadyWhen(string skillName, int turnsLeft) =>
+            $"{skillName}: ready {(turnsLeft <= 1 ? "next turn" : $"in {turnsLeft} turns")}.";
+        /// <summary>17.15: the pill's height, its sides past the words, its narrowest, its gold edge, and how far its centre sits under the round's foot.</summary>
+        public const float PillHeight = 44, PillPad = 36, PillMinWidth = 120, PillEdge = 2, PillDrop = -6;
+        static readonly Color PillBack = new Color32(0x10, 0x13, 0x1C, 0xFF);
+        /// <summary>17.15: a waiting Special's icon at about 40 % brightness.</summary>
+        public static readonly Color WaitingEmblem = new Color(0.4f, 0.4f, 0.4f, 1);
+
+        /// <summary>17.15: a tap on a waiting button shakes it (the figures' shake) and arms nothing.</summary>
+        public void ShakeButton(HeroHQ.Rules.Button kind)
+        {
+            var root = (RectTransform)buttons[(int)kind].Ui.transform;
+            var mover = root.TryGetComponent<Mover>(out var m) ? m : root.gameObject.AddComponent<Mover>();
+            mover.Shake(HeroFigure.ShakeSeconds, HeroFigure.ShakePixels);
         }
 
         // ---- the buttons only exist on your hero's choice (17.3.1 *No buttons off-turn*, OWNER 2026-11-18) -------------------
@@ -980,6 +1018,7 @@ namespace HeroHQ.Screens
             SeamWhole.SetActive(!choosing);
             ShowRailWords();
             if (choosing) ShowRailFace(actingNow.Hero);
+            if (actingNow != null && figures.TryGetValue(actingNow, out var figure)) figure.ShowPointer(choosing);   // 17.15
         }
 
         // The rail's face: the hero's square face crop scaled to cover the circle, top kept (the head never cut); the
@@ -999,7 +1038,7 @@ namespace HeroHQ.Screens
             r.anchoredPosition = Vector2.zero;
         }
 
-        void Draw(SkillButton b, ButtonLook look, string state, float charge)
+        void Draw(SkillButton b, ButtonLook look, string state, float charge, string pill = "")
         {
             b.Look = look;
             var charging = look == ButtonLook.Charging;
@@ -1010,7 +1049,10 @@ namespace HeroHQ.Screens
             var hasEmblem = b.Emblem.sprite != null;
             b.Emblem.gameObject.SetActive(!number && hasEmblem);
             b.EmblemShadow.gameObject.SetActive(!number && hasEmblem);
-            b.Emblem.color = charging ? ChargingEmblem : Color.white;
+            b.Emblem.color = charging ? ChargingEmblem : look == ButtonLook.Waiting ? WaitingEmblem : Color.white;
+            b.WaitPill.SetActive(pill.Length > 0);
+            b.WaitText.text = pill;
+            ((RectTransform)b.WaitPill.transform).sizeDelta = new Vector2(Mathf.Max(b.WaitText.preferredWidth + PillPad, PillMinWidth), PillHeight);
             var size = (charging ? 0.50f : 0.58f) * b.Diameter;
             var lift = charging ? 10 : 0;
             b.Emblem.rectTransform.sizeDelta = b.EmblemShadow.rectTransform.sizeDelta = new Vector2(size, size);
@@ -1463,6 +1505,12 @@ namespace HeroHQ.Screens
                 if (Mathf.Approximately(from[i], to)) continue;
                 entry.Rect.gameObject.AddComponent<Mover>().MoveTo(new Vector2(to, 0), BarSlideSeconds);
             }
+        }
+
+        /// <summary>B88: ends every turn-bar slide now (the entry that left is gone), so a pause can't freeze two NOW tags on the bar.</summary>
+        public void SettleBar()
+        {
+            foreach (var mover in BarRow.GetComponentsInChildren<Mover>()) mover.Advance(BarSlideSeconds);
         }
 
         /// <summary>B27: how far in from the kit frame's outer edge the turn-bar face starts (a share of the entry's size).</summary>

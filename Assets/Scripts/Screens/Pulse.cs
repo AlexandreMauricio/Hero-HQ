@@ -9,7 +9,9 @@ namespace HeroHQ.Screens
     /// </summary>
     public sealed class Pulse : MonoBehaviour
     {
-        public const float Seconds = 1, Low = 0.35f, DegreesPerSecond = 30;
+        public const float Seconds = 1, DegreesPerSecond = 30;
+        /// <summary>The alpha at the pulse's lowest (17.15's floor ring breathes less).</summary>
+        public float Low = 0.35f;
         public bool Turn;
         Graphic graphic;
         float t;

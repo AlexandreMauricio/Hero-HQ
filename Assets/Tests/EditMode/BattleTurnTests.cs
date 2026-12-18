@@ -246,6 +246,72 @@ namespace HeroHQ.Tests
             Assert.IsNull(screen.Armed, "the Ultimate is under 100");
         }
 
+        [Test]
+        public void ClarityFix2_AWaitingSpecial_DimmedIcon_NextTurnPill_ATapShakesAndSaysWhen()
+        {
+            var fight = AtP0();
+            fight.Players[0].Cooldown = 1;
+            screen.BeginYourTurn(fight);
+            var special = View.Buttons[1];
+            Assert.AreEqual(Look.Waiting, LookOf(Button.Special));
+            Assert.AreEqual("", special.State.text, "no lone number for one turn");
+            Assert.AreEqual(special.Emblem.sprite != null, special.Emblem.gameObject.activeSelf, "the icon stays (with the kit), so you see which skill");
+            Assert.AreEqual(BattleView.WaitingEmblem, special.Emblem.color, "dimmed");
+            Assert.IsTrue(special.WaitPill.activeSelf);
+            Assert.AreEqual("NEXT TURN", special.WaitText.text);
+            Assert.IsFalse(View.Buttons[0].WaitPill.activeSelf, "only the waiting button has a pill");
+
+            screen.TapButton(Button.Special);
+            Assert.IsNull(screen.Armed, "it arms nothing");
+            StringAssert.Contains(fight.Options[1].Skill.Name + ": ready next turn.", View.InfoStrip.text);
+            Assert.IsTrue(special.Ui.GetComponent<Mover>().Moving, "the button shakes");
+
+            fight.Players[0].Cooldown = 2;
+            screen.BeginYourTurn(fight);
+            Assert.AreEqual("2", special.State.text, "two or more: the number stays big");
+            Assert.AreEqual("2 TURNS", special.WaitText.text);
+            screen.TapButton(Button.Special);
+            StringAssert.Contains(": ready in 2 turns.", View.InfoStrip.text);
+        }
+
+        [Test]
+        public void ClarityFix1_ThePointer_OnYourChoosingHeroOnly_OffWhenYouCommit()
+        {
+            var fight = AtP0();
+            View.ShowActing(fight.Acting);
+            var mine = View.Figures[fight.Acting];
+            Assert.IsTrue(mine.ActingFloor.activeSelf, "the gold floor ring");
+            Assert.IsFalse(mine.Shadow.activeSelf, "in place of the blue disc");
+            screen.BeginYourTurn(fight);
+            Assert.IsTrue(mine.Pointer.activeSelf, "the pointer while you choose");
+            foreach (var f in View.Figures.Values.Where(f => f != mine)) Assert.IsFalse(f.Pointer.activeSelf || f.ActingFloor.activeSelf, f.Who.ToString());
+            screen.TapButton(Button.Basic);
+            screen.TapHero(fight.Enemies[0]);
+            Assert.IsFalse(mine.Pointer.activeSelf, "gone once you commit");
+            var pointer = (RectTransform)mine.Pointer.transform;
+            var plate = (RectTransform)mine.Plate.transform;
+            Assert.Greater(pointer.anchoredPosition.y, plate.anchoredPosition.y + plate.sizeDelta.y, "over the plate");
+
+            View.ShowActing(fight.Enemies[0]);
+            var rival = View.Figures[fight.Enemies[0]];
+            Assert.IsTrue(rival.Ring.activeSelf, "the enemy keeps the outline");
+            Assert.IsFalse(rival.ActingFloor.activeSelf, "no gold ring on enemy turns");
+            Assert.IsTrue(mine.Shadow.activeSelf, "the blue disc comes back");
+        }
+
+        [Test]
+        public void ClarityFix2_ThePill_FitsItsWords_AndStaysOnTheScreen()
+        {
+            var fight = AtP0();
+            fight.Players[0].Cooldown = 1;
+            screen.BeginYourTurn(fight);
+            var b = View.Buttons[1];
+            var pill = (RectTransform)b.WaitPill.transform;
+            Assert.LessOrEqual(b.WaitText.preferredWidth, pill.sizeDelta.x - 2 * BattleView.PillEdge, "the words fit");
+            Assert.Less(pill.anchoredPosition.y, 0, "under the round's middle, over its foot");
+            Assert.LessOrEqual(-pill.anchoredPosition.y + BattleView.PillHeight / 2, b.Diameter / 2 + BattleView.PillHeight, "not far below the round");
+        }
+
         // ---- S8: who may be chosen, the shield and the reason ------------------------------------------------------
 
         [Test]

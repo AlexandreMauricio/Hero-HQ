@@ -22,6 +22,9 @@ namespace HeroHQ.Screens
     public static class SkillText
     {
         /// <summary>The skill's name, a colon, then one phrase per piece in the written order, joined with ", then ".</summary>
+        /// <summary>B87: a name leading its sentence: "Name: ", or "Name " when it already ends in "!" (STORM'S COMING!).</summary>
+        public static string Lead(string name) => name.EndsWith("!") ? name + " " : name + ": ";
+
         public static string Sentence(SkillDef skill)
         {
             var phrases = new List<string>();
@@ -37,7 +40,7 @@ namespace HeroHQ.Screens
                 if (piece.Target == "ally") allyChosen = true;
                 previous = piece;
             }
-            return skill.Name + ": " + string.Join(", then ", phrases);
+            return Lead(skill.Name) + string.Join(", then ", phrases);
         }
 
         /// <summary><paramref name="self"/>: how "self" reads, "self" in a skill, "itself" in a passive, "themselves" in a leader skill's trigger.</summary>
@@ -135,7 +138,7 @@ namespace HeroHQ.Screens
                 parts.Add($"{when}{(leader ? "," + who : "")}: {TriggerPieces(t, leader ? "themselves" : "itself", null)}");
             }
             var sentence = string.Join("; ", parts);
-            return string.IsNullOrEmpty(def.Name) ? sentence : def.Name + ": " + sentence;
+            return string.IsNullOrEmpty(def.Name) ? sentence : Lead(def.Name) + sentence;
         }
 
         /// <summary>A trigger's pieces in the written order, joined with ", then ".</summary>

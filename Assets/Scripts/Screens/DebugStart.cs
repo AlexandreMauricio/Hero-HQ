@@ -13,6 +13,7 @@ namespace HeroHQ.Screens
     // HEROHQ_DEBUG_START); a normal build has none of this. Asked for by the Android intent extra "debug_start"
     // (tools/shot.sh --state) or, in the editor, the environment variable HEROHQ_DEBUG_START.
     //   ultimate  every hero of yours has a full Ultimate; the fight waits on your first turn
+    //   waiting   as ultimate, and every Special of yours waits one turn (02 GDD 17.15's NEXT TURN pill, card 83)
     //   miss      the computer plays both sides until the first MISS; the game freezes 0.3 s after it shows
     //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
@@ -21,7 +22,7 @@ namespace HeroHQ.Screens
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result, Defeat }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -65,7 +66,9 @@ namespace HeroHQ.Screens
             switch (state)
             {
                 case State.Ultimate:
+                case State.Waiting:
                     foreach (var h in fight.Players) h.Charge = 100;
+                    if (state == State.Waiting) foreach (var h in fight.Players) h.Cooldown = 1;
                     if (Hero != null) fight.Players.Single(h => h.Hero.Id == Hero).Meter = 1000000;   // first to act
                     break;
                 case State.Barrier:
@@ -81,7 +84,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>True while the computer should also choose for your side.</summary>
-        public static bool PlaysYourSide(State state) => state != State.Ultimate;
+        public static bool PlaysYourSide(State state) => state != State.Ultimate && state != State.Waiting;
 
         /// <summary>This event shows the state: from here the fight goes back to your taps.</summary>
         public static bool Shows(State state, FightEvent e)
@@ -108,7 +111,7 @@ namespace HeroHQ.Screens
         /// <summary>The first seed whose fight shows the state within a few actions, the computer choosing for both sides.</summary>
         public static int SeedFor(GameData data, State state)
         {
-            if (state == State.Ultimate) return 1;
+            if (state == State.Ultimate || state == State.Waiting) return 1;
             for (var seed = 1; seed <= 5000; seed++)
             {
                 var fight = Fight.Create(data, data.Teams[Team], BattleScreen.CrewFor(data, seed), seed);

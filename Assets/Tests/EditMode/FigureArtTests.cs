@@ -234,7 +234,6 @@ namespace HeroHQ.Tests
                 ("Glow", figure.Glow, HeroFigure.MayPickPale, HeroFigure.OutlineWidth),
                 ("Aim edge", figure.AimEdge, HeroFigure.EdgeNavy, HeroFigure.OutlineWidth + HeroFigure.EdgeWidth),
                 ("Aim outline", figure.AimOutline, Color.white, HeroFigure.OutlineWidth),
-                ("Acting ring", figure.Ring, BattleView.Gold, HeroFigure.OutlineWidth),
                 ("Spot ring", figure.SpotRing, BattleView.LightBlue, HeroFigure.SpotRim),
                 ("Target ring", figure.TargetRing, BattleView.Red, HeroFigure.TargetRim),
             })
@@ -289,12 +288,33 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void ClarityFix1_TheActingGlow_IsSoftCopiesOfTheFiguresShapeInGold_StrongNearFaintFar()
+        {
+            var fight = Show();
+            var figure = screen.View.Figures[Kal(fight.Players)];
+            Assert.IsFalse(figure.Ring.activeSelf, "off at rest");
+            var copies = figure.Ring.GetComponentsInChildren<Image>(true);
+            Assert.AreEqual(5 * HeroFigure.SoftRimCopies, copies.Length);
+            foreach (var image in copies)
+            {
+                Assert.AreSame(figure.Drawing.sprite, image.sprite, "the figure's own shape");
+                Assert.AreEqual(1f, image.material.GetFloat("_Fill"), "painted flat");
+                Assert.AreEqual((Color32)BattleView.Gold, (Color32)new Color(image.color.r, image.color.g, image.color.b, 1));
+                Assert.LessOrEqual(image.rectTransform.anchoredPosition.magnitude, 12.01f, "no copy reaches past 12 px");
+                Assert.IsNull(image.GetComponent<Outline>(), "no stepped Outline effect");
+            }
+            var near = copies.Where(i => i.rectTransform.anchoredPosition.magnitude < 3).Max(i => i.color.a);
+            var far = copies.Where(i => i.rectTransform.anchoredPosition.magnitude > 11).Max(i => i.color.a);
+            Assert.Greater(near, far, "strong near, faint far: a glow, not a hard edge");
+        }
+
+        [Test]
         public void TheRival_AlsoHasItsRimsFlippedWithIt()
         {
             var fight = Show();
             var figure = screen.View.Figures[Kal(fight.Enemies)];
             Assert.AreEqual(-1f, figure.Glow.GetComponent<Image>().rectTransform.localScale.x, "the rim covers the flipped picture, not the unflipped one");
-            Assert.AreEqual(-1f, figure.Ring.GetComponent<Image>().rectTransform.localScale.x);
+            foreach (Transform copy in figure.Ring.transform) Assert.AreEqual(-1f, copy.localScale.x, "17.15: each copy of the soft glow flipped too");
         }
 
         [Test]
