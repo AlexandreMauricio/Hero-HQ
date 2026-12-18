@@ -26,6 +26,9 @@ namespace HeroHQ.Screens
         float startAlpha;
         float shakeAge, shakeSeconds, shakeSize;
         bool shaking;
+        Vector2 nudgeBy;
+        float nudgeAge, nudgeSeconds, nudgeOut;
+        bool nudging;
 
         /// <summary>Where the box ends up when everything has finished.</summary>
         public Vector2 Home
@@ -38,7 +41,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>A slide or a shake is still going.</summary>
-        public bool Moving => sliding || shaking;
+        public bool Moving => sliding || shaking || nudging;
 
         void Prepare()
         {
@@ -70,7 +73,7 @@ namespace HeroHQ.Screens
         {
             Prepare();
             basePosition = home = target;
-            sliding = shaking = vanish = false;
+            sliding = shaking = nudging = vanish = false;
             rect.anchoredPosition = target;
         }
 
@@ -83,6 +86,25 @@ namespace HeroHQ.Screens
             shakeSeconds = seconds;
             shakeSize = size;
         }
+
+        /// <summary>
+        /// Out and back (the attack lunge, the hit recoil; 01 Vision <i>Battle animation</i>): the box goes
+        /// <paramref name="by"/> away from its place, eased, in the first <paramref name="outShare"/> of
+        /// <paramref name="seconds"/>, and eases back in the rest. Like the shake it adds to a slide, so the box still ends at <see cref="Home"/>.
+        /// </summary>
+        public void Nudge(Vector2 by, float seconds, float outShare)
+        {
+            Prepare();
+            nudging = true;
+            nudgeAge = 0;
+            nudgeBy = by;
+            nudgeSeconds = seconds;
+            nudgeOut = Mathf.Clamp(outShare, 0.01f, 0.99f);
+        }
+
+        /// <summary>How far out a nudge is at progress <paramref name="t"/> (0 to 1): 0 → 1 by <paramref name="outShare"/>, then back to 0.</summary>
+        public static float NudgeAt(float t, float outShare) =>
+            t < outShare ? Ease(t / outShare) : 1 - Ease((t - outShare) / (1 - outShare));
 
         /// <summary>Where a slide of the given progress (0 to 1) has got to, eased at both ends.</summary>
         public static float Ease(float t)
@@ -122,6 +144,14 @@ namespace HeroHQ.Screens
                 var t = shakeSeconds > 0 ? Mathf.Clamp01(shakeAge / shakeSeconds) : 1;
                 if (t >= 1) shaking = false;
                 else wobble = new Vector2(shakeSize * Mathf.Sin(t * 2 * Mathf.PI * 3) * (1 - t), 0);
+            }
+
+            if (nudging)
+            {
+                nudgeAge += seconds;
+                var t = nudgeSeconds > 0 ? Mathf.Clamp01(nudgeAge / nudgeSeconds) : 1;
+                if (t >= 1) nudging = false;
+                else wobble += nudgeBy * NudgeAt(t, nudgeOut);
             }
 
             rect.anchoredPosition = basePosition + wobble;

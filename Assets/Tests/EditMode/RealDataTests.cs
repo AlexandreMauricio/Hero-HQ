@@ -159,7 +159,10 @@ namespace HeroHQ.Tests
             Assert.AreEqual(250, data.Tuning["reward_coins"]);
             Assert.AreEqual(10, data.Tuning["reward_crystals"]);
             Assert.AreEqual(5, data.Tuning["reward_shards"]);
-            Assert.AreEqual(expected.Length + 3, data.Tuning.Count, "no extra values");
+            // card 84: the battle moments' starting timings (01 Vision Battle animation; FigureMotionTests reads them)
+            var anim = data.Tuning.Keys.Count(k => k.StartsWith("anim_"));
+            Assert.AreEqual(9, anim);
+            Assert.AreEqual(expected.Length + 3 + anim, data.Tuning.Count, "no extra values");
             foreach (var (name, value) in expected) Assert.AreEqual(value, data.Tuning[name], name);
         }
 

@@ -220,6 +220,7 @@ namespace HeroHQ.Screens
                 PlayerLeaderId = players.Leader;
                 EnemyLeaderId = enemies.Leader;
                 playback = new Playback(fight);
+                FigureMotion.Tune = FigureMotion.Timing.From(Data.Tuning);
                 turns = 0;
                 View.ShowFight(fight, Data.Board);
                 View.ShowLeaders(PlayerLeaderId, EnemyLeaderId);
@@ -372,6 +373,18 @@ namespace HeroHQ.Screens
             turns += TurnsIn(batch);
             foreach (var e in batch)
             {
+                // 01 Vision Battle animation: an Ultimate winds up before its cut-in; every skill lunges after it, and the
+                // hits that follow show once the lunge reaches the enemy.
+                HeroFigure actor = null;
+                if (e.Kind == FightEventKind.SkillUsed && e.Who != null) View.Figures.TryGetValue(e.Who, out actor);
+                if (actor != null && e.Button == HeroHQ.Rules.Button.Ultimate)
+                {
+                    actor.WindUp();
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                    if (debugState == DebugStart.State.Windup) yield return Freeze(FigureMotion.Tune.WindUpSeconds * 0.8f);
+#endif
+                    yield return new WaitForSeconds(FigureMotion.Tune.WindUpSeconds);
+                }
                 var hold = Show(fight, playback, e, out var cutIn);
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
                 if (debugState != null && DebugStart.FreezeAfter(debugState.Value) >= 0 && DebugStart.Shows(debugState.Value, e))
@@ -384,9 +397,28 @@ namespace HeroHQ.Screens
 #endif
                 if (cutIn != null) yield return new WaitUntil(() => cutIn == null || cutIn.BattleShows);
                 else if (hold > 0) yield return new WaitForSeconds(hold);
+                if (actor != null)
+                {
+                    actor.Lunge();
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                    if (debugState == DebugStart.State.Lunge) yield return Freeze(FigureMotion.Tune.LungeReach * 0.8f);
+#endif
+                    yield return new WaitForSeconds(FigureMotion.Tune.LungeReach);
+                }
             }
             View.SyncAfterAction(fight, playback);
         }
+
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+        // The shot tool's still of a moment: wait, then hold the fight for good (as the MISS freeze above).
+        IEnumerator Freeze(float after)
+        {
+            yield return new WaitForSeconds(after);
+            Time.timeScale = 0;
+            DebugStart.SayReady(debugState.Value);
+            while (true) yield return null;
+        }
+#endif
 
         // ---- the cut-in (P2b-01; 03 Architecture 8.1 A1, 8.5; 02 GDD 17.7) -------------------------------------------
 

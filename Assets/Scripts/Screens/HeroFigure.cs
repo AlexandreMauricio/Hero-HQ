@@ -187,6 +187,22 @@ namespace HeroHQ.Screens
                 Box = picture.gameObject;
             }
 
+            // ---- the moments (01 Vision Battle animation): breathe, flash, wind-up on the box; an overlay of the shape over it ----
+            Image overlay;
+            if (art == null)
+            {
+                overlay = BattleView.Panel("Overlay", Root, Color.white);
+                overlay.rectTransform.Inset(0);
+            }
+            else
+            {
+                overlay = BattleView.Panel("Overlay", Root, Color.white, art.Sprite);
+                overlay.material = art.Silhouette;
+                PlacePicture(overlay.rectTransform);
+            }
+            Motion = Root.gameObject.AddComponent<FigureMotion>();
+            Motion.Setup(overlay, BreathePhase * who.Slot + (mine ? 0 : BreathePhase / 2));
+
             // ---- the hit chip on the legs (the cover shield is effect slot 0 on the plate, B14) ----
             Marks = Part(who.Hero.Name, layers.Plates, feet);   // 17.14.1: the chip draws with its plate, far to near, so a nearer body never hides it
             var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
@@ -655,6 +671,38 @@ namespace HeroHQ.Screens
             foreach (var part in Parts) MoverOf(part).MoveTo(on ? Rest + forward : Rest, StepSeconds);
         }
 
+        /// <summary>The breathe, flash and wind-up of this hero (01 Vision <i>Battle animation</i>).</summary>
+        public FigureMotion Motion { get; }
+        /// <summary>Each hero's breath starts this many seconds after the one before, so a team never breathes in step.</summary>
+        public const float BreathePhase = 0.37f;
+
+        /// <summary>The attack lunge: the whole hero (ring, plate, marks too) out toward the middle and back, in
+        /// <see cref="FigureMotion.Timing.LungeSeconds"/>; it springs out of a wind-up's crouch.</summary>
+        public void Lunge()
+        {
+            if (KnockedOut) return;
+            var t = FigureMotion.Tune;
+            Motion.Release();
+            var by = new Vector2(facing * t.LungePixels, 0);
+            foreach (var part in Parts) MoverOf(part).Nudge(by, t.LungeSeconds, t.LungeOutShare);
+        }
+
+        /// <summary>A hit lands: the white flash and a small push back, away from the middle.</summary>
+        public void Hit()
+        {
+            if (KnockedOut) return;
+            var t = FigureMotion.Tune;
+            Motion.Flash();
+            var by = new Vector2(-facing * t.RecoilPixels, 0);
+            foreach (var part in Parts) MoverOf(part).Nudge(by, t.HitSeconds, 0.25f);
+        }
+
+        /// <summary>The Ultimate's wind-up before the cut-in: crouch and gold glow, held until the lunge.</summary>
+        public void WindUp()
+        {
+            if (!KnockedOut) Motion.WindUp();
+        }
+
         /// <summary>17.15: the soft gold floor ring in place of the blue disc while your hero acts.</summary>
         public GameObject ActingFloor { get; }
         /// <summary>17.15: the gold down-arrow over the plate, only while you choose for this hero.</summary>
@@ -828,6 +876,8 @@ namespace HeroHQ.Screens
         {
             SlideOff();   // once: the screen calls this again after every action for a fallen hero, and the figure is off by then
             KnockedOut = true;
+            Motion.enabled = false;
+            Root.localScale = Vector3.one;
             Box.SetActive(false);
             Plate.SetActive(false);
             Shadow.SetActive(false);

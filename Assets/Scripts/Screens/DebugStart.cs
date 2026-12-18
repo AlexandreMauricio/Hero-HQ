@@ -18,11 +18,14 @@ namespace HeroHQ.Screens
     //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
     //   defeat    every hero of yours has 1 Health; played to the end, so the Defeat result shows (card 76)
+    //   windup    as ultimate, the computer playing both sides; frozen in the first Ultimate's wind-up (card 84)
+    //   lunge     the computer plays both sides; frozen mid-lunge of the first skill (card 84)
+    //   hit       the computer plays both sides; frozen 0.08 s into the first hit's flash and recoil (card 84)
     // The team is hero_squad against the seed's rival crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -53,7 +56,7 @@ namespace HeroHQ.Screens
         {
             var parts = (word ?? "").Trim().Split(':');
             Hero = parts.Length > 1 ? parts[1] : null;
-            return Enum.TryParse(parts[0], true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
+            return !int.TryParse(parts[0], out _) && Enum.TryParse(parts[0], true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
         }
 
         /// <summary>The team you play: hero_squad, or with <see cref="Hero"/> the first non-enemy team that has them.</summary>
@@ -67,6 +70,7 @@ namespace HeroHQ.Screens
             {
                 case State.Ultimate:
                 case State.Waiting:
+                case State.Windup:
                     foreach (var h in fight.Players) h.Charge = 100;
                     if (state == State.Waiting) foreach (var h in fight.Players) h.Cooldown = 1;
                     if (Hero != null) fight.Players.Single(h => h.Hero.Id == Hero).Meter = 1000000;   // first to act
@@ -92,6 +96,9 @@ namespace HeroHQ.Screens
             switch (state)
             {
                 case State.Miss: return e.Kind == FightEventKind.Missed;
+                case State.Windup: return e.Kind == FightEventKind.SkillUsed && e.Button == HeroHQ.Rules.Button.Ultimate;
+                case State.Lunge: return e.Kind == FightEventKind.SkillUsed;
+                case State.Hit: return e.Kind == FightEventKind.Damaged;
                 case State.Barrier: return e.Kind == FightEventKind.Damaged && !e.Crit && e.Soaked >= e.Amount;   // soaked whole: the light-blue number
                 case State.Result:
                 case State.Defeat: return e.Kind == FightEventKind.FightWon || e.Kind == FightEventKind.FightLost;
@@ -106,7 +113,7 @@ namespace HeroHQ.Screens
         public static void SayReady(State state) => Debug.Log($"{ReadyLine} ({state})");
 
         /// <summary>A MISS or a soaked hit is frozen this long after it shows (Time.timeScale 0), its float mid-rise, for the shot.</summary>
-        public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier ? 0.3f : -1;
+        public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier ? 0.3f : state == State.Hit ? 0.08f : -1;
 
         /// <summary>The first seed whose fight shows the state within a few actions, the computer choosing for both sides.</summary>
         public static int SeedFor(GameData data, State state)

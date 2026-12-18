@@ -1266,6 +1266,7 @@ namespace HeroHQ.Screens
                     break;
                 case FightEventKind.Damaged:
                 case FightEventKind.Healed:
+                    if (e.Kind == FightEventKind.Damaged) figure?.Hit();   // flash and recoil (01 Vision Battle animation)
                     figure?.ShowHealth(playback.Health(e.Who), e.Who.MaxHealth, BarrierOf(e.Who));
                     break;
                 case FightEventKind.KnockedOut:
