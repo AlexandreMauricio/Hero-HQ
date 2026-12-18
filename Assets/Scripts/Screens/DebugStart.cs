@@ -19,7 +19,9 @@ namespace HeroHQ.Screens
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
     //   defeat    every hero of yours has 1 Health; played to the end, so the Defeat result shows (card 76)
     //   windup    as ultimate, the computer playing both sides; frozen in the first Ultimate's wind-up (card 84)
-    //   lunge     the computer plays both sides; frozen mid-lunge of the first skill (card 84)
+    //   lunge     the computer plays both sides; frozen mid-lunge of the first skill (card 84); lunge:<hero id>: of that
+    //             hero's first skill, on either side; lunge:<hero id>:enemy or :player
+    //             picks the side (card 88: every back-row lunge)
     //   hit       the computer plays both sides; frozen 0.08 s into the first hit's flash and recoil (card 84)
     // The team is hero_squad against the seed's rival crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
@@ -51,17 +53,20 @@ namespace HeroHQ.Screens
 
         /// <summary>"ultimate:&lt;hero id&gt;": that hero acts first, in a team of yours that has them (card 75's shots).</summary>
         public static string Hero { get; private set; }
+        /// <summary>"lunge:&lt;hero id&gt;:enemy": only that side's hero of the id (both sides may field the same hero).</summary>
+        public static Side? OnSide { get; private set; }
 
         public static State? Parse(string word)
         {
             var parts = (word ?? "").Trim().Split(':');
             Hero = parts.Length > 1 ? parts[1] : null;
+            OnSide = parts.Length > 2 && Enum.TryParse(parts[2], true, out Side side) ? side : (Side?)null;
             return !int.TryParse(parts[0], out _) && Enum.TryParse(parts[0], true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
         }
 
         /// <summary>The team you play: hero_squad, or with <see cref="Hero"/> the first non-enemy team that has them.</summary>
-        public static TeamDef TeamFor(GameData data) => Hero == null ? data.Teams[Team]
-            : data.Teams.Values.First(t => t.Kind != "enemy" && t.Placed.Values.Contains(Hero));
+        public static TeamDef TeamFor(GameData data) => Hero == null || OnSide == Side.Enemy || data.Teams[Team].Placed.Values.Contains(Hero) ? data.Teams[Team]
+            : data.Teams.Values.FirstOrDefault(t => t.Kind != "enemy" && t.Placed.Values.Contains(Hero)) ?? data.Teams[Team];
 
         /// <summary>Changes the starting numbers for the state (before the fight-start events play).</summary>
         public static void Prepare(Fight fight, State state)
@@ -97,7 +102,7 @@ namespace HeroHQ.Screens
             {
                 case State.Miss: return e.Kind == FightEventKind.Missed;
                 case State.Windup: return e.Kind == FightEventKind.SkillUsed && e.Button == HeroHQ.Rules.Button.Ultimate;
-                case State.Lunge: return e.Kind == FightEventKind.SkillUsed;
+                case State.Lunge: return e.Kind == FightEventKind.SkillUsed && (Hero == null || (e.Who?.Hero.Id == Hero && (OnSide == null || e.Who.Side == OnSide)));
                 case State.Hit: return e.Kind == FightEventKind.Damaged;
                 case State.Barrier: return e.Kind == FightEventKind.Damaged && !e.Crit && e.Soaked >= e.Amount;   // soaked whole: the light-blue number
                 case State.Result:
