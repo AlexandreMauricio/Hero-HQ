@@ -401,7 +401,7 @@ namespace HeroHQ.Screens
                 {
                     actor.Lunge(View.LungeBy(actor));
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                    if (debugState == DebugStart.State.Lunge) yield return Freeze(FigureMotion.Tune.LungeReach * 0.8f);
+                    if (debugState == DebugStart.State.Lunge && DebugStart.Shows(debugState.Value, e)) yield return Freeze(FigureMotion.Tune.LungeReach * 0.8f);
 #endif
                     yield return new WaitForSeconds(FigureMotion.Tune.LungeReach);
                 }
