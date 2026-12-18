@@ -31,7 +31,7 @@ namespace HeroHQ.Tests.EditMode
         public void UltimateFillsEveryChargeOfYours()
         {
             var data = Data();
-            var fight = Fight.Create(data, data.Teams[DebugStart.Team], data.Teams[BattleScreen.EnemyTeam], 1);
+            var fight = Fight.Create(data, data.Teams[DebugStart.Team], BattleScreen.CrewFor(data, 1), 1);
             DebugStart.Prepare(fight, DebugStart.State.Ultimate);
             Assert.That(fight.Players.All(h => h.Charge >= 100));
             Assert.IsFalse(DebugStart.PlaysYourSide(DebugStart.State.Ultimate));
@@ -44,7 +44,7 @@ namespace HeroHQ.Tests.EditMode
         {
             var data = Data();
             Assert.AreEqual(DebugStart.State.Ultimate, DebugStart.Parse("ultimate:" + id));
-            var fight = Fight.Create(data, DebugStart.TeamFor(data), data.Teams[BattleScreen.EnemyTeam], 1);
+            var fight = Fight.Create(data, DebugStart.TeamFor(data), BattleScreen.CrewFor(data, 1), 1);
             DebugStart.Prepare(fight, DebugStart.State.Ultimate);
             fight.AdvanceToChoice();
             Assert.AreEqual(id, fight.Acting.Hero.Id);
@@ -68,7 +68,7 @@ namespace HeroHQ.Tests.EditMode
         {
             var data = Data();
             var seed = DebugStart.SeedFor(data, state);
-            var fight = Fight.Create(data, data.Teams[DebugStart.Team], data.Teams[BattleScreen.EnemyTeam], seed);
+            var fight = Fight.Create(data, data.Teams[DebugStart.Team], BattleScreen.CrewFor(data, seed), seed);
             DebugStart.Prepare(fight, state);
             var reached = DebugStart.Reached(state, fight.StartEvents);
             while (!reached && fight.Outcome == Outcome.Going)

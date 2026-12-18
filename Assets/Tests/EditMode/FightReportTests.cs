@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using HeroHQ.Rules;
 using HeroHQ.Rules.Data;
+using HeroHQ.Screens;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -188,6 +189,10 @@ namespace HeroHQ.Tests
         static List<FightReport.TeamResult> RunAll(int seeds = Seeds) =>
             TargetTeams.Select(t => FightReport.Run(data, t, "enemy_crew", seeds)).ToList();
 
+        // 02 GDD 18.1: every squad against each of the three rival crews the game picks from.
+        static List<FightReport.TeamResult> RunCrews(int seeds) =>
+            BattleScreen.EnemyCrews.SelectMany(c => TargetTeams.Select(t => FightReport.Run(data, t, c, seeds))).ToList();
+
         [Test]
         public void ThreeTeams_TwentySeedsEach_OnTheRealData_EveryFightIsRecorded()
         {
@@ -282,11 +287,11 @@ namespace HeroHQ.Tests
         }
 
         // 1,000 fights per team (P3-06, OWNER 02 GDD 10.8 q. 4) run close to Unity's 180 s default; 15 minutes leaves room.
-        [Test, Timeout(900000)]
+        [Test, Timeout(2700000)]
         public void TheReport_IsWrittenToTestResults()
         {
-            var text = FightReport.Markdown(RunAll(ReportSeeds)) + Environment.NewLine + FightReport.LeaderMarkdown(LeadersAll(ReportSeeds));
-            StringAssert.Contains("greek_strike vs enemy_crew (1000 fights)", text);
+            var text = FightReport.Markdown(RunCrews(ReportSeeds)) + Environment.NewLine + FightReport.LeaderMarkdown(LeadersAll(ReportSeeds));
+            foreach (var crew in BattleScreen.EnemyCrews) StringAssert.Contains("greek_strike vs " + crew + " (1000 fights)", text);
             StringAssert.Contains("**Against the crew:** seeds 1–1000.", text);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FightReport.Path));
             File.WriteAllText(FightReport.Path, text);

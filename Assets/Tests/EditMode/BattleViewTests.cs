@@ -867,10 +867,10 @@ namespace HeroHQ.Tests
             var fight = TestFight();
             Show(fight);
             fight.AdvanceToChoice();
-            Effects.Apply(fight.Enemies[0], "taunt", 2);          // e0 (Speed 110) acts soon: its turn is skipped
+            Effects.Apply(fight.Enemies[0], "stun", 1);           // B81: a stun (not a taunt) skips e0's next turn
             var length = (int)fight.Data.Tuning["turn_bar_length"];
             var predicted = fight.PredictTurns(length);
-            Assume.That(predicted.Any(t => t.Skipped), "the test needs a skipped turn in the bar");
+            Assert.That(predicted.Any(t => t.Skipped), "the test needs a skipped turn in the bar");
 
             view.ShowBar(predicted);
             view.ShowBar(predicted);                              // redrawn after every action: the old entries go

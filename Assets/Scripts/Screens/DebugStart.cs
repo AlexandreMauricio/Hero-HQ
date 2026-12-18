@@ -17,7 +17,7 @@ namespace HeroHQ.Screens
     //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
     //   defeat    every hero of yours has 1 Health; played to the end, so the Defeat result shows (card 76)
-    // The team is hero_squad against enemy_crew; the seed is found by playing the fight here first, so the same state
+    // The team is hero_squad against the seed's rival crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
@@ -111,7 +111,7 @@ namespace HeroHQ.Screens
             if (state == State.Ultimate) return 1;
             for (var seed = 1; seed <= 5000; seed++)
             {
-                var fight = Fight.Create(data, data.Teams[Team], data.Teams[BattleScreen.EnemyTeam], seed);
+                var fight = Fight.Create(data, data.Teams[Team], BattleScreen.CrewFor(data, seed), seed);
                 Prepare(fight, state);
                 if (Reached(state, fight.StartEvents)) return seed;
                 for (var i = 0; i < Actions && fight.Outcome == Outcome.Going; i++)

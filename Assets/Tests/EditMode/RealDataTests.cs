@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using HeroHQ.Rules;
 using HeroHQ.Rules.Data;
+using HeroHQ.Screens;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -103,12 +104,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void Counts_EightHeroes_SixClasses_NineTraits_FourTeams()
+        public void Counts_EightHeroes_SixClasses_NineTraits_SevenTeams()
         {
             Assert.AreEqual(8, data.Heroes.Count);
             Assert.AreEqual(6, data.Classes.Count);
             Assert.AreEqual(9, data.Traits.Count, "Side 2 + Pantheon 3 + Origin 4 (01 Vision)");
-            Assert.AreEqual(4, data.Teams.Count, "the enemy crew and three target teams (02 GDD 10.1)");
+            Assert.AreEqual(7, data.Teams.Count, "three rival crews (02 GDD 18.1), the retired crew and three target teams (02 GDD 10.1)");
         }
 
         [Test]
@@ -264,7 +265,7 @@ namespace HeroHQ.Tests
         {
             // P2b-07: the slots are read in square order from "placed", and every real hero keeps the slot it had (Q12)
             var crew = data.Teams["enemy_crew"];
-            Assert.AreEqual("enemy", crew.Kind);
+            Assert.AreEqual("retired", crew.Kind, "kept for tests only (02 GDD 18.1)");
             Assert.AreEqual(new[] { "F2", "F4", "B1", "B3", "B5" }, crew.Squares.ToArray());
             Assert.AreEqual("thordis", crew.Leader);
             Assert.AreEqual(new[] { "kal", "hori", "strix", "halvard", "thordis" }, crew.Slots.ToArray());
@@ -308,6 +309,28 @@ namespace HeroHQ.Tests
                 new[] { meters["halvard"], meters["hori"], meters["skipjack"], meters["strix"], meters["kal"] },
                 "Skipjack's leader skill (02 GDD 10.8): Greek allies fill 60 % of 1,000");
             Assert.IsTrue(fight.Enemies.All(f => f.Meter == 0), "the crew's leader (Thordis) fills nobody");
+        }
+
+        // 02 GDD 18.1 (OWNER 2026-12-17): the three rival crews, their squares and leaders; the seed picks one, each equally.
+        [TestCase("medic_crew", "skipjack", "F2:thordis F4:doc_nefer B1:skipjack B3:strix B5:kal")]
+        [TestCase("brawler_crew", "thordis", "F2:thordis F4:hori B1:skipjack B3:strix B5:kal")]
+        [TestCase("glass_crew", "kal", "F2:strix F4:kal B1:skipjack B3:halvard B5:thordis")]
+        public void RivalCrews_AreAsTheGddLists(string id, string leader, string placed)
+        {
+            var crew = data.Teams[id];
+            Assert.AreEqual("enemy", crew.Kind);
+            Assert.AreEqual(leader, crew.Leader);
+            Assert.AreEqual(placed, string.Join(" ", crew.Squares.Select((sq, i) => sq + ":" + crew.Slots[i])));
+        }
+
+        [Test]
+        public void TheSeed_PicksEachCrewEqually_TheRetiredCrewNever_AndTheSameSeedTheSameCrew()
+        {
+            var counts = Enumerable.Range(1, 3000).GroupBy(s => BattleScreen.CrewFor(data, s).Id).ToDictionary(g => g.Key, g => g.Count());
+            CollectionAssert.AreEquivalent(BattleScreen.EnemyCrews, counts.Keys);
+            Assert.IsTrue(counts.Values.All(c => c == 1000));
+            Assert.AreEqual("retired", data.Teams["enemy_crew"].Kind);
+            Assert.AreSame(BattleScreen.CrewFor(data, 42), BattleScreen.CrewFor(data, 42));
         }
     }
 }

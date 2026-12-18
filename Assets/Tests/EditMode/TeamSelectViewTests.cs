@@ -531,7 +531,7 @@ namespace HeroHQ.Tests
             screen.HoldTeamHero("skipjack");
             var shown = screen.View.Card.Showing;
             Assert.IsTrue(shown.IsLeader);
-            var fight = Fight.Create(Real(), team, Real().Teams[BattleScreen.EnemyTeam], 1);
+            var fight = Fight.Create(Real(), team, BattleScreen.CrewFor(Real(), 1), 1);
             var inFight = HeroCard.Of(Real(), fight.Players.Single(p => p.Hero.Id == "skipjack"), true);
             CollectionAssert.AreEqual(inFight.Stats, shown.Stats, "the same final numbers the fight uses");
             screen.EndHold();
@@ -791,7 +791,7 @@ namespace HeroHQ.Tests
             View.DropOnLeader("kal");   // Kal leads now
             screen.StartFight();
             View.Hide();
-            screen.View.ShowFight(Fight.Create(Real(), Picker.ToTeam(), Real().Teams[BattleScreen.EnemyTeam], 1), Real().Board);
+            screen.View.ShowFight(Fight.Create(Real(), Picker.ToTeam(), BattleScreen.CrewFor(Real(), 1), 1), Real().Board);
             Assert.IsFalse(View.Visible, "set-up: in the fight");
 
             screen.QuitFight();
@@ -810,7 +810,7 @@ namespace HeroHQ.Tests
             PlaceGreekStrike();
             screen.StartFight();
             View.Hide();
-            var fight = Fight.Create(Real(), Picker.ToTeam(), Real().Teams[BattleScreen.EnemyTeam], 1);
+            var fight = Fight.Create(Real(), Picker.ToTeam(), BattleScreen.CrewFor(Real(), 1), 1);
             screen.View.ShowFight(fight, Real().Board);
             screen.View.ShowBar(fight.PredictTurns(8));
             Assert.Greater(screen.View.Field.childCount, 0, "set-up: the fight is drawn");
@@ -827,7 +827,7 @@ namespace HeroHQ.Tests
         {
             var team = PlaceGreekStrike();
             View.Hide();
-            screen.View.ShowFight(Fight.Create(Real(), Picker.ToTeam(), Real().Teams[BattleScreen.EnemyTeam], 1), Real().Board);
+            screen.View.ShowFight(Fight.Create(Real(), Picker.ToTeam(), BattleScreen.CrewFor(Real(), 1), 1), Real().Board);
             screen.View.ShowEnd(Outcome.Won, 40, 3, 5, screen.PlayAgain);
             Assert.IsTrue(screen.View.End.activeSelf, "set-up");
 

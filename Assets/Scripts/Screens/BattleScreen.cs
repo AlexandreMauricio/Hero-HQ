@@ -17,7 +17,7 @@ namespace HeroHQ.Screens
     // P2b-05: the gear opens the settings panel, which pauses the game (Time.timeScale 0); Cut-ins is kept in PlayerPrefs.
     // P2b-06: the fight ends on the result panel (VICTORY or DEFEAT, the turns, your heroes standing, one Play again button).
     // P2b-11: the scene holds three screens, shown and hidden by this one script: team select (TeamSelectView, driving
-    // TeamPicker) → the fight → the result → team select again, with the same five kept in memory. The enemy is always enemy_crew.
+    // TeamPicker) → the fight → the result → team select again, with the same five kept in memory. The rival crew is picked by the seed (CrewFor).
     public class BattleScreen : MonoBehaviour
     {
         [Header("The six data files (set by BattleSceneBuilder)")]
@@ -79,8 +79,11 @@ namespace HeroHQ.Screens
 
         public const string CutInSettingKey = "cutin_setting";
 
-        /// <summary>The rival is always the crew in the first playable (03 Architecture 8.3 C4); your five come from team select.</summary>
-        public const string EnemyTeam = "enemy_crew";
+        /// <summary>The three rival crews (02 GDD 18.1, OWNER 2026-12-17); the old enemy_crew is retired (tests only).</summary>
+        public static readonly string[] EnemyCrews = { "medic_crew", "brawler_crew", "glass_crew" };
+
+        /// <summary>The fight's seed picks the crew, each equally often, so replaying a seed brings back its crew.</summary>
+        public static TeamDef CrewFor(GameData data, int seed) => data.Teams[EnemyCrews[seed % EnemyCrews.Length]];
 
         /// <summary>
         /// P3-01 (03 Architecture 9.5): how many screen pixels a finger must move before uGUI calls it a drag. A tenth of
@@ -172,7 +175,6 @@ namespace HeroHQ.Screens
         // while the fight waits (see the Glossary).
         IEnumerator Run()
         {
-            var enemies = Data.Teams[EnemyTeam];
             var barLength = (int)Data.Tuning["turn_bar_length"];
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
             debugState = DebugStart.Requested();   // shot tool: straight into one battle state (DebugStart.cs)
@@ -204,7 +206,8 @@ namespace HeroHQ.Screens
                 TeamSelect.Hide();
                 View.BottomBand.gameObject.SetActive(true);
 
-                Debug.Log($"Battle: {Describe(players)} against {EnemyTeam}, seed {seed}");
+                var enemies = CrewFor(Data, seed);
+                Debug.Log($"Battle: {Describe(players)} against {enemies.Id}, seed {seed}");
                 fight = Fight.Create(Data, players, enemies, seed);
                 var autoplay = false;
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
