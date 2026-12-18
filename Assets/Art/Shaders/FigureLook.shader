@@ -1,7 +1,8 @@
 // Hero HQ battle figures (03 Architecture 8.11, F7): Unity's default UI shader plus two numbers.
 //   _Fill 1  paints every visible pixel in the Image's colour: the figure's silhouette, for the glow, aim and acting rims.
 //   _Grey    0 to 1 toward the grey of "can't pick this hero" (0.5 = dimmed, as the placeholder's colours are).
-// With both at 0 it looks exactly like the default UI material.
+//   _Desat   0 to 1 toward the picture's own grey (no colour, same lightness): the result screen's fallen faces (B82).
+// With all three at 0 it looks exactly like the default UI material.
 Shader "HeroHQ/FigureLook"
 {
     Properties
@@ -18,6 +19,7 @@ Shader "HeroHQ/FigureLook"
 
         _Fill ("Silhouette (0 or 1)", Range(0, 1)) = 0
         _Grey ("Toward grey", Range(0, 1)) = 0
+        _Desat ("Colour removed", Range(0, 1)) = 0
         // [Gamma]: the same number the UI's vertex colours use (BattleView.Grey), not converted for the linear colour space.
         [Gamma] _GreyColor ("Grey", Color) = (0.353, 0.380, 0.439, 1)
     }
@@ -84,6 +86,7 @@ Shader "HeroHQ/FigureLook"
             float4 _MainTex_ST;
             half _Fill;
             half _Grey;
+            half _Desat;
             fixed4 _GreyColor;
 
             v2f vert(appdata_t v)
@@ -104,6 +107,7 @@ Shader "HeroHQ/FigureLook"
                 half4 color = sample * IN.color;
                 color.rgb = lerp(color.rgb, IN.color.rgb, _Fill);        // silhouette: the tint everywhere the picture is visible
                 color.rgb = lerp(color.rgb, _GreyColor.rgb, _Grey);     // dimmed: toward grey
+                color.rgb = lerp(color.rgb, dot(color.rgb, half3(0.2126, 0.7152, 0.0722)), _Desat);   // greyed: colour out
                 color.a *= UnityGet2DClipping(IN.worldPosition.xy, _ClipRect);
                 return color;
             }

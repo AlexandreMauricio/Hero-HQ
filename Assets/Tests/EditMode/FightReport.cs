@@ -223,10 +223,10 @@ namespace HeroHQ.Tests
         public static TeamDef LedBy(TeamDef squad, string leader, string kind) =>
             new TeamDef(squad.Id + "_led_by_" + leader, kind, leader, squad.Placed);
 
-        public static LeaderResult LeaderCheck(GameData data, string squad, string enemy, int seeds)
+        public static LeaderResult LeaderCheck(GameData data, string squad, IReadOnlyList<string> crews, int seeds)
         {
             var own = data.Teams[squad];
-            var crew = data.Teams[enemy];
+            var crew = crews.Select(c => data.Teams[c]).ToList();
             var result = new LeaderResult { Data = data, Squad = own, Own = AgainstCrew(data, own, crew, own.Leader, seeds) };
             foreach (var leader in own.Slots.Where(id => id != own.Leader))
             {
@@ -245,11 +245,13 @@ namespace HeroHQ.Tests
             return result;
         }
 
-        static LeaderRow AgainstCrew(GameData data, TeamDef team, TeamDef crew, string leader, int seeds)
+        // Against each crew on seeds 1 to seeds (02 GDD 18.1): Seeds is the total fights.
+        static LeaderRow AgainstCrew(GameData data, TeamDef team, IReadOnlyList<TeamDef> crews, string leader, int seeds)
         {
-            var row = new LeaderRow { Leader = leader, Seeds = seeds };
+            var row = new LeaderRow { Leader = leader, Seeds = seeds * crews.Count };
             var turns = 0;
             var standing = 0;
+            foreach (var crew in crews)
             for (var seed = 1; seed <= seeds; seed++)
             {
                 var played = TestFights.Play(data, team, crew, seed);
@@ -257,8 +259,8 @@ namespace HeroHQ.Tests
                 turns += played.Turns;
                 standing += played.Fight.Players.Count(f => !f.KnockedOut);
             }
-            row.CrewTurns = (double)turns / seeds;
-            row.CrewStanding = (double)standing / seeds;
+            row.CrewTurns = (double)turns / row.Seeds;
+            row.CrewStanding = (double)standing / row.Seeds;
             return row;
         }
 
@@ -269,7 +271,7 @@ namespace HeroHQ.Tests
             var text = new StringBuilder();
             text.AppendLine("# Leader check (02 GDD 10.4 Kits grill round 2 Q5)");
             text.AppendLine();
-            text.AppendLine($"Each squad keeps its five on the same squares and only the leader changes. **Against the crew:** seeds 1–{list[0].Own.Seeds}. " +
+            text.AppendLine($"Each squad keeps its five on the same squares and only the leader changes. **Against the crews:** each of the three rival crews (02 GDD 18.1) on seeds 1–{list[0].Own.Seeds / 3}, {list[0].Own.Seeds} fights. " +
                             "**Own leader against this leader:** the two versions fight each other on the same seeds, the own-leader version " +
                             "first on your side (it wins every speed tie), then on the enemy side; the numbers are own-leader wins · this leader's wins " +
                             "(the rest had no winner). The enemy AI chooses for both sides. It reports; it does not judge balance.");
@@ -279,7 +281,7 @@ namespace HeroHQ.Tests
                 text.AppendLine();
                 text.AppendLine($"## {r.Squad.Id} (own leader {own})");
                 text.AppendLine();
-                text.AppendLine($"| Leader | Against the crew: wins | Turns per fight | Your heroes standing at the end | {own} leads, on your side | {own} leads, on the enemy side |");
+                text.AppendLine($"| Leader | Against the crews: wins | Turns per fight | Your heroes standing at the end | {own} leads, on your side | {own} leads, on the enemy side |");
                 text.AppendLine("|---|---|---|---|---|---|");
                 foreach (var row in new[] { r.Own }.Concat(r.Others))
                 {

@@ -245,7 +245,7 @@ namespace HeroHQ.Screens
             shade.Inset(0);
             Root = shade.gameObject;
             Root.SetActive(false);
-            Dim = BattleView.Panel("Dim", shade, new Color(0, 0, 0, 0.83f));   // the field darkens behind the card: the still's 0.62 (sRGB), as 0.83 in the project's linear blending
+            Dim = BattleView.Panel("Dim", shade, new Color(0, 0, 0, BattleView.FromStill(0.62f)));   // the field darkens behind the card: the still's 62 % (B80)
 
             var box = BattleView.Panel("Frame", shade, BattleView.Blue);
             frame = box.rectTransform;

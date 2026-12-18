@@ -43,18 +43,20 @@ A() { "$ADB" -s "$DEV" "$@"; }
 mkdir -p "$OUT"
 [ -f Builds/Android/HeroHQ.commit ] && echo "Last APK built: $(cat Builds/Android/HeroHQ.commit)"
 
-# 1. BlueStacks on?
-if ! tasklist /FI "IMAGENAME eq HD-Player.exe" 2>/dev/null | grep -qi HD-Player; then
-  echo "Starting BlueStacks..."
-  "$PLAYER" --instance Pie64 >/dev/null 2>&1 &
-fi
-# 2. adb connected and Android booted (up to 120 s).
-for i in $(seq 1 60); do
-  "$ADB" connect "$DEV" >/dev/null 2>&1
-  [ "$(A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-  [ "$i" = 60 ] && { echo "BlueStacks didn't answer on adb $DEV within 120 s."; exit 1; }
-  sleep 2
-done
+running() { tasklist /FI "IMAGENAME eq HD-Player.exe" 2>/dev/null | grep -qi HD-Player; }
+up() { # 1. BlueStacks on?  2. adb connected and Android booted (up to 120 s).
+  if ! running; then
+    echo "Starting BlueStacks..."
+    "$PLAYER" --instance Pie64 >/dev/null 2>&1 &
+  fi
+  for i in $(seq 1 60); do
+    "$ADB" connect "$DEV" >/dev/null 2>&1
+    [ "$(A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return 0
+    sleep 2
+  done
+  echo "BlueStacks didn't answer on adb $DEV within 120 s."; exit 1
+}
+up
 A shell pm path "$PKG" >/dev/null 2>&1 || { echo "HeroHQ ($PKG) isn't installed in BlueStacks."; exit 1; }
 ACTIVITY="$(A shell cmd package resolve-activity --brief "$PKG" | tr -d '\r' | tail -1)"
 
@@ -102,12 +104,21 @@ shoot() { # <width>
     local p; p="$(point "$HOLD" "$1")"
     A shell input swipe $p $p 6000 & held=$!; sleep 2
   fi
-  A exec-out screencap -p > "$OUT/$NAME-$1.png"
+  A exec-out screencap -p > "$OUT/$NAME-$1.png" || { echo "screencap failed (adb exit $?)."; exit 3; }
   [ -n "$held" ] && wait "$held"
   [ -s "$OUT/$NAME-$1.png" ] || { echo "Screenshot $1 is empty."; A shell wm size reset; exit 1; }
   echo "Saved $OUT/$NAME-$1.png"
 }
-for w in $WIDTHS; do shoot "$w"; done
+# B86: when BlueStacks drops mid-shot, say which shot was lost and why, bring it back and retry that shot once.
+for w in $WIDTHS; do
+  rm -f "$OUT/$NAME-$w.png"
+  ( shoot "$w" ); rc=$?
+  [ $rc = 0 ] && [ -s "$OUT/$NAME-$w.png" ] && continue
+  if running; then why="BlueStacks is running, adb or the app failed"; else why="BlueStacks closed"; fi
+  echo "Lost shot $NAME-$w (exit $rc): $why. Retrying it once..."
+  up
+  ( shoot "$w" ) && [ -s "$OUT/$NAME-$w.png" ] || { echo "Lost shot $NAME-$w again; giving up."; A shell wm size reset >/dev/null 2>&1; exit 4; }
+done
 A shell wm size reset >/dev/null
 # The battle doesn't re-lay out on a size change, so restart the app at the reset size (B19-B21 handoff).
 launch

@@ -110,7 +110,7 @@ namespace HeroHQ.Screens
             root.Inset(0);
             Panel = root.gameObject;
             Shade = Panel.AddComponent<Image>();
-            Shade.color = new Color(0, 0, 0, 0.8f);
+            Shade.color = new Color(0, 0, 0, BattleView.FromStill(0.8f));   // the still's 80 % (UI Kit; B80)
             Shade.raycastTarget = true;   // nothing under the panel can be pressed while it is open
             OnTop(Panel, PanelOrder);
 

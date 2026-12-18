@@ -248,10 +248,14 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void EveryUltimateShout_IsTheUltimatesName()
+        public void EveryUltimateShout_IsTheUltimatesName_EndingInABang()
         {
+            // 02 GDD 17.15 (B85): every shout ends in "!"; the skill name may not ("FROM ABOVE" / "FROM ABOVE!").
             foreach (var hero in data.Heroes.Values)
-                Assert.AreEqual(hero.Ultimate.Name, hero.Cutin.Shout, hero.Id);
+            {
+                Assert.AreEqual(hero.Ultimate.Name.TrimEnd('!'), hero.Cutin.Shout.TrimEnd('!'), hero.Id);
+                StringAssert.EndsWith("!", hero.Cutin.Shout, hero.Id);
+            }
             Assert.AreEqual("kal_behind", data.Heroes["kal"].Cutin.Behind);
             Assert.IsNull(data.Heroes["kal"].Cutin.Place, "Kal keeps the mock-up's placement");
             foreach (var hero in data.Heroes.Values)

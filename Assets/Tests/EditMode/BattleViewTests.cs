@@ -1095,6 +1095,16 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void TheBanner_ATwoNameHero_TakesThePluralVerb()
+        {
+            // 02 GDD 17.15 (B71, OWNER 2026-12-18).
+            Assert.AreEqual("Kal & Talos use Overheat", BattleView.UsesText("Kal & Talos", "Overheat"));
+            Assert.AreEqual("Kal & Talos are stunned: turn skipped", BattleView.StunnedText("Kal & Talos"));
+            Assert.AreEqual("Strix uses Mark", BattleView.UsesText("Strix", "Mark"));
+            Assert.AreEqual("Strix is stunned: turn skipped", BattleView.StunnedText("Strix"));
+        }
+
+        [Test]
         public void TheBanner_SaysWhatAnEnemyDoes_AndAStunnedTurnIsSkippedForEitherSide()
         {
             var fight = TestFight();
@@ -1109,7 +1119,7 @@ namespace HeroHQ.Tests
             {
                 var hold = view.ShowEvent(Event(FightEventKind.TurnSkipped, hero), playback, Beat);
                 Assert.AreEqual(BattleView.BannerSeconds, hold, "0.8 s");
-                Assert.AreEqual($"{hero.Hero.Name} is stunned: turn skipped", view.BannerText.text);
+                Assert.AreEqual(BattleView.StunnedText(hero.Hero.Name), view.BannerText.text);
             }
         }
 
@@ -1185,7 +1195,7 @@ namespace HeroHQ.Tests
             var target = fight.Players[2];
 
             view.ShowEnemyAction(enemy, new Choice(HeroHQ.Rules.Button.Special, target));
-            Assert.AreEqual($"{enemy.Hero.Name} uses {enemy.Hero.Special.Name}", view.BannerText.text);
+            Assert.AreEqual(BattleView.UsesText(enemy.Hero.Name, enemy.Hero.Special.Name), view.BannerText.text);
             foreach (var pair in view.Figures)
                 Assert.AreEqual(pair.Key == target, pair.Value.TargetRing.activeSelf, pair.Key.ToString());
 
@@ -1193,7 +1203,7 @@ namespace HeroHQ.Tests
             Assert.IsTrue(view.Figures.Values.All(f => !f.TargetRing.activeSelf));
 
             view.ShowEnemyAction(enemy, new Choice(HeroHQ.Rules.Button.Ultimate, null));
-            Assert.AreEqual($"{enemy.Hero.Name} uses {enemy.Hero.Ultimate.Name}", view.BannerText.text);
+            Assert.AreEqual(BattleView.UsesText(enemy.Hero.Name, enemy.Hero.Ultimate.Name), view.BannerText.text);
             Assert.IsTrue(view.Figures.Values.All(f => !f.TargetRing.activeSelf), "nothing to aim at");
         }
 

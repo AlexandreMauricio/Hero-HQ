@@ -31,6 +31,13 @@ namespace HeroHQ.Screens
         public static readonly Color Green = new Color32(0x3B, 0xB2, 0x73, 0xFF);
         public static readonly Color LightBlue = new Color32(0x7F, 0xD3, 0xFF, 0xFF);
         internal static readonly Color Grey = new Color32(0x5A, 0x61, 0x70, 0xFF);
+
+        /// <summary>
+        /// A black shade's see-through value as a still gives it (drawn in screen colour) turned into the value that looks
+        /// the same here (B80): Unity blends in linear colour, so the still's 62 % reads lighter unless raised. Over any
+        /// field, still: c·(1 − a); here: c·(1 − a')^(1/2.2); equal when 1 − a' = (1 − a)^2.2.
+        /// </summary>
+        public static float FromStill(float alpha) => 1 - Mathf.Pow(1 - alpha, 2.2f);
         public static readonly Color Body = new Color32(0x26, 0x2C, 0x38, 0xFF);
         public static readonly Color Track = new Color32(0x10, 0x13, 0x1A, 0xFF);
         internal static readonly Color HealthColor = new Color32(0x8E, 0x9B, 0xB0, 0xFF);
@@ -1210,7 +1217,7 @@ namespace HeroHQ.Screens
                     ShowOffLook(e.Who.Hero.Cutin.Shout);
                     return OffLookSeconds;
                 case FightEventKind.TurnSkipped:
-                    ShowBanner($"{e.Who.Hero.Name} is stunned: turn skipped");
+                    ShowBanner(StunnedText(e.Who.Hero.Name));
                     return BannerSeconds;
                 case FightEventKind.ChargeChanged:
                     figure?.ShowCharge(playback.Charge(e.Who));
@@ -1342,9 +1349,14 @@ namespace HeroHQ.Screens
             var hero = actor.Hero;
             var skill = choice.Button == HeroHQ.Rules.Button.Basic ? hero.Basic
                       : choice.Button == HeroHQ.Rules.Button.Special ? hero.Special : hero.Ultimate;
-            ShowBanner($"{hero.Name} uses {skill.Name}");
+            ShowBanner(UsesText(hero.Name, skill.Name));
             if (choice.Target != null && figures.TryGetValue(choice.Target, out var figure)) figure.ShowTargeted(true);
         }
+
+        /// <summary>Banner wording (02 GDD 17.15, B71): a name joining two with "&amp;" takes the plural verb.</summary>
+        public static string UsesText(string name, string skill) => $"{name} {(Pair(name) ? "use" : "uses")} {skill}";
+        public static string StunnedText(string name) => $"{name} {(Pair(name) ? "are" : "is")} stunned: turn skipped";
+        static bool Pair(string name) => name.Contains(" & ");
 
         public void ClearAim()
         {

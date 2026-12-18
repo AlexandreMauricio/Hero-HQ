@@ -167,6 +167,7 @@ namespace HeroHQ.Tests
             {
                 var fallen = i == 2;
                 Assert.AreEqual(fallen ? ResultPanel.FallenFace : Color.white, faces[i].face.color, $"face {i}");
+                if (fallen) Assert.AreEqual(1f, faces[i].face.material.GetFloat("_Desat"), $"face {i} greyed, not only darkened (B82)");
             }
         }
 

@@ -347,7 +347,7 @@ namespace HeroHQ.Tests
                 Assert.IsNotNull(cutIn.HeroCamera.GetComponentInParent<UnityEngine.UI.Mask>(), id + ": cut on the band's bottom line");
                 Assert.AreEqual(data.Heroes[id].Cutin.Shout.Replace(" ", ""), string.Concat(cutIn.ShoutLines.Select(l => l.text)).Replace(" ", ""),
                                 id + ": the shout's lines say the shout");
-                if (id == "strix") Assert.AreEqual(new[] { "FROM", "ABOVE" }, cutIn.ShoutLines.Select(l => l.text), "as her layout sheet");
+                if (id == "strix") Assert.AreEqual(new[] { "FROM", "ABOVE!" }, cutIn.ShoutLines.Select(l => l.text), "as her layout sheet");
                 UnityEngine.Object.DestroyImmediate(cutIn.gameObject);
             }
         }
@@ -459,7 +459,7 @@ namespace HeroHQ.Tests
             var eyes = cutIn.HeroOffset.GetComponentsInChildren<UnityEngine.UI.Image>().Where(i => i.name == "Eye").ToList();
             Assert.AreEqual(2, eyes.Count);
             Assert.IsTrue(eyes.All(e => e.color == Hex("#ffd23f")), "in the glow colour");
-            Assert.AreEqual(new[] { "FROM", "ABOVE" }, cutIn.ShoutLines.Select(l => l.text), "her sheet's lines");
+            Assert.AreEqual(new[] { "FROM", "ABOVE!" }, cutIn.ShoutLines.Select(l => l.text), "her sheet's lines");
         }
 
         [Test]

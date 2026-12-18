@@ -245,7 +245,7 @@ namespace HeroHQ.Tests
         // under another leader, both sides of the screen, and each version against the crew ----------------------------
 
         static List<FightReport.LeaderResult> LeadersAll(int seeds = Seeds) =>
-            TargetTeams.Select(t => FightReport.LeaderCheck(data, t, "enemy_crew", seeds)).ToList();
+            TargetTeams.Select(t => FightReport.LeaderCheck(data, t, BattleScreen.EnemyCrews, seeds)).ToList();
 
         [Test]
         public void LeaderCheck_EachSquad_TriesEveryOtherHeroOfItsFiveAsLeader_NeverItsOwnTwice()
@@ -256,8 +256,8 @@ namespace HeroHQ.Tests
                 Assert.That(r.Others.Select(o => o.Leader), Is.EquivalentTo(r.Squad.Slots.Where(id => id != r.Squad.Leader)), r.Squad.Id);
                 foreach (var o in r.Others.Append(r.Own))
                 {
-                    Assert.AreEqual(Seeds, o.Seeds);
-                    Assert.That(o.CrewWins, Is.InRange(0, Seeds));
+                    Assert.AreEqual(Seeds * BattleScreen.EnemyCrews.Length, o.Seeds, "seeds per crew, three crews");
+                    Assert.That(o.CrewWins, Is.InRange(0, o.Seeds));
                     Assert.That(o.CrewStanding, Is.InRange(0.0, 5.0));
                     Assert.Greater(o.CrewTurns, 0);
                 }
@@ -292,7 +292,7 @@ namespace HeroHQ.Tests
         {
             var text = FightReport.Markdown(RunCrews(ReportSeeds)) + Environment.NewLine + FightReport.LeaderMarkdown(LeadersAll(ReportSeeds));
             foreach (var crew in BattleScreen.EnemyCrews) StringAssert.Contains("greek_strike vs " + crew + " (1000 fights)", text);
-            StringAssert.Contains("**Against the crew:** seeds 1–1000.", text);
+            StringAssert.Contains("**Against the crews:** each of the three rival crews (02 GDD 18.1) on seeds 1–1000, 3000 fights.", text);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FightReport.Path));
             File.WriteAllText(FightReport.Path, text);
             Assert.IsTrue(File.Exists(FightReport.Path));

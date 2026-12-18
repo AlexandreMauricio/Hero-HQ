@@ -44,7 +44,25 @@ namespace HeroHQ.Screens
         /// <summary>The still's extra dark towards the screen edges (up to +35 %), so the eye lands in the middle.</summary>
         public const float VignetteAlpha = 0.7f;
         public static readonly Color DefeatWord = new Color32(0xE4, 0xEC, 0xFF, 0xFF), DefeatGlow = new Color32(0xE6, 0x38, 0x46, 0xFF);
-        public static readonly Color FallenRing = new Color32(90, 96, 110, 255), FallenFace = new Color(0.25f, 0.25f, 0.25f, 1);
+        public static readonly Color FallenRing = new Color32(90, 96, 110, 255), FallenFace = new Color(0.6f, 0.6f, 0.6f, 1);
+
+        /// <summary>
+        /// A fallen face is greyed (UI Kit, Result screen; B82): its colour taken out by the FigureLook shader, then dimmed by
+        /// <see cref="FallenFace"/>. A tint alone only darkened it; skin and hair still read in colour. Null with no shader.
+        /// </summary>
+        public static Material Greyed
+        {
+            get
+            {
+                if (greyed == null && Shader.Find("HeroHQ/FigureLook") is Shader shader)
+                {
+                    greyed = new Material(shader) { name = "Face greyed" };
+                    greyed.SetFloat("_Desat", 1);
+                }
+                return greyed;
+            }
+        }
+        static Material greyed;
         public static readonly Color Muted = new Color32(0xA9, 0xBC, 0xE0, 0xFF);
 
         public Text Title { get; private set; }
@@ -251,6 +269,7 @@ namespace HeroHQ.Screens
                 circle.gameObject.AddComponent<Mask>().showMaskGraphic = true;
                 var face = BattleView.Panel("Picture", circle.transform, up ? Color.white : FallenFace, sprite);
                 face.enabled = sprite != null;
+                if (!up) face.material = Greyed;
                 if (sprite != null)
                 {
                     // cover the circle, top kept (the head never cut)

@@ -30,9 +30,9 @@
     "leader":   { "bonuses": [ { "stat": "crit_chance", "percent": 20, "who": { "class": "hunter" } } ] },
     "passive":  { "bonuses": [ { "stat": "crit_chance", "percent": 100, "if": { "test": "first_attack" } },
                                { "stat": "crit_chance", "percent": 5, "if": { "test": "per_ally_with", "trait": "outlaw" } } ] },
-    "cutin":    { "shout": "FROM ABOVE", "drawing": "strix",
+    "cutin":    { "shout": "FROM ABOVE!", "drawing": "strix",
                   "place": { "scale": 0.78, "hips": [800, 610], "hips_in_file": [449, 466],
-                             "shout_lines": ["FROM", "ABOVE"] } }
+                             "shout_lines": ["FROM", "ABOVE!"] } }
   },
   {
     "id": "kal", "name": "Kal & Talos", "short_name": "Kal", "class": "caster", "traits": ["outlaw", "greek", "tech"],
