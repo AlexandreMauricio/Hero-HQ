@@ -11,7 +11,7 @@ namespace HeroHQ.Screens
     /// <list type="bullet">
     /// <item><b>Idle breathe</b>: a slow, small squash from the feet (taller and a hair narrower, then back), every standing hero,
     /// each at its own phase so the team doesn't breathe in step.</item>
-    /// <item><b>Hit flash</b>: a white copy of the hero's shape over it, bright at once and fading.</item>
+    /// <item><b>Hit flash</b>: a hot red copy of the hero's shape over it, bright at once and fading.</item>
     /// <item><b>Ultimate wind-up</b>: a crouch (shorter and wider) with a gold glow over the shape, before the cut-in.</item>
     /// </list>
     /// The lunge and the recoil slide the whole hero (ring, plate, marks too) and are the <see cref="Mover.Nudge"/> of each
@@ -25,9 +25,9 @@ namespace HeroHQ.Screens
         public sealed class Timing
         {
             public float BreatheSeconds = 2.4f, BreatheSquash = 0.015f;
-            public float LungeSeconds = 0.5f, LungePixels = 60, LungeOutShare = 0.35f;
-            public float HitSeconds = 0.3f, RecoilPixels = 16, FlashAlpha = 0.85f;
-            public float WindUpSeconds = 0.3f, WindUpCrouch = 0.1f, WindUpGlow = 0.5f;
+            public float LungeSeconds = 0.5f, LungePixels = 80, LungeOutShare = 0.35f;
+            public float HitSeconds = 0.3f, RecoilPixels = 16, FlashAlpha = 0.7f;
+            public float WindUpSeconds = 0.3f, WindUpCrouch = 0.1f, WindUpGlow = 0.2f;
 
             /// <summary>The <c>anim_*</c> names of tuning.json over these defaults (a missing name keeps its default).</summary>
             public static Timing From(IReadOnlyDictionary<string, double> tuning)
@@ -59,6 +59,8 @@ namespace HeroHQ.Screens
         float age, phase;
         float flashAge = -1, windUpAge = -1;
         static readonly Color WindUpGold = new Color32(0xFF, 0xD2, 0x4A, 0xFF);
+        // The hit flash: a hot pale red, not white; white on the pale floor read as the hero fading out (card 84 round 1).
+        public static readonly Color HitRed = new Color32(0xFF, 0x6E, 0x64, 0xFF);
 
         /// <summary>Sets the box up: the overlay copies <paramref name="shape"/> (the picture, or the placeholder's box).</summary>
         public void Setup(Image overlayImage, float phaseSeconds)
@@ -70,7 +72,7 @@ namespace HeroHQ.Screens
             phase = phaseSeconds;
         }
 
-        /// <summary>The white flash of a hit, starting now.</summary>
+        /// <summary>The red flash of a hit, starting now.</summary>
         public void Flash() => flashAge = 0;
 
         /// <summary>The Ultimate's wind-up (crouch and glow), starting now; it lets go by itself when the lunge starts.</summary>
@@ -116,7 +118,7 @@ namespace HeroHQ.Screens
             }
 
             if (overlay == null) return;
-            var colour = flash >= glow ? Color.white : WindUpGold;
+            var colour = flash >= glow ? HitRed : WindUpGold;
             colour.a = Mathf.Max(flash, glow);
             overlay.color = colour;
             overlay.enabled = colour.a > 0.01f;

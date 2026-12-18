@@ -16,7 +16,7 @@
   "anim_breathe_seconds": 2.4,
   "anim_breathe_squash": 0.015,
   "anim_lunge_seconds": 0.5,
-  "anim_lunge_pixels": 60,
+  "anim_lunge_pixels": 80,
   "anim_lunge_out_share": 0.35,
   "anim_hit_seconds": 0.3,
   "anim_recoil_pixels": 16,

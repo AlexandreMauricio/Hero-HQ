@@ -687,7 +687,7 @@ namespace HeroHQ.Screens
             foreach (var part in Parts) MoverOf(part).Nudge(by, t.LungeSeconds, t.LungeOutShare);
         }
 
-        /// <summary>A hit lands: the white flash and a small push back, away from the middle.</summary>
+        /// <summary>A hit lands: the red flash and a small push back, away from the middle.</summary>
         public void Hit()
         {
             if (KnockedOut) return;

@@ -51,7 +51,7 @@ namespace HeroHQ.Tests
             var t = FigureMotion.Timing.From(data.Tuning);
             Assert.AreEqual(0.5f, t.LungeSeconds, 1e-4, "about 0.5 s from lunge to back in place");
             Assert.AreEqual(0.3f, t.WindUpSeconds, 1e-4, "about 0.3 s wind-up");
-            Assert.AreEqual(60, t.LungePixels, 1e-4);
+            Assert.AreEqual(80, t.LungePixels, 1e-4);
             Assert.AreEqual(0.5f, FigureMotion.Timing.From(new Dictionary<string, double>()).LungeSeconds, 1e-4, "a missing name keeps its default");
         }
 
@@ -88,7 +88,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void AHit_FlashesWhite_AndRecoilsAwayFromTheMiddle_ThenIsOver()
+        public void AHit_FlashesRed_AndRecoilsAwayFromTheMiddle_ThenIsOver()
         {
             var f = view.Figures[fight.Enemies[1]];
             var overlay = f.Root.Find("Overlay").GetComponent<UnityEngine.UI.Image>();
@@ -97,7 +97,7 @@ namespace HeroHQ.Tests
             Pass(f, 0.06f);
             Assert.IsTrue(overlay.enabled);
             Assert.Greater(overlay.color.a, 0.4f);
-            Assert.AreEqual(Color.white.r, overlay.color.r);
+            Assert.AreEqual(FigureMotion.HitRed.g, overlay.color.g, 1e-3, "the hit's red");
             Assert.Greater(f.Root.anchoredPosition.x, root0.x, "the rival is pushed right, away from the middle");
             Pass(f, FigureMotion.Tune.HitSeconds);
             Assert.IsFalse(overlay.enabled);
