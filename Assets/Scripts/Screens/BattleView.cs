@@ -302,9 +302,9 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// B92: where <paramref name="actor"/>'s lunge goes. Straight toward the middle, unless that would put its body over a
-        /// teammate it stands clear of now (a back-row hero lunging across the front-row one beside it): then the lunge tilts
-        /// up or down, 15 degrees at a time up to 45, through the gap between them, and only as a last resort is shortened.
+        /// B92: where <paramref name="actor"/>'s lunge goes. Along the floor toward the middle, never up or down (card 88: a tilt
+        /// read as a hop); when the full length would put its body over a teammate's head or plate it stands clear of now,
+        /// it is shortened, down to half of anim_lunge_pixels at least.
         /// Bodies are compared as their boxes (feet up, <see cref="HeroFigure.BodyShare"/> of the height wide).
         /// </summary>
         public Vector2 LungeBy(HeroFigure actor)
@@ -329,19 +329,22 @@ namespace HeroHQ.Screens
                 }
                 return worst;
             }
+            // B92 (card 88): along the floor only (a tilt read as a hop); shortened, never below half, when the full lunge
+            // would cover a teammate's head or plate.
             var best = new Vector2(toward * reach, 0);
             var bestCover = float.MaxValue;
-            foreach (var length in new[] { reach, reach * 0.6f, reach * 0.3f })
-                foreach (var degrees in new[] { 0, 15, -15, 30, -30, 45, -45 })
-                {
-                    var a = degrees * Mathf.Deg2Rad;
-                    var by = new Vector2(toward * Mathf.Cos(a), Mathf.Sin(a)) * length;
-                    var cover = Covered(by);
-                    if (cover <= LungeOverlapAllowed) return by;
-                    if (cover < bestCover) { best = by; bestCover = cover; }
-                }
+            foreach (var share in LungeShares)
+            {
+                var by = new Vector2(toward * reach * share, 0);
+                var cover = Covered(by);
+                if (cover <= LungeOverlapAllowed) return by;
+                if (cover < bestCover) { best = by; bestCover = cover; }
+            }
             return best;   // boxed in on every side: the way that covers least
         }
+
+        /// <summary>B92: the lunge lengths tried, as shares of anim_lunge_pixels (never below half).</summary>
+        public static readonly float[] LungeShares = { 1f, 0.85f, 0.7f, 0.6f, 0.5f };
 
         /// <summary>B92: how many square pixels of a teammate's body a lunge may newly cover (a fingertip, not a head).</summary>
         public const float LungeOverlapAllowed = 400;
@@ -1415,6 +1418,7 @@ namespace HeroHQ.Screens
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
             floater.rise = NumberRise;
+            floater.shrink = true;   // B93: never half see-through (the ink copies smear)
             LastNumber = label;
         }
 

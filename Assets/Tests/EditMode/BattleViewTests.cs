@@ -1059,6 +1059,7 @@ namespace HeroHQ.Tests
             view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: 197), playback, Beat);
             Assert.IsTrue(first == null, "the first 197 is gone");
             Assert.AreEqual(1, view.Field.GetComponentsInChildren<Floater>().Length, "one float on the field");
+            Assert.IsTrue(view.Field.GetComponentInChildren<Floater>().shrink, "B93: a float shrinks away, never half see-through");
         }
 
         [Test]
@@ -1396,6 +1397,8 @@ namespace HeroHQ.Tests
                 var by = view.LungeBy(f);
                 var toward = f.Who.Side == Side.Player ? 1 : -1;
                 Assert.Greater(by.x * toward, 0, $"{f.Who.Hero.Name} still lunges toward the middle");
+                Assert.AreEqual(0, by.y, $"{f.Who.Hero.Name} lunges along the floor (card 88: no hop)");
+                Assert.GreaterOrEqual(Mathf.Abs(by.x), FigureMotion.Tune.LungePixels / 2 - 0.01f, "never below half a lunge");
                 var straight = new Vector2(toward * FigureMotion.Tune.LungePixels, 0);
                 foreach (var m in view.Figures.Values.Where(m => m != f && m.Who.Side == f.Who.Side))
                 {
