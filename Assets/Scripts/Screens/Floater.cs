@@ -14,6 +14,8 @@ namespace HeroHQ.Screens
         public float seconds = 1f;
         public float rise;
         public bool fade = true;
+        /// <summary>B93: the share of its life a fading float stays at full strength.</summary>
+        public const float FadeFrom = 0.75f;
 
         float age;
         Vector2 start;
@@ -31,7 +33,8 @@ namespace HeroHQ.Screens
             age += Time.deltaTime;
             var t = seconds > 0 ? Mathf.Clamp01(age / seconds) : 1;
             rect.anchoredPosition = start + new Vector2(0, rise * t);
-            if (fade) group.alpha = 1 - t * t;       // stays readable most of the time, then goes quickly
+            // B93: fully readable for the first FadeFrom of its life, then gone quickly (a long slow fade left a smeared ghost).
+            if (fade) group.alpha = t < FadeFrom ? 1 : 1 - (t - FadeFrom) / (1 - FadeFrom);
             if (age >= seconds) Destroy(gameObject);
         }
     }

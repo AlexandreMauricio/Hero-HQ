@@ -678,12 +678,12 @@ namespace HeroHQ.Screens
 
         /// <summary>The attack lunge: the whole hero (ring, plate, marks too) out toward the middle and back, in
         /// <see cref="FigureMotion.Timing.LungeSeconds"/>; it springs out of a wind-up's crouch.</summary>
-        public void Lunge()
+        public void Lunge(Vector2? toward = null)
         {
             if (KnockedOut) return;
             var t = FigureMotion.Tune;
             Motion.Release();
-            var by = new Vector2(facing * t.LungePixels, 0);
+            var by = toward ?? new Vector2(facing * t.LungePixels, 0);   // B92: BattleView.LungeBy picks a way past teammates
             foreach (var part in Parts) MoverOf(part).Nudge(by, t.LungeSeconds, t.LungeOutShare);
         }
 
@@ -711,7 +711,7 @@ namespace HeroHQ.Screens
 
         /// <summary>17.15: the floor glow is this much bigger than the disc (the bloom outside the edge); its pulse's low;
         /// the pointer's size and its gap over the plate (room for the effect icons).</summary>
-        public const float FloorGlowGrow = 1.3f, FloorPulseLow = 0.75f, PointerRise = 62;
+        public const float FloorGlowGrow = 1.45f, FloorPulseLow = 0.85f, PointerRise = 62;
         public static readonly Vector2 PointerSize = new Vector2(60, 38);
 
         static Sprite floorGlow, pointerArrow;
@@ -723,7 +723,7 @@ namespace HeroHQ.Screens
         {
             if (floorGlow != null) return floorGlow;
             const int n = 256;
-            const float edge = 1 / FloorGlowGrow, band = 0.08f;
+            const float edge = 1 / FloorGlowGrow, band = 0.11f;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Acting floor" };
             var px = new Color32[n * n];
             for (var y = 0; y < n; y++)
@@ -731,9 +731,9 @@ namespace HeroHQ.Screens
                 {
                     var dx = (x + 0.5f) / n * 2 - 1; var dy = (y + 0.5f) / n * 2 - 1;
                     var d = Mathf.Sqrt(dx * dx + dy * dy);
-                    var fill = d < edge ? 0.5f + 0.4f * Mathf.Pow(d / edge, 2) : 0;
+                    var fill = d < edge ? 0.7f + 0.3f * Mathf.Pow(d / edge, 2) : 0;   // B94: a bright disc, not a faint line
                     var rim = Mathf.Exp(-Mathf.Pow((d - edge) / band, 2));                                 // the bright edge
-                    var bloom = d > edge ? 0.75f * Mathf.Pow(Mathf.Clamp01(1 - (d - edge) / (1 - edge)), 2) : 0;
+                    var bloom = d > edge ? 0.9f * Mathf.Pow(Mathf.Clamp01(1 - (d - edge) / (1 - edge)), 2) : 0;
                     var a = Mathf.Clamp01(Mathf.Max(fill, bloom) + rim);
                     var c = Color32.Lerp(GlowGold, GlowCore, Mathf.Exp(-Mathf.Pow((d - edge) / (band * 0.35f), 2)));
                     c.a = (byte)(255 * a);
@@ -778,7 +778,8 @@ namespace HeroHQ.Screens
         {
             var root = BattleView.NewRect(name, Root);
             root.Inset(0);
-            var steps = new[] { (12f, 0.05f), (9f, 0.08f), (6f, 0.22f), (4f, 0.35f), (2f, 0.5f) };
+            // B94: a thin rim light (about 5 px, brightest at the edge), not the old 12 px flat band.
+            var steps = new[] { (6f, 0.04f), (4.5f, 0.08f), (3f, 0.16f), (2f, 0.3f), (1f, 0.5f) };
             foreach (var (r, alpha) in steps)
                 for (var k = 0; k < SoftRimCopies; k++)
                 {

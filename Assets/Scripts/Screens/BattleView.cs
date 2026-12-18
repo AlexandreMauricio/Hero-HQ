@@ -58,6 +58,8 @@ namespace HeroHQ.Screens
             /// <summary>The hero's face crop where they have drawn art (hidden letters), else null (hero-card fast lane, <see cref="HeroFace"/>).</summary>
             public Image Face;
             public GameObject Strike;
+            /// <summary>B91: the NOW word and its tag (empty unless this is the first entry); hidden the moment the entry starts leaving.</summary>
+            public GameObject[] NowParts = new GameObject[0];
             /// <summary>P2b-03 (17.4): the white outline a hold on one of this hero's entries lights on all of them (a UI Outline effect on the frame, off until asked).</summary>
             public Outline LitOutline;
             public Hold Hold;
@@ -297,6 +299,58 @@ namespace HeroHQ.Screens
             var order = figures.Values.OrderByDescending(f => f.Rest.y).ToList();
             // Each hero's hit chip just under its own plate (17.14.1), so the pair goes far to near together.
             for (int i = 0; i < order.Count; i++) { order[i].Marks.SetSiblingIndex(2 * i); order[i].PlateRoot.SetSiblingIndex(2 * i + 1); }
+        }
+
+        /// <summary>
+        /// B92: where <paramref name="actor"/>'s lunge goes. Straight toward the middle, unless that would put its body over a
+        /// teammate it stands clear of now (a back-row hero lunging across the front-row one beside it): then the lunge tilts
+        /// up or down, 15 degrees at a time up to 45, through the gap between them, and only as a last resort is shortened.
+        /// Bodies are compared as their boxes (feet up, <see cref="HeroFigure.BodyShare"/> of the height wide).
+        /// </summary>
+        public Vector2 LungeBy(HeroFigure actor)
+        {
+            var reach = FigureMotion.Tune.LungePixels;
+            var toward = actor.Who.Side == Side.Player ? 1 : -1;
+            var mates = figures.Values.Where(f => f != actor && f.Who.Side == actor.Who.Side && !f.KnockedOut).ToList();
+            // A hero's body and plate (anchored space, y up from the feet).
+            Rect[] Boxes(HeroFigure f, Vector2 feet) => new[]
+            {
+                new Rect(feet.x - HeroFigure.BodyShare * f.Height / 2, feet.y, HeroFigure.BodyShare * f.Height, f.Height),
+                new Rect(feet.x - HeroFigure.PlateWidth / 2, feet.y + f.Height + HeroFigure.PlateGap, HeroFigure.PlateWidth, HeroFigure.PlateHeight),
+            };
+            float Cover(Rect[] mine, Rect[] theirs) => mine.Sum(m => theirs.Sum(t => Overlap(m, t)));
+            float Covered(Vector2 by)
+            {
+                var worst = 0f;
+                foreach (var m in mates)
+                {
+                    var them = Boxes(m, m.Rest);
+                    worst = Mathf.Max(worst, Cover(Boxes(actor, actor.Rest + by), them) - Cover(Boxes(actor, actor.Rest), them));
+                }
+                return worst;
+            }
+            var best = new Vector2(toward * reach, 0);
+            var bestCover = float.MaxValue;
+            foreach (var length in new[] { reach, reach * 0.6f, reach * 0.3f })
+                foreach (var degrees in new[] { 0, 15, -15, 30, -30, 45, -45 })
+                {
+                    var a = degrees * Mathf.Deg2Rad;
+                    var by = new Vector2(toward * Mathf.Cos(a), Mathf.Sin(a)) * length;
+                    var cover = Covered(by);
+                    if (cover <= LungeOverlapAllowed) return by;
+                    if (cover < bestCover) { best = by; bestCover = cover; }
+                }
+            return best;   // boxed in on every side: the way that covers least
+        }
+
+        /// <summary>B92: how many square pixels of a teammate's body a lunge may newly cover (a fingertip, not a head).</summary>
+        public const float LungeOverlapAllowed = 400;
+
+        static float Overlap(Rect a, Rect b)
+        {
+            var w = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+            var h = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+            return w > 0 && h > 0 ? w * h : 0;
         }
 
         /// <summary>The leaders' crowns (17.3.1): on the plate of the hero whose id leads their side.</summary>
@@ -1294,7 +1348,7 @@ namespace HeroHQ.Screens
 
         (float y, float scale) NumberPlace(HeroFigure figure, float width, float height)
         {
-            var feet = figure.Root.anchoredPosition;
+            var feet = figure.Rest;
             var floor = feet.y;
             var ceiling = Mathf.Min(feet.y + figure.Height + HeroFigure.PlateGap - NumberClear, -NumberClear);
             var blocked = new List<(float lo, float hi)>();
@@ -1352,7 +1406,7 @@ namespace HeroHQ.Screens
             rect.sizeDelta = new Vector2(NumberWidth, 220);
             // B42 (UI Kit *B42 float rule*): on the hit hero's body, a 20 px rise, never into the turn track (the field's
             // top is y 0). One float per hero: a new one ends the last, so two never stack into one smudge.
-            var feet = figure.Root.anchoredPosition;
+            var feet = figure.Rest;   // B93: the hero's own place, not wherever a lunge or recoil has carried it this frame
             var (start, scale) = NumberPlace(figure, label.preferredWidth, label.preferredHeight);
             rect.anchoredPosition = new Vector2(feet.x, start);
             rect.localScale = new Vector3(scale, scale, 1);
@@ -1491,6 +1545,8 @@ namespace HeroHQ.Screens
                 {
                     leaving.Rect.GetComponent<Image>().raycastTarget = false;   // not in the way of the new entries
                     leaving.Hold.enabled = false;
+                    // B91: only the new first entry says NOW, from the slide's first frame (the old one kept it for the 0.3 s it took to leave).
+                    foreach (var part in leaving.NowParts) part.SetActive(false);
                     var place = leaving.Rect.anchoredPosition;
                     var away = leaving == old[0] ? place - new Vector2(NowSize + EntryGap, 0) : place;
                     leaving.Rect.gameObject.AddComponent<Mover>().MoveTo(away, BarSlideSeconds, vanish: true);
@@ -1579,6 +1635,7 @@ namespace HeroHQ.Screens
                 over.preserveAspect = true;
             }
             else SideBadge(inside, mine, 24, new Vector2(18, -18));
+            var nowParts = new List<GameObject>();
             if (now)
             {
                 // B9: NOW on the entry's bottom edge, over the frame (D1e had put it inside the inset, where the mask cut it).
@@ -1591,7 +1648,9 @@ namespace HeroHQ.Screens
                     back.rectTransform.Band(size - 40, size, left: 16, right: 16);
                     tag.transform.SetAsLastSibling();
                     tag.color = Color.white;
+                    nowParts.Add(back.gameObject);
                 }
+                nowParts.Add(tag.gameObject);
                 tag.gameObject.AddComponent<Outline>().effectColor = Color.black;   // readable over the picture
                 NowTag = tag;
             }
@@ -1607,6 +1666,7 @@ namespace HeroHQ.Screens
             {
                 Who = who, Skipped = turn.Skipped, Now = now, Diamond = !mine, Dimmed = turn.Skipped,
                 Rect = rect, Initials = initials, Face = face, Strike = strike.gameObject, LitOutline = lit, Hold = hold,
+                NowParts = nowParts.ToArray(),
             };
         }
 

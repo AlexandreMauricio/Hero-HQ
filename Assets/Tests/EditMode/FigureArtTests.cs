@@ -300,11 +300,11 @@ namespace HeroHQ.Tests
                 Assert.AreSame(figure.Drawing.sprite, image.sprite, "the figure's own shape");
                 Assert.AreEqual(1f, image.material.GetFloat("_Fill"), "painted flat");
                 Assert.AreEqual((Color32)BattleView.Gold, (Color32)new Color(image.color.r, image.color.g, image.color.b, 1));
-                Assert.LessOrEqual(image.rectTransform.anchoredPosition.magnitude, 12.01f, "no copy reaches past 12 px");
+                Assert.LessOrEqual(image.rectTransform.anchoredPosition.magnitude, 6.01f, "B94: a thin rim, no copy past 6 px");
                 Assert.IsNull(image.GetComponent<Outline>(), "no stepped Outline effect");
             }
             var near = copies.Where(i => i.rectTransform.anchoredPosition.magnitude < 3).Max(i => i.color.a);
-            var far = copies.Where(i => i.rectTransform.anchoredPosition.magnitude > 11).Max(i => i.color.a);
+            var far = copies.Where(i => i.rectTransform.anchoredPosition.magnitude > 5).Max(i => i.color.a);
             Assert.Greater(near, far, "strong near, faint far: a glow, not a hard edge");
         }
 

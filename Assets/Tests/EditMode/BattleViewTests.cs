@@ -1372,6 +1372,43 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void B91_WhenTheBarSlides_OnlyTheNewFirstEntrySaysNow_FromTheFirstFrame()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var p = fight.Players;
+            var e = fight.Enemies;
+            view.ShowBar(new[] { Turn(p[0]), Turn(p[1]), Turn(e[0]), Turn(p[2]), Turn(e[1]) });
+            Finish(view.BarRow);
+            view.ShowBar(new[] { Turn(p[1]), Turn(e[0]), Turn(p[2]), Turn(e[1]), Turn(p[3]) });
+            var nows = view.BarRow.GetComponentsInChildren<UnityEngine.UI.Text>().Where(t => t.name == "NOW").ToList();
+            Assert.AreEqual(1, nows.Count, "mid-slide, one NOW on screen (the leaving entry's is hidden)");
+            Assert.IsTrue(nows[0].transform.IsChildOf(view.Bar[0].Rect));
+        }
+
+        [Test]
+        public void B92_ALunge_CoversNoMoreOfATeammate_ThanAStraightOne_AndClearsThemWhereItCan()
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var f in view.Figures.Values)
+            {
+                var by = view.LungeBy(f);
+                var toward = f.Who.Side == Side.Player ? 1 : -1;
+                Assert.Greater(by.x * toward, 0, $"{f.Who.Hero.Name} still lunges toward the middle");
+                var straight = new Vector2(toward * FigureMotion.Tune.LungePixels, 0);
+                foreach (var m in view.Figures.Values.Where(m => m != f && m.Who.Side == f.Who.Side))
+                {
+                    Rect Body(HeroFigure h, Vector2 feet) => new Rect(feet.x - HeroFigure.BodyShare * h.Height / 2, feet.y, HeroFigure.BodyShare * h.Height, h.Height);
+                    float Over(Rect a, Rect b) => Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
+                    var added = Over(Body(f, f.Rest + by), Body(m, m.Rest)) - Over(Body(f, f.Rest), Body(m, m.Rest));
+                    var straightAdded = Over(Body(f, f.Rest + straight), Body(m, m.Rest)) - Over(Body(f, f.Rest), Body(m, m.Rest));
+                    Assert.LessOrEqual(added, Mathf.Max(straightAdded, BattleView.LungeOverlapAllowed) + 1, $"{f.Who.Hero.Name}'s lunge over {m.Who.Hero.Name}");
+                }
+            }
+        }
+
+        [Test]
         public void TheBar_AKnockedOutHerosEntries_VanishWhereTheyStood_AndTheOthersCloseUp()
         {
             var fight = TestFight();
