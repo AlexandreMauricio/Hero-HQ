@@ -44,7 +44,7 @@ namespace HeroHQ.Screens
         /// <summary>The still's extra dark towards the screen edges (up to +35 %), so the eye lands in the middle.</summary>
         public const float VignetteAlpha = 0.7f;
         public static readonly Color DefeatWord = new Color32(0xE4, 0xEC, 0xFF, 0xFF), DefeatGlow = new Color32(0xE6, 0x38, 0x46, 0xFF);
-        public static readonly Color FallenRing = new Color32(90, 96, 110, 255), FallenFace = new Color(0.6f, 0.6f, 0.6f, 1);
+        public static readonly Color FallenRing = new Color32(90, 96, 110, 255), FallenFace = new Color(0.45f, 0.45f, 0.45f, 1);   // C70 still: dark grey (polish round 1: 0.6 read too light)
 
         /// <summary>
         /// A fallen face is greyed (UI Kit, Result screen; B82): its colour taken out by the FigureLook shader, then dimmed by
