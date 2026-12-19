@@ -537,7 +537,7 @@ namespace HeroHQ.Screens
             }
             else BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(6);
             StartTitle = BattleView.Label("Title", rect, "Start fight", StartSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
-            Heading(StartTitle, 3);   // only shows while the button is off: the still's pale blue shade and ink edge
+            Heading(StartTitle, 2);   // only shows while the button is off: the still's pale blue shade and ink edge
             StartTitle.rectTransform.Band(17, 97, 6, 6);
             StartText = BattleView.Label("Label", rect, "", StartSize, Color.white, TextAnchor.MiddleCenter);
             BattleView.Lettering(StartText);

@@ -197,7 +197,7 @@ namespace HeroHQ.Screens
 
             var (quit, _, quitText) = Choice(Box, "Quit fight", actionWidth, ActionHeight, 56, "v3_btn_red", BattleView.Red);
             quitText.gameObject.AddComponent<TitleFill>();   // the still's pale blue shade; before the outline, which keeps its own colour
-            BattleView.InkEdge(quitText, 3);
+            BattleView.InkEdge(quitText, 2);
             quit.onClick.AddListener(() => QuitTapped?.Invoke());
             QuitButton = quit;
             QuitText = quitText;
