@@ -140,6 +140,13 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void TheGameMixesAt48000_AsTheFilesAre()   // OWNER 2026-12-19; left to itself Unity took 24,000 on Android, which dulls the high sounds
+        {
+            StringAssert.Contains("m_SampleRate: 48000", System.IO.File.ReadAllText("ProjectSettings/AudioManager.asset"));
+            foreach (var clip in screen.sounds) Assert.AreEqual(48000, clip.frequency, clip.name);
+        }
+
+        [Test]
         public void TheSourcesAndLicences_AreBesideTheSounds()
         {
             StringAssert.Contains("Battle Theme A", System.IO.File.ReadAllText(BattleSceneBuilder.AudioFolder + "/CREDITS.md"));
