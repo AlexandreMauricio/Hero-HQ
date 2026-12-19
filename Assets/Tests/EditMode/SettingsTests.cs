@@ -429,6 +429,7 @@ namespace HeroHQ.Tests
 
             // B115: white words carry the title's pale blue shade, the chosen one stays gold.
             Assert.IsTrue(panel.Title.GetComponent<TitleFill>().enabled);
+            Assert.IsTrue(panel.QuitText.GetComponent<TitleFill>().enabled, "QUIT FIGHT, as its still");
             foreach (CutInSetting setting in System.Enum.GetValues(typeof(CutInSetting)))
             {
                 panel.ShowChoice(setting);

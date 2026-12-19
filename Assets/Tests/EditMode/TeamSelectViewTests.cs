@@ -1010,5 +1010,88 @@ namespace HeroHQ.Tests
             Assert.IsNotNull(View.Frame.Find("Hint bar/Band"));
             Assert.IsNotNull(View.BackButton, "B40: the still's back button");
         }
+
+        // The drawn letters' lowest and highest y, measured in a box's own space (0 = its middle).
+        static (float low, float high) Ink(Text text, RectTransform box)
+        {
+            text.cachedTextGenerator.Populate(text.text, text.GetGenerationSettings(text.rectTransform.rect.size));
+            var ys = text.cachedTextGenerator.verts.Select(v => box.InverseTransformPoint(text.transform.TransformPoint(v.position / text.pixelsPerUnit)).y - box.rect.center.y).ToArray();
+            return (ys.Min(), ys.Max());
+        }
+
+        static void AssertCentred(Text text, RectTransform box, float within)
+        {
+            var (low, high) = Ink(text, box);
+            Assert.AreEqual(0, (low + high) / 2, within, $"{text.text.Split('\n')[0]}: {low} to {high} in {box.rect.height}");
+            Assert.Less(high - low, box.rect.height, text.text);
+        }
+
+        // B116, B117: words sit in the middle of their pill, tag and band; "Pick n more" keeps clear of the button's drawn rim.
+        [TestCase(1920f)]
+        [TestCase(2340f)]
+        public void WordsInSnugBoxes_AreCentred_AndClearOfTheRim(float width)
+        {
+            ((RectTransform)View.Root.GetComponentInParent<Canvas>().transform).sizeDelta = new Vector2(width, 1080);
+            Canvas.ForceUpdateCanvases();
+            var button = (RectTransform)View.StartButton.transform;
+            var title = Ink(View.StartTitle, button);
+            var pick = Ink(View.StartText, button);
+            const float rim = TeamSelectView.StartHeight / 2 - 22;   // 14 px of empty edge and the 8 px rim
+            Assert.Greater(pick.low, -rim + 5, "below Pick 5 more");
+            Assert.Less(title.high, rim - 6, "above START FIGHT");
+            Assert.Greater(title.low, pick.high + 6, "between the two lines");
+            AssertCentred(View.Hint, (RectTransform)View.Hint.transform.parent, 2);
+
+            PlaceGreekStrike();
+            Canvas.ForceUpdateCanvases();
+            foreach (var row in View.Rows.Where(r => r.State.text != ""))
+            {
+                var chip = (RectTransform)row.Rect.Find("Chip");
+                AssertCentred(row.State, chip, 1.5f);
+                Assert.AreEqual(chip.position.x, row.State.rectTransform.position.x, 0.01f, "the same middle sideways");
+            }
+            foreach (var slot in View.Slots.Values.Where(x => x.Count != null))
+                AssertCentred(slot.Count, (RectTransform)slot.Count.transform.parent, 1.5f);
+        }
+
+        // B118: the label font is already extra bold; Unity's made-up bold on top smears it.
+        [Test]
+        public void NoWordOnTeamSelect_IsThickenedByCode()
+        {
+            void Check() { foreach (var text in View.Root.GetComponentsInChildren<Text>(true)) Assert.AreEqual(FontStyle.Normal, text.fontStyle, text.name + ": " + text.text); }
+            Check();
+            PlaceGreekStrike();
+            Check();
+        }
+
+        // B116: no square tint behind a row's cut-corner frame; a lit row gets a cut-corner rim.
+        [Test]
+        public void ASynergyRow_ShowsOnlyItsFrame_AndALitOneItsRim()
+        {
+            PlaceGreekStrike();
+            foreach (var row in View.Rows) Assert.AreEqual(0, row.Back.color.a, row.Title.text);
+            View.TapRow(0);
+            Assert.AreEqual(0, View.Rows[0].Back.color.a, "lit");
+            Assert.IsNotNull(View.Rows[0].Rect.Find("Lit"));
+            Assert.IsNull(View.Rows[1].Rect.Find("Lit"));
+        }
+
+        // B119: the gold frame is drawn over the leader's face, which reaches under it on every side.
+        [Test]
+        public void TheLeadersFace_ReachesUnderItsGoldFrame_ForEveryHero()
+        {
+            foreach (var hero in Real().Heroes.Keys)
+            {
+                View.TapRoster(hero);
+                View.TapSlot("F1");
+                var face = (RectTransform)View.LeaderSpot.Find("Face");
+                var card = View.LeaderSpot.Find("Card");
+                Assert.Greater(card.GetSiblingIndex(), face.GetSiblingIndex(), "the frame on top");
+                Assert.IsNotNull(face.Find("Face/Picture"), hero + ": a picture");
+                Assert.AreEqual(TeamSelectView.SpotSize - 2 * TeamSelectView.SpotRim, face.rect.height, 0.01f);
+                Assert.AreEqual(Picker.Leader, hero);
+                View.TapRemove("F1");
+            }
+        }
     }
 }

@@ -57,9 +57,9 @@ namespace HeroHQ.Screens
         public const float SlotWidth = 155, SlotHeight = 230, SlotGap = 10, LabelHeight = 44, TabWidth = 260, FaceHeight = 182, BandHeight = 44;
         public const float FrontLabelTop = 0, FrontTop = 230 - Top, CloserTop = 468 - Top, CloserHeight = 40, BackLabelTop = 516 - Top, BackTop = 568 - Top;
         /// <summary>Bottom band: the hint bar x 90–1250, y 960–1040 (two lines at 32); Start fight x 1270–1830, y 900–1056.</summary>
-        public const float HintX = 90, HintTop = 950, HintWidth = 1160, HintHeight = 96, HintLeft = 72, HintRight = 24;   // two 32 px lines of the label face with the band's rim clear
-        /// <summary>A card's frame, its glow's halo, and how far a lifted card rises.</summary>
-        public const float FrameWidth = 8, Halo = 10, Lift = 10;
+        public const float HintX = 90, HintTop = 950, HintWidth = 1160, HintHeight = 96, HintLeft = 72, HintRight = 24, HintLift = 5;   // two 32 px lines of the label face with the band's rim clear
+        /// <summary>A card's frame, its glow's halo, and how far a lifted card rises. SpotRim: the gold card's rim round the leader's face.</summary>
+        public const float FrameWidth = 8, SpotRim = 6, Halo = 10, Lift = 10;
         /// <summary>The roster's old class icon size (ClassBadge's default) and the empty square's "+".</summary>
         public const float ClassIcon = 28, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
@@ -299,11 +299,14 @@ namespace HeroHQ.Screens
             var ghostFrame = BattleView.Panel("Frame", Ghost, BattleView.Gold);
             BattleView.Panel("Inside", ghostFrame.rectTransform, BattleView.Body).rectTransform.Inset(4);
             ghostText = BattleView.Label("Name", Ghost, "", TagTextSize, Color.white, TextAnchor.MiddleCenter);
-            ghostText.fontStyle = FontStyle.Bold;
             Ghost.gameObject.SetActive(false);
 
             Root.SetActive(false);
         }
+
+        /// <summary>B116: the label face's capitals sit 2 px low in their line at 32–36 px; a word centred in a snug box goes up by that.</summary>
+        const float CapsLift = 2;
+        static void Raise(Text text, float up) => text.rectTransform.anchoredPosition += new Vector2(0, up);
 
         // A fixed-size box at (x, y) down from its parent's top-left corner.
         static RectTransform Box(string name, Transform parent, float x, float y, float width, float height)
@@ -404,6 +407,7 @@ namespace HeroHQ.Screens
             Hint.rectTransform.offsetMax = new Vector2(-HintRight, 0);
             Hint.horizontalOverflow = HorizontalWrapMode.Wrap;
             Hint.lineSpacing = 0.9f;
+            Raise(Hint, HintLift);   // B117: the second line's tails clear of the rim
         }
 
         Text Tab(string name, float y, string words)
@@ -428,19 +432,16 @@ namespace HeroHQ.Screens
             var spotFrame = LeaderSpot.gameObject.AddComponent<Image>();
             spotFrame.color = BattleView.Gold;
             if (BattleView.Ui("card_gold") != null)
-            {
-                spotFrame.color = Color.clear;   // takes the tap; the gold card is drawn under the face (D1d)
-                BattleView.Kit("Card", LeaderSpot, "card_gold", 8, BattleView.Gold);
-            }
+                spotFrame.color = Color.clear;   // takes the tap; the gold card is drawn over the face (B119)
             LeaderSpotButton = MakeButton(LeaderSpot.gameObject, spotFrame);
             LeaderSpotButton.onClick.AddListener(TapLeaderSpot);
             spotFace = BattleView.NewRect("Face", LeaderSpot);
-            spotFace.Inset(FrameWidth);
+            spotFace.Inset(SpotRim);
+            if (BattleView.Ui("card_gold") != null) BattleView.Kit("Card", LeaderSpot, "card_gold", 8, BattleView.Gold);   // B119: over the face, so its cut corners trim the picture's square ones
 
             // L1 is 420 wide: the name, then the LEADER tag under it, beside the face (no room for both on one line).
             const float textX = SkillMargin + SpotSize + SkillMargin;
             LeaderName = BattleView.Label("Name", LeaderPanel, "", LineSize, Color.white, TextAnchor.MiddleLeft);
-            LeaderName.fontStyle = FontStyle.Bold;
             LeaderName.rectTransform.Band(SpotTop - 4, SpotTop + 44, left: textX, right: SkillMargin);
 
             LeaderTag = Box("LEADER tag", LeaderPanel, textX, SpotTop + 46, 150, 44);   // B40: the still's slanted gold tag
@@ -536,11 +537,9 @@ namespace HeroHQ.Screens
             }
             else BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(6);
             StartTitle = BattleView.Label("Title", rect, "Start fight", StartSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
-            StartTitle.fontStyle = FontStyle.Bold;
             BattleView.Lettering(StartTitle);
-            StartTitle.rectTransform.Band(12, 92, 6, 6);
+            StartTitle.rectTransform.Band(17, 97, 6, 6);
             StartText = BattleView.Label("Label", rect, "", StartSize, Color.white, TextAnchor.MiddleCenter);
-            StartText.fontStyle = FontStyle.Bold;
             BattleView.Lettering(StartText);
         }
 
@@ -678,7 +677,7 @@ namespace HeroHQ.Screens
             var icon = kit && hero.Class != null ? BattleView.Ui("class_" + hero.Class.ToLowerInvariant()) : null;
             if (icon != null) { BattleView.Panel("Icon", badge, Color.white, icon).rectTransform.Inset(3); return badge; }   // D1d: badge + class icon
             var letter = string.IsNullOrEmpty(hero.Class) ? "?" : hero.Class.Substring(0, 1).ToUpperInvariant();
-            BattleView.Label("Letter", badge, letter, 20, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+            BattleView.Label("Letter", badge, letter, 20, Color.white, TextAnchor.MiddleCenter);
             return badge;
         }
 
@@ -741,8 +740,7 @@ namespace HeroHQ.Screens
                 BattleView.Panel("Picture", face.rectTransform, Color.white, size.x > 0 && size.y > 0 ? CoverCrop(picture, size.x / size.y) : picture);
                 return face;
             }
-            var letters = BattleView.Label("Initials", face.rectTransform, BattleView.Initials(hero.Name), letterSize, Color.white, TextAnchor.MiddleCenter);
-            letters.fontStyle = FontStyle.Bold;
+            BattleView.Label("Initials", face.rectTransform, BattleView.Initials(hero.Name), letterSize, Color.white, TextAnchor.MiddleCenter);
             return face;
         }
 
@@ -815,7 +813,7 @@ namespace HeroHQ.Screens
             if (Picker.CanStart) BattleView.Lettering(StartText);
             else if (BattleView.LabelFont != null) StartText.font = BattleView.LabelFont;
             if (Picker.CanStart) StartText.rectTransform.Inset(0);
-            else StartText.rectTransform.Band(92, StartHeight - 12, 6, 6);
+            else StartText.rectTransform.Band(82, 134, 6, 6);   // B117: even margins; the drawn button ends 14 px inside its box
             StartText.color = Picker.CanStart ? Color.white : BattleView.MissGrey;
             StartFrame.color = Picker.CanStart ? BattleView.Green : BattleView.Grey;
             if (BattleView.Ui("btn_main") != null)
@@ -863,7 +861,6 @@ namespace HeroHQ.Screens
                     BattleView.Panel("Crest", crest, new Color(1, 1, 1, 0.9f), BattleView.Ui("crest")).preserveAspect = true;
                 }
                 slot.EmptyName = BattleView.Label("Square", slot.Content, slot.Square, TagTextSize, BattleView.LightBlue, TextAnchor.MiddleCenter);
-                slot.EmptyName.fontStyle = FontStyle.Bold;
                 if (BattleView.Ui("square_plate") != null)
                 {
                     // B5: the name sits on square_empty's own foot plate (y 182-222), #aabade.
@@ -900,7 +897,6 @@ namespace HeroHQ.Screens
             if (plate) band.Band(PlateTop - 2, PlateBottom, FrameWidth, FrameWidth);
             else band.Band(FaceHeight, SlotHeight - FrameWidth, FrameWidth, FrameWidth);
             slot.Name = BattleView.Label("Name", band, def.ShortName, TagTextSize, Color.white, TextAnchor.MiddleCenter);
-            slot.Name.fontStyle = FontStyle.Bold;
 
             slot.ClassLetter = ClassBadge(slot.Content, def, 10, 10, BattleView.Body, SquareBadge).GetComponentInChildren<Text>();
 
@@ -916,7 +912,7 @@ namespace HeroHQ.Screens
             if (BattleView.Ui("ts_remove") == null)
             {
                 slot.RemoveMark.sprite = BattleView.Rounded;
-                BattleView.Label("x", markBox, "x", TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+                BattleView.Label("x", markBox, "x", TagTextSize, Color.white, TextAnchor.MiddleCenter);
             }
 
             // The shield under the class icon (covered back heroes only); the green "BONUS n" strip across the face's bottom, none at 0 (T1).
@@ -940,6 +936,7 @@ namespace HeroHQ.Screens
                     strip = Box("Bonus tag", slot.Content, (SlotWidth - BonusWidth) / 2, BonusTop, BonusWidth, BonusHeight);
                     slot.CountBack = BattleView.Kit("Bonus strip", strip, "tag_bonus", 4, BattleView.Green);
                     slot.Count = BattleView.Label("Bonus", strip, "BONUS " + count, TagTextSize, Color.white, TextAnchor.MiddleCenter);
+                    Raise(slot.Count, CapsLift);
                     var edge = slot.Count.gameObject.AddComponent<Outline>();
                     edge.effectColor = new Color32(0x0E, 0x3A, 0x1E, 0xFF);
                     edge.effectDistance = new Vector2(2, -2);
@@ -955,7 +952,6 @@ namespace HeroHQ.Screens
                     strip.anchoredPosition = new Vector2(FrameWidth, -FaceHeight);
                     slot.Count = BattleView.Label("Bonus", strip, "BONUS " + count, TagTextSize, Color.white, TextAnchor.MiddleCenter);
                 }
-                slot.Count.fontStyle = FontStyle.Bold;
             }
 
             // B31 / B36: the leader badge (gold rim, rendered crown) centred inside the top edge, y 8-50; a marker, not a button (Q7).
@@ -1034,7 +1030,6 @@ namespace HeroHQ.Screens
             {
                 var empty = BattleView.Panel("Empty", spotFace, BattleView.Body);   // dark inside the gold frame, so the spot reads as a slot
                 var plus = BattleView.Label("Plus", empty.rectTransform, "+", (int)PlusSize, BattleView.Gold, TextAnchor.MiddleCenter);
-                plus.fontStyle = FontStyle.Bold;
                 if (BattleView.Ui("crest_leader") != null)
                 {
                     plus.color = Color.clear;   // L2 (g2): the crown crest takes the plus's place
@@ -1098,7 +1093,13 @@ namespace HeroHQ.Screens
                 back.color = LitRow == i ? new Color(1, 1, 1, 0.12f) : new Color(1, 1, 1, 0.04f);
                 var button = MakeButton(rect.gameObject, back);
                 button.onClick.AddListener(() => TapRow(index));
-                if (BattleView.Ui("row_frame") != null) BattleView.Kit("Row frame", rect, "row_frame", 0, Color.clear);   // D1d: the row is a well
+                if (BattleView.Ui("row_frame") != null)
+                {
+                    // D1d: the row is a well. B116: no square tint behind it; a lit row gets the card's bright cut-corner rim round it.
+                    back.color = Color.clear;
+                    if (LitRow == i) BattleView.Kit("Lit", rect, "card", 7, Color.clear);
+                    BattleView.Kit("Row frame", rect, "row_frame", 0, Color.clear);
+                }
 
                 // The tag's symbol (its first letter on a blue disc; the crown on the leader's row), the title, ACTIVE or INACTIVE.
                 var crownRow = s.Tag == null && s.State != SynergyState.None;
@@ -1109,7 +1110,7 @@ namespace HeroHQ.Screens
                 symbol.sizeDelta = new Vector2(TagSymbol, TagSymbol);
                 symbol.anchoredPosition = new Vector2(RowPad + 4, -(top + (RowLead - TagSymbol) / 2));   // centred on the title line
                 if (s.Tag != null)
-                    BattleView.Label("Letter", symbol, s.Tag.Substring(0, 1).ToUpperInvariant(), TagTextSize, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+                    Raise(BattleView.Label("Letter", symbol, s.Tag.Substring(0, 1).ToUpperInvariant(), TagTextSize, Color.white, TextAnchor.MiddleCenter), CapsLift);
 
                 // Team select fixes: "Tag · Hero" at 36 when it fits beside the chip, else the tag word alone ("Leader",
                 // "Greek"), never the hero alone; the chip always on the title line.
@@ -1129,6 +1130,8 @@ namespace HeroHQ.Screens
                 if (title.preferredWidth > room && dot > 0) title.text = s.Title.Substring(0, dot);
                 if (title.preferredWidth > room) title.fontSize = TagTextSize;
                 title.rectTransform.Band(top, top + RowLead, left: titleX, right: titleRight);
+                Raise(title, CapsLift);
+                Raise(state, CapsLift);
                 var titleHeight = RowLead;
                 var chip = s.State == SynergyState.Active ? "chip_green" : s.State == SynergyState.Inactive ? "chip_grey" : null;
                 if (chip != null && BattleView.Ui(chip) != null)
@@ -1138,6 +1141,7 @@ namespace HeroHQ.Screens
                     chipBack.Band(top, top + RowLead, left: RowWidth - chipWidth - Pad + 4, right: Pad - 4);
                     chipBack.SetSiblingIndex(state.transform.GetSiblingIndex());
                     state.alignment = TextAnchor.MiddleCenter;
+                    state.rectTransform.anchoredPosition += new Vector2(4, 0);   // B116: the chip's own middle
                     if (s.State == SynergyState.Active) state.color = Color.white;
                 }
 

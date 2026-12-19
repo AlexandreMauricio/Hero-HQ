@@ -199,6 +199,7 @@ namespace HeroHQ.Screens
             ResumeText = resumeText;
 
             var (quit, _, quitText) = Choice(Box, "Quit fight", actionWidth, ActionHeight, 56, "v3_btn_red", BattleView.Red);
+            quitText.gameObject.AddComponent<TitleFill>();   // the still's pale blue shade; before the outline, which keeps its own colour
             quitText.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);
             quit.onClick.AddListener(() => QuitTapped?.Invoke());
             QuitButton = quit;
