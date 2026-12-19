@@ -20,6 +20,8 @@ namespace HeroHQ.Screens
         /// <summary>Draws the charging button at a charge of 0–1; draws the ready button.</summary>
         public Action<float> DrawCharge;
         public Action DrawReady;
+        /// <summary>The fill starts, its wait for the rail over: the charge sound plays with it (93.5).</summary>
+        public Action Started;
 
         float from, age;
         bool full;
@@ -50,6 +52,7 @@ namespace HeroHQ.Screens
         public void Advance(float passed)
         {
             if (!enabled) return;
+            if (age < 0 && age + passed >= 0) Started?.Invoke();
             age += passed;
             if (age < FillSeconds)
             {

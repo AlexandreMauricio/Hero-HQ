@@ -232,6 +232,9 @@ namespace HeroHQ.Screens
         /// <summary>The finger lifted after a hold.</summary>
         public Action HoldEnded;
 
+        /// <summary>For the sounds: a hero landed on a square; any other tap that did something.</summary>
+        public Action Placed, Tapped;
+
         /// <summary>The hero being dragged, or null.</summary>
         public string Dragging { get; private set; }
 
@@ -1233,7 +1236,7 @@ namespace HeroHQ.Screens
         public void TapRoster(string hero)
         {
             ClearLit();
-            Picker.TapRoster(hero);
+            if (Picker.TapRoster(hero)) Tapped?.Invoke();
             Redraw();
         }
 
@@ -1241,7 +1244,8 @@ namespace HeroHQ.Screens
         public void TapSlot(string square)
         {
             ClearLit();
-            Picker.TapSquare(square);
+            var before = Picker.Saved();
+            if (Picker.TapSquare(square)) (Picker.Saved() == before ? Tapped : Placed)?.Invoke();   // the same team: picked up or let go
             Redraw();
         }
 
@@ -1249,14 +1253,14 @@ namespace HeroHQ.Screens
         public void TapLeaderSpot()
         {
             ClearLit();
-            Picker.MakeLeader(Picker.Held);
+            if (Picker.MakeLeader(Picker.Held)) Tapped?.Invoke();
             Redraw();
         }
 
         public void TapRemove(string square)
         {
             ClearLit();
-            Picker.Remove(square);
+            if (Picker.Remove(square)) Tapped?.Invoke();
             Redraw();
         }
 
@@ -1264,6 +1268,7 @@ namespace HeroHQ.Screens
         public void TapRow(int index)
         {
             if (index < 0 || index >= rows.Count) return;
+            Tapped?.Invoke();
             var same = LitRow == index;
             ClearLit();
             if (!same)
@@ -1335,7 +1340,7 @@ namespace HeroHQ.Screens
             EndDrag();
             if (hero == null) return;
             ClearLit();
-            Picker.Drop(hero, square);   // null square: just lets go (TeamPicker.Drop)
+            if (Picker.Drop(hero, square)) Placed?.Invoke();   // null square: just lets go (TeamPicker.Drop)
             Redraw();
         }
 
@@ -1345,7 +1350,8 @@ namespace HeroHQ.Screens
             EndDrag();
             if (hero == null) return;
             ClearLit();
-            if (!Picker.MakeLeader(hero)) Picker.Drop(hero, null);   // ignored: the hand is just emptied
+            if (Picker.MakeLeader(hero)) Tapped?.Invoke();
+            else Picker.Drop(hero, null);   // ignored: the hand is just emptied
             Redraw();
         }
 

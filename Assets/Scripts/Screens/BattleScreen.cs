@@ -57,6 +57,11 @@ namespace HeroHQ.Screens
         /// <summary>Plain Barlow for the rail's hint sentence (B20).</summary>
         public Font sentenceFont;
 
+        [Tooltip("Every sound and both music loops in Assets/Audio (set by BattleSceneBuilder; 01 Vision Sound and music).")]
+        public AudioClip[] sounds;
+        [Tooltip("Their levels and cue times, Assets/Data/sound.json (set by BattleSceneBuilder). Empty = a silent game.")]
+        public TextAsset sound;
+
         /// <summary>
         /// The cut-in setting (02 GDD 17.8), kept between runs in PlayerPrefs (a small built-in store of named values that
         /// survives closing the game; 03 Architecture 8.5). <i>First time full, then short</i> until somebody changes it;
@@ -99,6 +104,11 @@ namespace HeroHQ.Screens
         /// <summary>The six files, loaded by <c>Start</c>. Public to set so a test can start fights without the scene.</summary>
         public GameData Data { get; set; }
         public BattleView View { get; private set; }
+        /// <summary>The sound: effects, music, and what each moment of a fight plays. Null without <see cref="sound"/> (most tests).</summary>
+        public EffectsPlayer SoundEffects { get; private set; }
+        public MusicPlayer Music { get; private set; }
+        public FightSounds FightSounds { get; private set; }
+        SoundData soundData;
         /// <summary>Team select's view (P2b-11), over the battle while you pick.</summary>
         public TeamSelectView TeamSelect { get; private set; }
         /// <summary>Your five as placed on team select: made empty the first time and kept until the game closes (Q13; 03 8.5).</summary>
@@ -122,6 +132,10 @@ namespace HeroHQ.Screens
             // which Unity shows in the Console.
             Data = GameData.Load(heroes.text, classes.text, traits.text, tuning.text, teams.text, board.text);
             BuildView();
+            if (Music != null) Music.Silent = OtherAppPlays();
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+            DebugStart.LogSounds(this);
+#endif
             StartCoroutine(Run());
         }
 
@@ -150,11 +164,74 @@ namespace HeroHQ.Screens
             View.Settings.QuitTapped = QuitFight;
             View.Settings.CutInChosen = ChooseCutIn;
 
+            if (sound != null) BuildSound();
+            View.UltimateFills = () => SoundEffects?.Play(SoundData.UltimateFills);
+
             TeamSelect = new TeamSelectView { FaceFor = FaceOf };
             TeamSelect.Build(View.SafeArea, View.Card.Root.transform);
             TeamSelect.StartTapped = StartFight;
             TeamSelect.HeroHeld = HoldTeamHero;
             TeamSelect.HoldEnded = EndHold;
+            TeamSelect.Placed = () => SoundEffects?.Play(SoundData.PlaceHero);
+            TeamSelect.Tapped = PlayTap;
+        }
+
+        // ---- sound (01 Vision Sound and music; 03 Architecture 12) ---------------------------------------------------------
+
+        public const string MusicVolumeKey = "music_volume", EffectsVolumeKey = "effects_volume";
+
+        void BuildSound()
+        {
+            soundData = SoundData.Load(sound.text);
+            var box = new GameObject("Sound");
+            box.transform.SetParent(transform, false);
+            SoundEffects = new EffectsPlayer(box, soundData, sounds);
+            Music = new MusicPlayer(box, soundData, sounds);
+            FightSounds = new FightSounds(SoundEffects, soundData);
+            SoundEffects.Volume = PlayerPrefs.GetInt(EffectsVolumeKey, (int)soundData["start_effects"]) / 100f;
+            Music.Volume = PlayerPrefs.GetInt(MusicVolumeKey, (int)soundData["start_music"]) / 100f;
+        }
+
+        void PlayTap() => SoundEffects?.Play(SoundData.Tap);
+
+        void PlayMusic(string loop, string fade)
+        {
+            if (Music != null) Music.Play(loop, soundData[fade]);
+        }
+
+        /// <summary>One frame of sound. Real seconds, not the game's: the settings panel's pause stops neither the music nor the panel's own sounds.</summary>
+        public void StepSound(float seconds)
+        {
+            if (SoundEffects == null) return;
+            FightSounds.Step();
+            SoundEffects.Step(seconds);
+            Music.Step(seconds);
+        }
+
+        // A call, or leaving the game: Unity stops the game, and all sound waits where it is.
+        void OnApplicationPause(bool paused)
+        {
+            AudioListener.pause = paused;
+            if (!paused && Music != null) Music.Silent = OtherAppPlays();
+        }
+
+        // Another app's music keeps playing and ours stays silent (OWNER 2026-12-19). Android only says whether anything plays,
+        // ours included, so our own output stops for the moment of asking. Asked at the start and on every return to the game.
+        static bool OtherAppPlays()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            AudioSettings.Mobile.StopAudioOutput();
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var audio = activity.Call<AndroidJavaObject>("getSystemService", "audio"))
+                    return audio.Call<bool>("isMusicActive");
+            }
+            finally { AudioSettings.Mobile.StartAudioOutput(); }
+#else
+            return false;
+#endif
         }
 
         // The panel pauses the game; if the screen goes while it is open (the scene closes), time must not stay stopped.
@@ -168,6 +245,7 @@ namespace HeroHQ.Screens
             // The phone turns between its two landscape sides, which moves the notch: keep the boxes clear of it.
             View?.FitSafeArea();
             View?.ShowGearUnlessCutIn();
+            StepSound(Mathf.Min(Time.unscaledDeltaTime, 0.1f));   // the first frame after a pause would count the whole pause
         }
 
         // The loop of 03 Architecture 7.2 (4.3 with the waiting added). A coroutine is a method Unity runs a piece
@@ -179,6 +257,7 @@ namespace HeroHQ.Screens
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
             debugState = DebugStart.Requested();   // shot tool: straight into one battle state (DebugStart.cs)
             if (debugState != null) Debug.Log($"Battle: debugState start {debugState}");
+            if (debugState == DebugStart.State.Fight) FindAnyObjectByType<AudioListener>().gameObject.AddComponent<MixRecorder>();
 #endif
             while (true)
             {
@@ -204,6 +283,7 @@ namespace HeroHQ.Screens
                     seed = Random.Range(1, 1000000);
                 }
                 TeamSelect.Hide();
+                PlayMusic(SoundData.BattleMusic, "music_change_fade");
                 View.BottomBand.gameObject.SetActive(true);
 
                 var enemies = CrewFor(Data, seed);
@@ -271,7 +351,7 @@ namespace HeroHQ.Screens
                 Debug.Log($"Battle: {fight.Outcome} after {turns} turns (seed {seed})");
                 ShowResult();
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                if (debugState == DebugStart.State.Result || debugState == DebugStart.State.Defeat) DebugStart.SayReady(debugState.Value);
+                if (debugState == DebugStart.State.Fight || debugState == DebugStart.State.Result || debugState == DebugStart.State.Defeat) DebugStart.SayReady(debugState.Value);
                 debugState = null;   // Play again is a normal start
 #endif
                 yield return new WaitUntil(() => playAgainPressed);    // Play again goes back to team select, the same five on the same squares
@@ -301,6 +381,7 @@ namespace HeroHQ.Screens
                 Picker.Restore(PlayerPrefs.GetString(LastTeamKey, ""));
             }
             startPressed = false;
+            PlayMusic(SoundData.TeamMusic, "music_change_fade");
             CardOf = null;
             View.HideHold();
             View.ClearShow();
@@ -319,6 +400,7 @@ namespace HeroHQ.Screens
         public void StartFight()
         {
             if (SettingsOpen || TeamSelect == null || !TeamSelect.Visible || Picker == null || !Picker.CanStart) return;
+            PlayTap();
             startPressed = true;
         }
 
@@ -352,6 +434,7 @@ namespace HeroHQ.Screens
         public void ShowResult()
         {
             playAgainPressed = false;
+            PlayMusic(null, "music_end_fade");
             var standing = fight.Players.Count(h => !h.KnockedOut);
             View.ShowEnd(fight.Outcome, turns, standing, fight.Players.Count, PlayAgain, Rewards(Data));
         }
@@ -366,7 +449,11 @@ namespace HeroHQ.Screens
                        .Select(k => (k.icon, (int)data.Tuning[k.tuning])).ToList();
 
         /// <summary>The Play again button: the loop goes back to team select with the same five (P2b-11).</summary>
-        public void PlayAgain() => playAgainPressed = true;
+        public void PlayAgain()
+        {
+            PlayTap();
+            playAgainPressed = true;
+        }
 
         /// <summary>The result's button was pressed and the loop has not yet started the next fight.</summary>
         public bool PlayAgainPressed => playAgainPressed;
@@ -388,6 +475,8 @@ namespace HeroHQ.Screens
                 if (actor != null && e.Button == HeroHQ.Rules.Button.Ultimate)
                 {
                     actor.WindUp();
+                    FightSounds?.WindUp(CutInTiming.Pick(CutInSetting, HasSeen(e.Who.Hero.Id)));
+                    if (Music != null) Music.Ducked = true;
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
                     if (debugState == DebugStart.State.Windup) yield return Freeze(FigureMotion.Tune.WindUpSeconds * 0.8f);
 #endif
@@ -415,6 +504,7 @@ namespace HeroHQ.Screens
                 }
             }
             View.SyncAfterAction(fight, playback);
+            if (Music != null) Music.Ducked = false;   // an Ultimate and its hits are over
         }
 
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
@@ -450,9 +540,12 @@ namespace HeroHQ.Screens
                     var colours = Colours(fight.Data, hero);
                     cutIn = CutIn.Show(View.Canvas.transform, e.Who, version, colours.background, colours.glow,
                                        CutInDrawing(hero), Art(hero.Cutin.Behind));
+                    FightSounds?.Shown(e, cutIn: true);
+                    FightSounds?.CutInStarted(cutIn.Clock);
                     return 0;
                 }
             }
+            FightSounds?.Shown(e, cutIn: false);
             return View.ShowEvent(e, playback, beatSeconds);
         }
 
@@ -540,6 +633,8 @@ namespace HeroHQ.Screens
         {
             if (SettingsOpen) return;
             SettingsOpen = true;
+            SoundEffects?.Hold();
+            PlayTap();
             CardOf = null;
             View.HideHold();
             View.SettleBar();   // B88: a bar slide frozen by the pause left the old NOW entry on screen beside the new one
@@ -555,11 +650,14 @@ namespace HeroHQ.Screens
             SettingsOpen = false;
             Time.timeScale = 1;
             View.Settings.Hide();
+            SoundEffects?.CarryOn();
+            PlayTap();
         }
 
         /// <summary>A Cut-ins choice: kept at once (it applies to the next ultimate, also in this fight) and lit in the panel.</summary>
         public void ChooseCutIn(CutInSetting setting)
         {
+            PlayTap();
             CutInSetting = setting;
             View.Settings.ShowChoice(setting);
         }
@@ -572,6 +670,10 @@ namespace HeroHQ.Screens
         public void QuitFight()
         {
             StopAllCoroutines();
+            SoundEffects?.StopAll();
+            FightSounds?.Clear();
+            if (Music != null) Music.Ducked = false;
+            PlayTap();
             if (SettingsOpen)
             {
                 SettingsOpen = false;
@@ -680,6 +782,7 @@ namespace HeroHQ.Screens
             if (!Choosing) return;
             var option = fight.Options[(int)button];
             Reason = null;
+            if (option.Usable) PlayTap();   // a button you can't use gets its own sound later (S2, 3)
             if (Armed == button)
             {
                 if (!option.NeedsChoice) { Commit(new Choice(button, null)); return; }

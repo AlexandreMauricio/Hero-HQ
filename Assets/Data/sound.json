@@ -1,0 +1,45 @@
+{
+  "effects": {
+    "sfx_01_tap": 1,
+    "sfx_04_place_hero": 1,
+    "sfx_09_light_hit_comic": 1,
+    "sfx_10_heavy_hit_comic": 1,
+    "sfx_12_miss": 1,
+    "sfx_13_heal": 1,
+    "sfx_14_good_effect": 1,
+    "sfx_15_bad_effect": 1,
+    "sfx_16_knockout": 1,
+    "sfx_17_ultimate_fills_a_rise_ring": 1,
+    "sfx_18_windup": 1,
+    "sfx_19_slash": 1,
+    "sfx_20_sting_full": 1,
+    "sfx_20_sting_short": 1,
+    "sfx_21_release": 1
+  },
+  "music": {
+    "mus_m1_team_treasure_hunter": 1,
+    "mus_m2_battle_cynic": 1
+  },
+  "numbers": {
+    "start_music": 70,
+    "start_effects": 100,
+    "most_effects": 8,
+    "pitch_shift": 0.05,
+    "volume_shift": 0.1,
+    "other_target": 0.35,
+    "after_release": 0.45,
+    "after_release_other": 0.2,
+    "full_slash": 0.15,
+    "full_sting": 0.65,
+    "full_release": 2.12,
+    "short_slash": 0,
+    "short_sting": 0.15,
+    "short_release": 0.62,
+    "skip_fade": 0.1,
+    "music_change_fade": 0.3,
+    "music_end_fade": 1,
+    "duck_decibels": 12,
+    "duck_down": 0.1,
+    "duck_up": 0.5
+  }
+}

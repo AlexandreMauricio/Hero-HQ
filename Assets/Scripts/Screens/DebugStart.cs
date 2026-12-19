@@ -26,12 +26,13 @@ namespace HeroHQ.Screens
     //   lunge     the computer plays both sides; frozen mid-lunge of the first skill (card 84); lunge:<hero id>: of that
     //             hero's first skill, on either side; lunge:<hero id>:enemy or :player
     //             picks the side (card 88: every back-row lunge)
+    //   fight     the computer plays both sides to the end, nothing changed (the sound log, card 99)
     //   hit       the computer plays both sides; frozen 0.08 s into the first hit's flash and recoil (card 84)
     // The team is hero_squad against the seed's rival crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst, Fight }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -124,6 +125,7 @@ namespace HeroHQ.Screens
                 case State.Knockout: return e.Kind == FightEventKind.KnockedOut;
                 case State.Hit: return e.Kind == FightEventKind.Damaged;
                 case State.Barrier: return e.Kind == FightEventKind.Damaged && !e.Crit && e.Soaked >= e.Amount;   // soaked whole: the light-blue number
+                case State.Fight:
                 case State.Result:
                 case State.Defeat: return e.Kind == FightEventKind.FightWon || e.Kind == FightEventKind.FightLost;
                 default: return true;
@@ -131,6 +133,17 @@ namespace HeroHQ.Screens
         }
 
         public static bool Reached(State state, IReadOnlyList<FightEvent> batch) => batch.Any(e => Shows(state, e));
+
+        /// <summary>Every sound goes to the log as it starts, with the time, its volume and the music's: sound can't be shot, so this is its proof.</summary>
+        public static void LogSounds(BattleScreen screen)
+        {
+            if (screen.SoundEffects == null) return;
+            screen.SoundEffects.Played = (clip, volume) => Debug.Log(
+                $"Sound {Time.unscaledTime:0.000} {clip.name} {volume:0.00} (playing {screen.SoundEffects.Count}; music {screen.Music.Playing} {screen.Music.Level:0.00}{(screen.Music.Silent ? " silent" : "")})");
+        }
+
+        /// <summary>A fight debug start also writes everything the game sends to the loudspeaker into this file beside <see cref="ReadyFile"/>.</summary>
+        public const string MixFile = "sound_mix.f32";
 
         /// <summary>The line in the device log when the state is on screen.</summary>
         public const string ReadyLine = "DebugStart: ready";
@@ -150,7 +163,7 @@ namespace HeroHQ.Screens
         /// <summary>The first seed whose fight shows the state within a few actions, the computer choosing for both sides.</summary>
         public static int SeedFor(GameData data, State state)
         {
-            if (!PlaysYourSide(state)) return 1;
+            if (!PlaysYourSide(state) || state == State.Fight) return 1;
             for (var seed = 1; seed <= 5000; seed++)
             {
                 var fight = Fight.Create(data, data.Teams[Team], BattleScreen.CrewFor(data, seed), seed);
@@ -164,6 +177,34 @@ namespace HeroHQ.Screens
                 }
             }
             throw new InvalidOperationException("DebugStart: no seed up to 5000 shows " + state);
+        }
+    }
+
+    /// <summary>Sits beside the AudioListener and writes its finished mix as raw 32-bit samples (stereo), so clipping can be measured (card 99).</summary>
+    public sealed class MixRecorder : MonoBehaviour
+    {
+        System.IO.BinaryWriter file;
+
+        void Awake()
+        {
+            file = new System.IO.BinaryWriter(System.IO.File.Create(System.IO.Path.Combine(Application.persistentDataPath, DebugStart.MixFile)));
+            Debug.Log($"Sound mix: {AudioSettings.outputSampleRate} a second, from {Time.unscaledTime:0.000}");
+        }
+
+        // Unity calls this on its sound thread with each piece of the mix.
+        void OnAudioFilterRead(float[] samples, int channels)
+        {
+            if (file == null) return;
+            var bytes = new byte[samples.Length * 4];
+            Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
+            file.Write(bytes);
+        }
+
+        void OnDestroy()
+        {
+            var open = file;
+            file = null;
+            open?.Dispose();
         }
     }
 }

@@ -33,7 +33,7 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || { sed -n 5p "$0" | cut -c3-; exit 2; }
 for w in $WIDTHS; do case "$w" in 1920|2340) ;; *) echo "--width is 1920 or 2340, not $w"; exit 2 ;; esac; done
-case "$STATE" in ""|ultimate|ultimate:*|waiting|waiting:*|charging:*|burst:*|knockout|miss|barrier|result|defeat|windup|lunge|lunge:*|hit) ;; *) echo "--state is ultimate, waiting, charging:<0-99>, burst:<ms>, knockout, miss, barrier, result, defeat, windup, lunge or hit, not $STATE"; exit 2 ;; esac
+case "$STATE" in ""|ultimate|ultimate:*|waiting|waiting:*|charging:*|burst:*|knockout|miss|barrier|fight|result|defeat|windup|lunge|lunge:*|hit) ;; *) echo "--state is ultimate, waiting, charging:<0-99>, burst:<ms>, knockout, miss, barrier, result, defeat, windup, lunge or hit, not $STATE"; exit 2 ;; esac
 OUT="$1"; NAME="${2:-shot}"; SETTLE="${3:-6}"
 ADB="${ADB:-/c/Program Files/Unity/Hub/Editor/6000.3.28f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe}"
 PLAYER="${BLUESTACKS:-/c/Program Files/BlueStacks_nxt/HD-Player.exe}"

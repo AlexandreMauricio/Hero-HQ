@@ -52,6 +52,7 @@ namespace HeroHQ.Screens.Editor
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color32(0x1E, 0x24, 0x30, 0xFF);
             camera.transform.position = new Vector3(0, 0, -10);
+            camera.gameObject.AddComponent<AudioListener>();   // the game's ears: nothing is heard without it
 
             // Taps reach the canvas through the Input System (the project's only input handler). The module fills
             // in Unity's default UI actions itself when the scene starts.
@@ -73,6 +74,8 @@ namespace HeroHQ.Screens.Editor
             screen.portraitArt = PortraitArt();
             screen.uiArt = UiArt();
             screen.backgroundArt = BackgroundArt();
+            screen.sounds = Sounds();
+            screen.sound = Data("sound");
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new IOException($"Could not save {ScenePath}");
@@ -126,6 +129,16 @@ namespace HeroHQ.Screens.Editor
                 return sprite;
             }).ToArray();
         }
+
+        /// <summary>The effects and the two music loops (01 Vision S7; sources and licences in CREDITS.md beside them).</summary>
+        public const string AudioFolder = "Assets/Audio";
+        public static AudioClip[] Sounds() =>
+            Directory.GetFiles(AudioFolder, "*.ogg").Select(p => p.Replace('\\', '/')).OrderBy(p => p).Select(path =>
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (clip == null) throw new InvalidDataException($"{path} did not import as a sound");
+                return clip;
+            }).ToArray();
 
         public static Shader FigureShader()
         {

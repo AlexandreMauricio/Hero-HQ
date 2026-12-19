@@ -561,6 +561,9 @@ namespace HeroHQ.Screens
         /// <summary>Basic, Special, Ultimate, in that order.</summary>
         public IReadOnlyList<SkillButton> Buttons => buttons;
 
+        /// <summary>The Ultimate button's gold fill starts (UI Kit 93.5), once per fill.</summary>
+        public Action UltimateFills;
+
         /// <summary>17.5's hint on the rail while your hero chooses and nothing is armed.</summary>
         public const string StartHint = "Tap a skill, then a target.";
 
@@ -869,6 +872,7 @@ namespace HeroHQ.Screens
             };
             if (burst != null)
             {
+                burst.Started = () => UltimateFills?.Invoke();
                 burst.DrawReady = () => Draw(made, ButtonLook.UltimateReady, "", 1);
                 burst.DrawCharge = charge =>
                 {
