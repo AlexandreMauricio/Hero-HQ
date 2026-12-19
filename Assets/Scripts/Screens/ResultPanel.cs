@@ -264,7 +264,7 @@ namespace HeroHQ.Screens
                 var (sprite, up) = faces[i];
                 var spot = Box_("Face " + (i + 1), FacesWell, x0 + i * (Face + FaceGap), (FacesHeight - Face) / 2, Face, Face);
                 var inner = Face - 2 * 9 * Face / 150f;   // inside the ring's rim, as the still
-                var circle = BattleView.Panel("Circle", spot, BattleView.Background, BattleView.Rounded);
+                var circle = BattleView.Panel("Circle", spot, BattleView.Background, BattleView.FaceDisc);
                 circle.rectTransform.Inset((Face - inner) / 2);
                 circle.gameObject.AddComponent<Mask>().showMaskGraphic = true;
                 var face = BattleView.Panel("Picture", circle.transform, up ? Color.white : FallenFace, sprite);

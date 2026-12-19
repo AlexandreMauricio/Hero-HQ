@@ -417,11 +417,11 @@ namespace HeroHQ.Screens
         static RectTransform GroundRing(string name, RectTransform parent, Color colour, float height)
         {
             var size = RingSize(height);
-            var line = BattleView.Panel(name, parent, colour, BattleView.Rounded);
+            var line = BattleView.Panel(name, parent, colour, BattleView.FloorDisc);
             line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             line.rectTransform.sizeDelta = size;
             line.rectTransform.anchoredPosition = Vector2.zero;
-            var fill = BattleView.Panel("Fill", line.rectTransform, new Color(0.06f, 0.07f, 0.1f, 0.8f), BattleView.Rounded);
+            var fill = BattleView.Panel("Fill", line.rectTransform, new Color(0.06f, 0.07f, 0.1f, 0.8f), BattleView.FloorDisc);
             fill.rectTransform.Inset(RingLine);
             return line.rectTransform;
         }

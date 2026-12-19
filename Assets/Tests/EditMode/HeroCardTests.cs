@@ -171,8 +171,10 @@ namespace HeroHQ.Tests
         [Test]
         public void Sentence_KeepsANumberWithItsWord_B30()
         {
-            StringAssert.Contains("2</i></b>\u00A0turns", HeroCard.Sentence("Defense Down for 2 turns"));
+            StringAssert.Contains("2</i></b>\u00A0\u00A0turns", HeroCard.Sentence("Defense Down for 2 turns"));
             StringAssert.Contains("380\u00A0%", HeroCard.Sentence("380 % damage"));
+            StringAssert.Contains("1</i></b>\u00A0 bad effect", HeroCard.Sentence("remove 1 bad effect"));   // B103: a normal gap
+            StringAssert.Contains("60\u00A0%</i></b><size=18>\u00A0</size> damage", HeroCard.Sentence("60 % damage"));
         }
 
         [Test]
@@ -563,7 +565,7 @@ namespace HeroHQ.Tests
 
                 for (int j = i + 1; j < 8; j++) Assert.IsFalse(boxes[i].Overlaps(boxes[j]), $"tiles {i} and {j} overlap");
 
-                Assert.That(boxes[i].height, Is.EqualTo(114).Within(0.01f), "v3: two rows fill down to the portrait's bottom (114 px)");
+                Assert.That(boxes[i].height, Is.EqualTo(103).Within(0.01f), "v3: two rows fill down to the portrait's bottom (103 px; 114 before B103)");
 
             }
 
@@ -822,6 +824,11 @@ namespace HeroHQ.Tests
                         Assert.LessOrEqual(Measure(sentence, 32), sentence.rectTransform.rect.height + 0.5f,
 
                                            $"{who.Hero.Name}{(leader ? " (leader)" : "")}: {label.text} is clipped at 32 px");
+                    // B103: the last row ends at the same height on every card, the margin above the frame's bottom rim.
+                    var last = (RectTransform)View.Card.Rows.Last().Sentence.transform.parent;
+                    var rows = (RectTransform)last.parent;
+                    Assert.AreEqual(rows.rect.height, last.sizeDelta.y - last.anchoredPosition.y, 0.5f,
+                                    $"{who.Hero.Name}{(leader ? " (leader)" : "")}: the rows fill their box and no more");
 
                 }
 

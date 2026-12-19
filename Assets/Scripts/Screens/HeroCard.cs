@@ -117,7 +117,11 @@ namespace HeroHQ.Screens
             if (plain.Length > 0 && ".!?".IndexOf(plain[plain.Length - 1]) < 0) marked += ".";
             var bold = Regex.Replace(marked, @"(?<![#\w=])\+?\d[\d,]*(?: %)?", m => $"<b><i>{m.Value.Replace(" %", "\u00A0%")}</i></b>");
             // B30: a number never wraps away from its word ("2 turns", "380 %"): those spaces don't break.
-            return Regex.Replace(bold, @"(\d</i></b>) (turns?\b)", "$1\u00A0$2");
+            bold = Regex.Replace(bold, @"(\d</i></b>) (turns?\b)", "$1\u00A0$2");
+            // B103: a slanted number leans over the space after it, so more space gives the word its normal gap: a second
+            // space after a digit, half of one after "%", which leans less.
+            bold = Regex.Replace(bold, @"(\d</i></b>)(?=[ \u00A0](<[^>]+>)*\w)", "$1\u00A0");
+            return Regex.Replace(bold, @"(%</i></b>)(?= (<[^>]+>)*\w)", "$1<size=18>\u00A0</size>");
         }
 
         public static string EffectWords(Effect effect, int turnsStarted)
@@ -188,8 +192,8 @@ namespace HeroHQ.Screens
         // the portrait under it, the Effects well and eight tiles on its right, then five skill rows to the bottom rim.
         const float Rim = 14, BarTop = Rim - 8, BarHeight = 96, BarMid = BarTop + BarHeight / 2, Top = BarTop + BarHeight + 22;
         const float TextSize = 36, MinTextSize = 32, RowGap = 6, TabWidth = 270, TabHeight = 54, WhenHeight = 34, WhenRowHeight = 108;
-        /// <summary>The portrait: 260 x 334 in the v3 graphite frame.</summary>
-        public const float PortraitWidth = 260, PortraitHeight = 334;
+        /// <summary>The portrait: 260 x 312 in the v3 graphite frame (was 334: B103, the longest card, Ibis's, ran 15 px into the bottom margin).</summary>
+        public const float PortraitWidth = 260, PortraitHeight = 312;
         const float PortraitX = Rim + 10, RightX = PortraitX + PortraitWidth + 22, RightWidth = Width - Rim - 10 - RightX;
         const float StripHeight = 84, TilesTop = Top + StripHeight + 12, TileGap = 10;
         const float RowsTop = Top + PortraitHeight + 18, RowsBottom = Height - Rim - 6, RowsX = Rim + 10, RowsWidth = Width - 2 * RowsX;

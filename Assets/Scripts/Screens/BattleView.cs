@@ -570,7 +570,7 @@ namespace HeroHQ.Screens
         /// the title's left (252) and centre (1022), the hint's centre (1024), the gaps after the title and the gold name, and
         /// the words' right end (86 px before the Basic round).</summary>
         public const float RailTop = 164, SeamTop = 162, SeamHeight = 3, SeamClear = 5, FaceCentreX = 70, FaceCentreY = 160, FaceRing = 136,
-                           FacePicture = 112, TitleLeft = 162, TitleCentreY = 222, HintCentreY = 224, TitleGap = 26, NameGap = 12,
+                           FacePicture = 116, TitleLeft = 162, TitleCentreY = 222, HintCentreY = 224, TitleGap = 26, NameGap = 12,
                            WordsEndBeforeBasic = 86, RailPastBottom = 40, RailPad = 8, BandBottom = 1050;
         /// <summary>B4: the seam's bronze (decoration only, never "look here") and the rail's words (body #e6edfa).</summary>
         public static readonly Color Bronze = new Color32(196, 150, 82, 255), RailWords = new Color32(230, 237, 250, 255);
@@ -612,7 +612,7 @@ namespace HeroHQ.Screens
             RailFace.anchorMin = RailFace.anchorMax = new Vector2(0, 1);
             RailFace.sizeDelta = new Vector2(FaceRing, FaceRing);
             RailFace.anchoredPosition = new Vector2(FaceCentreX, -FaceCentreY);
-            var inside = Panel("Inside", RailFace, Body, Rounded);
+            var inside = Panel("Inside", RailFace, Body, FaceDisc);
             inside.rectTransform.Inset((FaceRing - FacePicture) / 2);
             inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             railInitials = Label("Initials", inside.rectTransform, "", 52, Color.white, TextAnchor.MiddleCenter);
@@ -822,6 +822,7 @@ namespace HeroHQ.Screens
             pillBack.rectTransform.Inset(PillEdge);
             var waitText = Label("Words", pill, "", 32, Color.white, TextAnchor.MiddleCenter);
             waitText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            pill.gameObject.AddComponent<CanvasGroup>();   // hidden while a hero card is open (B99)
             pill.gameObject.SetActive(false);
 
             // The tap target is the round (D); the badges are not targets.
@@ -1399,7 +1400,7 @@ namespace HeroHQ.Screens
             rect.sizeDelta = new Vector2(NumberWidth, 220);
             // B42 (UI Kit *B42 float rule*): on the hit hero's body, a 20 px rise, never into the turn track (the field's
             // top is y 0). One float per hero: a new one ends the last, so two never stack into one smudge.
-            var feet = figure.Rest;   // B93: the hero's own place, not wherever a lunge or recoil has carried it this frame
+            var feet = figure.Rest;   // B93: placed from the hero's own square; Floater.Carry adds where a step or lunge has taken them
             var (start, scale) = NumberPlace(figure, label.preferredWidth, label.preferredHeight);
             rect.anchoredPosition = new Vector2(feet.x, start);
             rect.localScale = new Vector3(scale, scale, 1);
@@ -1409,6 +1410,7 @@ namespace HeroHQ.Screens
             floater.seconds = NumberSeconds;
             floater.rise = NumberRise;
             floater.shrink = true;   // B93: never half see-through (the ink copies smear)
+            floater.Carry = () => figure.KnockedOut ? Vector2.zero : figure.Root.anchoredPosition - figure.Rest;   // B100
             LastNumber = label;
         }
 
@@ -1564,8 +1566,10 @@ namespace HeroHQ.Screens
             foreach (var mover in BarRow.GetComponentsInChildren<Mover>()) mover.Advance(BarSlideSeconds);
         }
 
-        /// <summary>B27: how far in from the kit frame's outer edge the turn-bar face starts (a share of the entry's size).</summary>
-        public const float FaceInset = 0.09f;
+        /// <summary>B27, B101: how far in the face's mask starts (a share of the entry's size): the middle of the kit frame's
+        /// line, which covers 7.7–13.1 % of the round frame and 3.8–11.5 % of the diamond (measured on the art). A mask's edge
+        /// is always stepped, so it must lie under the line.</summary>
+        public const float FaceInset = 0.104f, DiamondFaceInset = 0.077f;
 
         BarEntry Entry(PredictedTurn turn, bool now, float size, float x)
         {
@@ -1590,15 +1594,13 @@ namespace HeroHQ.Screens
             hold.Ended = () => HoldEnded?.Invoke();
             var insideImage = Panel("Inside", rect, Body);
             var inside = insideImage.rectTransform;
-            // B27: the shaped inside reaches 9 % in, under the frame's line (whose inner edge is ~12 %), so the mask's
-            // hard edge and any gap are hidden by the frame: the face meets the ring or diamond cleanly.
-            inside.Inset(kitFrame != null ? size * FaceInset : 6);
+            inside.Inset(kitFrame != null ? size * (mine ? FaceInset : DiamondFaceInset) : 6);
             // B10 / B19: in the kit's frames the inside (and the face) is cut to the frame's shape, a diamond for the
             // rival's and a circle for yours, so no square corner shows outside the ring.
             var shaped = kitFrame != null;
             if (shaped)
             {
-                insideImage.sprite = mine ? Rounded : Diamond;
+                insideImage.sprite = mine ? FaceDisc : Diamond;
                 inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             }
 
@@ -1699,10 +1701,12 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>UI Kit v3 Round 9 (V3-2, OWNER 2026-12-09): the turn prompt's words hide while a hero card is held, so the
-        /// card's bottom edge doesn't slice them; the rail itself stays. They come back when the card closes.</summary>
+        /// card's bottom edge doesn't slice them; the rail itself stays. They come back when the card closes. B99: the
+        /// waiting pill is words too, and stuck out from under the card.</summary>
         void ShowPromptWords(bool on)
         {
             foreach (var t in new[] { TurnLine, SkillName, InfoStrip }) if (t != null) t.enabled = on;
+            foreach (var b in buttons) b.WaitPill.GetComponent<CanvasGroup>().alpha = on ? 1 : 0;
         }
 
         /// <summary>
@@ -1983,6 +1987,40 @@ namespace HeroHQ.Screens
             }
         }
 
+        static Sprite faceDisc, floorDisc;
+        /// <summary>The mask of every face in a round frame (B101). A mask shows each pixel its picture touches at all, so the
+        /// small <see cref="Rounded"/>, stretched, let the face out past the ring; this one is fine enough not to.</summary>
+        public static Sprite FaceDisc => faceDisc != null ? faceDisc : faceDisc = Oval("Face disc", 256, 256, 1);
+
+        /// <summary>The flat oval under a standing hero (B102), in the floor disc's own shape, its edge fading inside the picture.</summary>
+        public static Sprite FloorDisc => floorDisc != null ? floorDisc
+            : floorDisc = Oval("Floor disc", 256, Mathf.RoundToInt(256 * HeroFigure.RingFlat), 2);
+
+        // A white oval filling the picture, its edge fading over the last <soft> pixels.
+        static Sprite Oval(string name, int width, int height, float soft)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = name + " (made by code)", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+            };
+            float a = width / 2f, b = height / 2f;
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float dx = x + 0.5f - a, dy = y + 0.5f - b;
+                    var d = Mathf.Sqrt(dx * dx / (a * a) + dy * dy / (b * b));                       // 1 on the oval
+                    var slope = Mathf.Sqrt(dx * dx / (a * a * a * a) + dy * dy / (b * b * b * b)) / Mathf.Max(d, 1e-4f);
+                    var inside = (1 - d) / Mathf.Max(slope, 1e-4f);                                  // pixels in from the edge
+                    pixels[y * width + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(inside / soft) * 255));
+                }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            var made = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect);
+            made.hideFlags = HideFlags.DontSave;
+            return made;
+        }
+
         static Sprite spiked;
         /// <summary>
         /// A white eight-pointed burst drawn by code (no art file): the frame of a bad effect and of the damage and
@@ -2024,12 +2062,12 @@ namespace HeroHQ.Screens
 
         static Sprite diamond;
         /// <summary>A white diamond drawn by code: the mask of a face in the rival's diamond turn-bar frame (B10).</summary>
-        internal static Sprite Diamond
+        public static Sprite Diamond
         {
             get
             {
                 if (diamond != null) return diamond;
-                const int size = 64;
+                const int size = 256;   // B101: fine enough that its faint edge pixels stay under the frame
                 const float half = size / 2f;
                 var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
                 {

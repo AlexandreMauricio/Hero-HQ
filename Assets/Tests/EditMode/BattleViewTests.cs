@@ -839,7 +839,7 @@ namespace HeroHQ.Tests
             {
                 var inside = entry.Rect.Find("Inside");
                 var mask = inside.GetComponent<UnityEngine.UI.Mask>();
-                Assert.AreEqual(entry.Rect.sizeDelta.x * BattleView.FaceInset, ((RectTransform)inside).offsetMin.x, 0.01f,
+                Assert.AreEqual(entry.Rect.sizeDelta.x * (entry.Diamond ? BattleView.DiamondFaceInset : BattleView.FaceInset), ((RectTransform)inside).offsetMin.x, 0.01f,
                                 $"{entry.Who}: B27, the face reaches under the frame's line, no gap");
                 if (entry.Diamond)
                 {
@@ -850,7 +850,7 @@ namespace HeroHQ.Tests
                 else
                 {
                     Assert.IsNotNull(mask, $"{entry.Who}: B19, a round mask: no square corners outside the ring");
-                    StringAssert.Contains("Rounded", inside.GetComponent<UnityEngine.UI.Image>().sprite.texture.name);
+                    Assert.AreSame(BattleView.FaceDisc, inside.GetComponent<UnityEngine.UI.Image>().sprite);
                     Assert.IsNull(inside.GetComponent<UnityEngine.UI.RectMask2D>(), "not the square clip");
                 }
                 Assert.IsNull(inside.Find("Badge"), $"{entry.Who}: B19, no team dot on the face");
@@ -1044,6 +1044,65 @@ namespace HeroHQ.Tests
                     UnityEngine.Object.DestroyImmediate(label.gameObject);
                 }
             Assert.IsEmpty(misses, string.Join("; ", misses.Distinct()));
+        }
+
+        // B101: a Mask shows every pixel its picture touches at all, so each face's mask, even its faintest pixel, must end
+        // under the frame's solid line: inside its outer edge, outside its inner one. Measured on the real frame pictures.
+        [TestCase("frame_round", false)]
+        [TestCase("frame_diamond", true)]
+        [TestCase("ring_graded", false)]
+        public void AFacesMask_EndsUnderItsFramesLine_AllTheWayRound(string frame, bool diamond)
+        {
+            var art = new Texture2D(2, 2);
+            art.LoadImage(System.IO.File.ReadAllBytes($"{Application.dataPath}/Art/UI/Kit/{frame}.png"));
+            var mask = (diamond ? BattleView.Diamond : BattleView.FaceDisc).texture;
+            // Each place's inset from the frame picture's edge, as a share of that picture's width.
+            float ringGrow = 156f / 144f, grown = (ringGrow - 1) / 2;
+            var insets = diamond ? new[] { ("turn bar", BattleView.DiamondFaceInset) }
+                : frame == "ring_graded" ? new[] { ("team select", TeamSelectView.RingRim / TeamSelectView.Ring) } : new[]
+            {
+                ("turn bar", BattleView.FaceInset),
+                ("team select, held", (TeamSelectView.RingRim + TeamSelectView.HeldRingGrow) / (TeamSelectView.Ring + 2 * TeamSelectView.HeldRingGrow)),
+                ("rail", ((BattleView.FaceRing - BattleView.FacePicture) / 2 / BattleView.FaceRing + grown) / ringGrow),
+                ("result", (9f / 150f + grown) / ringGrow),
+            };
+            float Along(Texture2D t, Vector2 dir, float r) => t.GetPixelBilinear(0.5f + dir.x * r, 0.5f + dir.y * r).a;
+            foreach (var (place, inset) in insets)
+                for (var degrees = 0; degrees < 360; degrees += 5)
+                {
+                    var dir = new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
+                    var edge = 0f;   // how far out the mask still shows anything
+                    for (var r = 0f; r < 0.5f; r += 0.001f)
+                        if (Mathf.Max(Mathf.Abs(dir.x), Mathf.Abs(dir.y)) * r < 0.5f && Along(mask, dir, r) > 0.001f) edge = r;
+                    Assert.Greater(Along(art, dir, edge * (1 - 2 * inset)), 0.9f, $"{place}, {degrees} degrees: the mask's edge shows");
+                }
+            UnityEngine.Object.DestroyImmediate(art);
+        }
+
+        // B102: the floor discs fade out inside their picture, so no side is cut flat.
+        [Test]
+        public void TheFloorDisc_HasNoSolidPixelOnItsPicturesEdge()
+        {
+            var t = BattleView.FloorDisc.texture;
+            for (var x = 0; x < t.width; x++) Assert.Less(Mathf.Max(t.GetPixel(x, 0).a, t.GetPixel(x, t.height - 1).a), 0.3f, $"column {x}");
+            for (var y = 0; y < t.height; y++) Assert.Less(Mathf.Max(t.GetPixel(0, y).a, t.GetPixel(t.width - 1, y).a), 0.3f, $"row {y}");
+            Assert.AreEqual(1, t.GetPixel(t.width / 2, t.height / 2).a);
+        }
+
+        // B100: a float goes where its hero goes.
+        [Test]
+        public void AFloat_MovesWithItsHerosLunge()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var figure = view.Figures[fight.Players[1]];
+            view.ShowEvent(Event(FightEventKind.Damaged, fight.Players[1], amount: 40), new Playback(fight), Beat);
+            figure.Lunge(new Vector2(80, 0));
+            foreach (var mover in view.Field.GetComponentsInChildren<Mover>()) mover.Advance(0.15f);
+            var floater = view.LastNumber.GetComponent<Floater>();
+            floater.Advance(0.15f);
+            Assert.Greater(figure.Root.anchoredPosition.x, figure.Rest.x + 20, "set-up: the hero is out on the lunge");
+            Assert.AreEqual(figure.Root.anchoredPosition.x, view.LastNumber.rectTransform.anchoredPosition.x, 0.01f);
         }
 
         // B42: two floats on one hero never stack into one smudge: the new one ends the last.

@@ -63,7 +63,7 @@ namespace HeroHQ.Screens
         /// <summary>The roster's old class icon size (ClassBadge's default) and the empty square's "+".</summary>
         public const float ClassIcon = 28, PlusSize = 64;
         /// <summary>T1 (OWNER 2026-11-28): the green "BONUS n" strip across the face's bottom, and the shield under the class icon.</summary>
-        public const float Ring = 120, RingRim = 16, RingTop = 4, CrestSize = 160;
+        public const float Ring = 120, RingRim = 6, RingTop = 4, CrestSize = 160;
         public const float SquareTabWidth = 84, SquareTabHeight = 40;
         public const float PlateTop = 182, PlateBottom = 222, BonusTop = 154, BonusWidth = 120, BonusHeight = 32;
         public static readonly Color PlateGrey = new Color32(0xAA, 0xBA, 0xDE, 0xFF);
@@ -600,8 +600,8 @@ namespace HeroHQ.Screens
                 var halo = Box("Halo", rect, (CardWidth - Ring) / 2 - 4, RingTop + 1, Ring + 8, Ring + 8);   // g2: a soft shadow lifts the ring off the panel
                 BattleView.Panel("Shadow", halo, new Color(0.02f, 0.03f, 0.09f, 0.43f), BattleView.Rounded);
                 var faceArea = Box("Face", rect, (CardWidth - Ring) / 2 + RingRim, RingTop + RingRim, Ring - 2 * RingRim, Ring - 2 * RingRim);
-                faceArea.gameObject.AddComponent<RectMask2D>();   // the inset rule (D1c): never past the ring's inner edge
-                var circle = BattleView.Panel("Circle", faceArea, Color.white, BattleView.Rounded);   // an exact circle at the ring's inner edge
+                faceArea.gameObject.AddComponent<RectMask2D>();   // the inset rule (D1c): never past the ring
+                var circle = BattleView.Panel("Circle", faceArea, Color.white, BattleView.FaceDisc);   // B101: its edge under the middle of the ring's line
                 circle.gameObject.AddComponent<Mask>().showMaskGraphic = true;
                 circle.color = BattleView.Body;
                 var portrait = FaceFor?.Invoke(hero, HeroFace.Shape.Square);
@@ -745,6 +745,9 @@ namespace HeroHQ.Screens
 
         /// <summary>B70/B72: the graded portrait backing's kit name; its 16 px slice border drawn 14 px wide.</summary>
         public const string GradedBacking = "backing_graded", GradedRing = "ring_graded";
+        /// <summary>B101: frame_round has a shadow round its line and ring_graded has none, so the held card's is drawn this much
+        /// bigger on every side: both lines then cover the face's edge, <see cref="RingRim"/> in.</summary>
+        public const float HeldRingGrow = Ring * (156f / 144f - 1) / 2;
         public const float BackingBorderPpu = 16 * 0.5f / 14;
 
         static readonly Dictionary<(Sprite, int), Sprite> covers = new Dictionary<(Sprite, int), Sprite>();
@@ -780,7 +783,11 @@ namespace HeroHQ.Screens
                 card.Dimmed = dim;
                 // B74: the graded ring (light top, navy foot, dark rim) untinted, darkened when placed; held, the gold ring.
                 var graded = !held && BattleView.Ui(GradedRing) != null;
-                if (BattleView.Ui("frame_round") != null) card.Frame.sprite = BattleView.Ui(graded ? GradedRing : "frame_round");
+                if (BattleView.Ui("frame_round") != null)
+                {
+                    card.Frame.sprite = BattleView.Ui(graded ? GradedRing : "frame_round");
+                    card.Frame.rectTransform.Inset(graded ? 0 : -HeldRingGrow);
+                }
                 card.Frame.color = held ? BattleView.Gold
                     : graded ? (dim ? new Color(0.6f, 0.6f, 0.6f, 1) : Color.white)
                     : BattleView.Ui("frame_round") != null ? (dim ? RingTint * 0.6f + new Color(0, 0, 0, 0.4f) : RingTint) : dim ? BattleView.Grey : BattleView.LightBlue;
