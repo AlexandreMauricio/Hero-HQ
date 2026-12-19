@@ -38,6 +38,8 @@ Old comments from 2013 on the Battle Theme A page mention CC-BY-SA. The page's l
 | sfx_20_sting_full, short | impactSoft_heavy_002; script | Kenney + us | CC0 |
 | sfx_21_release_01, 02 | impactSoft_heavy_001, 002; script | Kenney + us | CC0 |
 | mus_m2_battle_cynic | Cynic Battle Loop, last 25 ms blended into the start, levelled | Ferk / cynicmusic | CC0 |
+| mus_m3_win_a1_short_stop | impactSoft_heavy_002; script: our own tune, in the battle loop's key and tempo, nothing copied from it | Kenney + us | CC0 |
+| mus_m4_lose_f_strings_sigh | script: our own tune, in the battle loop's key | us | ours |
 | mus_m1_team_treasure_hunter | Treasure Hunter, cut to an exact loop, levelled | TAD | CC0 |
 
-Rebuild: `python tools/make_sounds.py <this folder>`, then `python tools/build_page.py <this folder> <cut-in mock-up html>`.
+Rebuild: `python tools/make_sounds.py <this folder>` (the two endings: `python tools/make_endings.py <this folder>`), then `python tools/build_page.py <this folder> <cut-in mock-up html>`.

@@ -142,7 +142,7 @@ namespace HeroHQ.Screens
                 $"Sound {Time.unscaledTime:0.000} {clip.name} {volume:0.00} (playing {screen.SoundEffects.Count}; music {screen.Music.Playing} {screen.Music.Level:0.00}{(screen.Music.Silent ? " silent" : "")})");
         }
 
-        /// <summary>A fight debug start also writes everything the game sends to the loudspeaker into this file beside <see cref="ReadyFile"/>.</summary>
+        /// <summary>A fight, result or defeat debug start also writes everything the game sends to the loudspeaker into this file beside <see cref="ReadyFile"/>.</summary>
         public const string MixFile = "sound_mix.f32";
 
         /// <summary>The line in the device log when the state is on screen.</summary>

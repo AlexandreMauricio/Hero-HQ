@@ -283,7 +283,7 @@ namespace HeroHQ.Screens
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
             debugState = DebugStart.Requested();   // shot tool: straight into one battle state (DebugStart.cs)
             if (debugState != null) Debug.Log($"Battle: debugState start {debugState}");
-            if (debugState == DebugStart.State.Fight) FindAnyObjectByType<AudioListener>().gameObject.AddComponent<MixRecorder>();
+            if (debugState == DebugStart.State.Fight || debugState == DebugStart.State.Result || debugState == DebugStart.State.Defeat) FindAnyObjectByType<AudioListener>().gameObject.AddComponent<MixRecorder>();
 #endif
             while (true)
             {
@@ -461,6 +461,7 @@ namespace HeroHQ.Screens
         {
             playAgainPressed = false;
             PlayMusic(null, "music_end_fade");
+            Music?.PlayOnce(fight.Outcome == Outcome.Won ? SoundData.WinMusic : SoundData.LoseMusic);   // S8: over the fade, as the word lands
             var standing = fight.Players.Count(h => !h.KnockedOut);
             View.ShowEnd(fight.Outcome, turns, standing, fight.Players.Count, PlayAgain, Rewards(Data));
         }

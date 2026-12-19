@@ -15,7 +15,8 @@ namespace HeroHQ.Screens
             BadEffect = "sfx_15_bad_effect", Knockout = "sfx_16_knockout", UltimateFills = "sfx_17_ultimate_fills_a_rise_ring",
             WindUp = "sfx_18_windup", Slash = "sfx_19_slash", StingFull = "sfx_20_sting_full", StingShort = "sfx_20_sting_short",
             Release = "sfx_21_release";
-        public const string TeamMusic = "mus_m1_team_treasure_hunter", BattleMusic = "mus_m2_battle_cynic";
+        public const string TeamMusic = "mus_m1_team_treasure_hunter", BattleMusic = "mus_m2_battle_cynic",
+            WinMusic = "mus_m3_win_a1_short_stop", LoseMusic = "mus_m4_lose_f_strings_sigh";   // the endings play once (S8)
 
         /// <summary>The cut-in's own sounds: never the ones dropped when too many play at once.</summary>
         public static bool IsCutIn(string effect) =>

@@ -111,7 +111,7 @@ namespace HeroHQ.Tests
         [Test]
         public void EveryFile_BelongsToOneSound_AndEverySoundHasItsFiles()
         {
-            Assert.AreEqual(29, screen.sounds.Length, "27 effects and 2 loops (S7)");
+            Assert.AreEqual(31, screen.sounds.Length, "27 effects, 2 loops (S7) and 2 endings (S8)");
             var counts = data.Effects.Keys.ToDictionary(n => n, n => screen.SoundEffects.FilesOf(n).Count);
             Assert.AreEqual(27, counts.Values.Sum(), "each effect file once");
             Assert.AreEqual(4, counts[SoundData.LightHit]);
@@ -120,7 +120,7 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(2, counts[name], name);
             foreach (var name in new[] { SoundData.Tap, SoundData.UltimateFills, SoundData.WindUp, SoundData.Slash, SoundData.StingFull, SoundData.StingShort })
                 Assert.AreEqual(1, counts[name], name);
-            CollectionAssert.AreEquivalent(new[] { SoundData.TeamMusic, SoundData.BattleMusic }, data.Music.Keys);
+            CollectionAssert.AreEquivalent(new[] { SoundData.TeamMusic, SoundData.BattleMusic, SoundData.WinMusic, SoundData.LoseMusic }, data.Music.Keys);
             foreach (var name in data.Music.Keys) Assert.AreEqual(1, screen.sounds.Count(c => c.name == name), name);
         }
 
@@ -149,7 +149,9 @@ namespace HeroHQ.Tests
         [Test]
         public void TheSourcesAndLicences_AreBesideTheSounds()
         {
-            StringAssert.Contains("Battle Theme A", System.IO.File.ReadAllText(BattleSceneBuilder.AudioFolder + "/CREDITS.md"));
+            var credits = System.IO.File.ReadAllText(BattleSceneBuilder.AudioFolder + "/CREDITS.md");
+            StringAssert.Contains("Battle Theme A", credits);
+            foreach (var name in data.Music.Keys) StringAssert.Contains(name, credits);
         }
 
         // ---- one sound ------------------------------------------------------------------------------------------------
@@ -394,6 +396,67 @@ namespace HeroHQ.Tests
             Assert.IsTrue(screen.GetComponentsInChildren<AudioSource>().Single(s => s.clip != null && s.clip.name == SoundData.BattleMusic).loop);
         }
 
+        // S8: the ending plays once, from the moment of the result, while the battle loop fades for 1 s.
+        [TestCase(Outcome.Won, SoundData.WinMusic)]
+        [TestCase(Outcome.Lost, SoundData.LoseMusic)]
+        public void Music_TheResult_PlaysItsEndingOnce_OverTheBattlesFade_ThenSilence(Outcome outcome, string ending)
+        {
+            InTheBattle(outcome);
+            var music = screen.Music;
+            screen.ShowResult();
+            Assert.AreEqual(ending, music.Ending, "at once");
+            Assert.AreEqual(0.7f, music.EndingLevel, 0.001f, "the Music slider's");
+            Run(0.5f);
+            Assert.AreEqual(SoundData.BattleMusic, music.Playing);
+            Assert.AreEqual(0.35f, music.Level, 0.03f, "the battle is half-way down");
+            Assert.AreEqual(0.7f, music.EndingLevel, 0.001f, "the ending is not");
+            Run(0.6f);
+            Assert.IsNull(music.Playing);
+            Assert.AreEqual(ending, music.Ending);
+
+            screen.OpenSettings();
+            Panel.Music.Press(0, At(20));
+            Run(0.02f);
+            Assert.AreEqual(0.2f, music.EndingLevel, 0.001f, "heard while you drag");
+            Panel.Music.Lift(0);
+            screen.Resume();
+            music.Silent = true;   // another app plays
+            Assert.IsTrue(screen.GetComponentsInChildren<AudioSource>().Where(s => s.clip != null && s.clip.name.StartsWith("mus_")).All(s => s.mute));
+
+            Run(screen.sounds.Single(c => c.name == ending).length);
+            Assert.IsNull(music.Ending, "once");
+            Assert.IsFalse(screen.GetComponentsInChildren<AudioSource>().Single(s => s.clip != null && s.clip.name == ending).loop);
+            Assert.IsNull(music.Playing, "then silence");
+        }
+
+        [TestCase(Outcome.Won)]
+        [TestCase(Outcome.Lost)]
+        public void Music_PlayAgain_FadesTheEndingIn0_3Seconds_ThenTeamSelect(Outcome outcome)
+        {
+            InTheBattle(outcome);
+            var music = screen.Music;
+            screen.ShowResult();
+            Run(1.5f);
+            screen.PlayAgain();
+            screen.ShowTeamSelect();   // what the loop does after Play again
+            Run(0.15f);
+            Assert.AreEqual(0.35f, music.EndingLevel, 0.04f, "half-way down");
+            Assert.IsNull(music.Playing, "no two tunes at once");
+            Run(0.2f);
+            Assert.IsNull(music.Ending);
+            Assert.AreEqual(SoundData.TeamMusic, music.Playing);
+            Assert.AreEqual(0.7f, music.Level, 0.001f);
+        }
+
+        void InTheBattle(Outcome outcome)
+        {
+            typeof(Fight).GetProperty("Outcome").SetValue(fight, outcome);
+            typeof(BattleScreen).GetField("fight", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(screen, fight);
+            screen.Music.Play(SoundData.BattleMusic, data["music_change_fade"]);
+            Run(0.02f);
+            Assert.AreEqual(SoundData.BattleMusic, screen.Music.Playing);
+        }
+
         [Test]
         public void Music_Ducks12Decibels_In0_1Seconds_AndIsBackIn0_5()
         {
@@ -602,7 +665,7 @@ namespace HeroHQ.Tests
                 var roots = scene.GetRootGameObjects();
                 Assert.AreEqual(1, roots.SelectMany(r => r.GetComponentsInChildren<AudioListener>()).Count());
                 var s = roots.SelectMany(r => r.GetComponentsInChildren<BattleScreen>()).Single();
-                Assert.AreEqual(29, s.sounds.Count(c => c != null), "run tools/make-scene.sh");
+                Assert.AreEqual(31, s.sounds.Count(c => c != null), "run tools/make-scene.sh");
                 Assert.IsNotNull(s.sound);
             }
             finally { UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true); }
