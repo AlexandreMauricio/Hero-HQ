@@ -43,7 +43,7 @@ namespace HeroHQ.Screens
             return Lead(skill.Name) + string.Join(", then ", phrases);
         }
 
-        /// <summary><paramref name="self"/>: how "self" reads, "self" in a skill, "itself" in a passive, "themselves" in a leader skill's trigger.</summary>
+        /// <summary><paramref name="self"/>: how "self" reads, "self" in a skill, the hero's name in a passive (17.15 B97), "themselves" in a leader skill's trigger.</summary>
         static string Phrase(PieceDef piece, PieceDef previous, bool again, string self, string named = null)
         {
             var who = Who(piece.Target, again, self, named);
@@ -66,7 +66,7 @@ namespace HeroHQ.Screens
                          : $"clear {piece.Count} bad effect{(piece.Count == 1 ? "" : "s")} from {who}";
                     break;
                 case "meter" when piece.Target == "self" && self != "self":
-                    text = $"{(piece.Percent >= 0 ? "fill" : "drain")} {(self == "itself" ? "its" : "their")} own turn meter by {Num(Math.Abs(piece.Percent ?? 0))} %";
+                    text = $"{(piece.Percent >= 0 ? "fill" : "drain")} {(self == "themselves" ? "their own" : self + "'s")} turn meter by {Num(Math.Abs(piece.Percent ?? 0))} %";
                     break;
                 case "meter":
                     text = piece.Percent >= 0 ? $"fill the turn meter of {who} by {Num(piece.Percent)} %"
@@ -101,13 +101,16 @@ namespace HeroHQ.Screens
         /// "At the start of the fight, every Greek ally: fill their own turn meter by 50 %". Several parts are joined
         /// with "; ". The name comes first when the data gives one.
         /// </summary>
-        public static string LeaderSentence(BonusSkillDef leader) => Bonus(leader, true);
+        public static string LeaderSentence(BonusSkillDef leader) => Bonus(leader, null);
 
-        /// <summary>A passive in words: "+5 % Dodge Chance for each other Greek ally", "When an ally falls below half Health: Taunt on itself for 1 turn".</summary>
-        public static string PassiveSentence(BonusSkillDef passive) => Bonus(passive, false);
+        /// <summary>A passive in words: "+5 % Dodge Chance for each other Greek ally", "When an ally falls below half Health: Taunt on Halvard for 1 turn".
+        /// <paramref name="hero"/>: the name of the hero who has it; a passive never calls a hero "it" (17.15 B97).</summary>
+        public static string PassiveSentence(BonusSkillDef passive, string hero) => Bonus(passive, hero);
 
-        static string Bonus(BonusSkillDef def, bool leader)
+        // hero: whose passive it is; null for a leader skill.
+        static string Bonus(BonusSkillDef def, string hero)
         {
+            var leader = hero == null;
             var parts = new List<string>();
             string lastAllies = null; double? lastPercent = null;
             foreach (var b in def.Bonuses ?? new BonusDef[0])
@@ -128,14 +131,14 @@ namespace HeroHQ.Screens
                     lastAllies = allies; lastPercent = b.If == null ? b.Percent : (double?)null;
                     text = allies + text;
                 }
-                parts.Add(b.If == null ? text : text + " " + Condition(b.If));
+                parts.Add(b.If == null ? text : text + " " + Condition(b.If, hero));
             }
             foreach (var t in def.Triggers ?? new TriggerDef[0])
             {
                 var who = !leader ? "" : t.Who == null ? " every ally" : " every " + Words(t.Who.Trait ?? t.Who.Class) + " ally";
-                var when = When(t.When);   // after "; " the moment carries on the sentence: "…on itself; at the start…"
+                var when = When(t.When, hero);   // after "; " the moment carries on the sentence: "…on Thordis; at the start…"
                 if (parts.Count > 0) when = char.ToLowerInvariant(when[0]) + when.Substring(1);
-                parts.Add($"{when}{(leader ? "," + who : "")}: {TriggerPieces(t, leader ? "themselves" : "itself", null)}");
+                parts.Add($"{when}{(leader ? "," + who : "")}: {TriggerPieces(t, hero ?? "themselves", null)}");
             }
             var sentence = string.Join("; ", parts);
             return string.IsNullOrEmpty(def.Name) ? sentence : Lead(def.Name) + sentence;
@@ -158,16 +161,15 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// One line of team select's list for one hero, from a bonus the hero gets: "Leader: +20 % Damage", "Passive: +5 % Dodge
-        /// Chance for each other Greek ally (have 2: +10 %)", "Passive: +100 % Crit Chance if it is this hero's first
-        /// attack". The words only: ON or OFF is <see cref="BonusLine.On"/> (a line at the moment has neither), so the screen
+        /// Chance for each other Greek ally (have 2: +10 %)", "Passive: +100 % Crit Chance on Strix's first attack". The words only: ON or OFF is <see cref="BonusLine.On"/> (a line at the moment has neither), so the screen
         /// colours it and the sentence can't disagree with the fight.
         /// </summary>
-        public static string LineText(BonusLine line)
+        public static string LineText(BonusLine line, string hero)
         {
             var b = line.Bonus;
             var text = $"{Prefix(line.Source)}: +{Num(b.Percent)} % {Words(b.Stat)}";
             if (b.If == null) return text;
-            text += " " + Condition(b.If);
+            text += " " + Condition(b.If, hero);
             if (line.AtTheMoment) return text;
             return b.If.Test == "per_ally_with" && line.On
                 ? $"{text} (have {line.Allies}: +{Num(line.Percent)} %)"
@@ -175,23 +177,24 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// One line of the list for a trigger the hero has: "Leader: At the start of the fight: fill its own turn meter by 50 %",
-        /// "Passive: At the start of the fight: Ward on itself for 2 turns, then Ward on Doc Nefer for 2 turns" (the named ally,
+        /// One line of the list for a trigger the hero has: "Leader: At the start of the fight: fill Skipjack's turn meter by 50 %",
+        /// "Passive: At the start of the fight: Ward on Ibis for 2 turns, then Ward on Doc Nefer for 2 turns" (the named ally,
         /// <see cref="TriggerLine.Named"/>). No ON or OFF: it happens during the fight.
         /// </summary>
-        public static string LineText(TriggerLine line) =>
-            $"{Prefix(line.Source)}: {When(line.When)}: {TriggerPieces(line.Trigger, "itself", line.Named?.Name)}";
+        public static string LineText(TriggerLine line, string hero) =>
+            $"{Prefix(line.Source)}: {When(line.When, hero)}: {TriggerPieces(line.Trigger, hero, line.Named?.Name)}";
 
         static string Prefix(BonusSource source) => source == BonusSource.Leader ? "Leader" : "Passive";
 
-        /// <summary>The four trigger moments of 02 GDD 8.</summary>
-        static string When(string when)
+        /// <summary>The four trigger moments of 02 GDD 8, by the hero's name (a leader skill, for many heroes, has none).</summary>
+        static string When(string when, string hero)
         {
+            var whose = hero == null ? "its" : hero + "'s";
             switch (when)
             {
                 case "fight_start": return "At the start of the fight";
-                case "turn_start": return "At the start of its turn";
-                case "attack_hits": return "Whenever its attack hits";
+                case "turn_start": return $"At the start of {whose} turn";
+                case "attack_hits": return $"Whenever {whose} attack hits";
                 case "ally_below_half": return "When an ally falls below half Health";
                 default: throw new ArgumentException($"SkillText has no words for the trigger moment '{when}'.");
             }
@@ -214,20 +217,22 @@ namespace HeroHQ.Screens
             }
         }
 
-        /// <summary>The six conditions of 02 GDD 7.3; "it" is the hero the piece is aimed at.</summary>
-        static string Condition(ConditionDef c)
+        /// <summary>The six conditions of 02 GDD 7.3; "it" in a skill is the hero the piece is aimed at. <paramref name="hero"/>: the passive's owner.</summary>
+        static string Condition(ConditionDef c, string hero = null)
         {
             switch (c.Test)
             {
                 case "allies_with": return $"if {c.Count} or more other allies are {Words(c.Trait ?? c.Class)}";
                 case "per_ally_with": return $"for each other {Words(c.Trait ?? c.Class)} ally";
                 case "target_has_effect": return $"if it has {Words(c.Effect)}";
-                case "target_has": return $"if it is {Words(c.Trait ?? c.Class)}";
+                case "target_has": return $"when the target is {AOrAn(Words(c.Trait ?? c.Class))}";   // B97
                 case "target_not_acted": return "if it hasn't acted yet this fight";
-                case "first_attack": return "if it is this hero's first attack";
+                case "first_attack": return $"on {hero ?? "this hero"}'s first attack";
                 default: throw new ArgumentException($"SkillText has no words for the condition '{c.Test}'.");
             }
         }
+
+        static string AOrAn(string word) => ("AEIOU".IndexOf(word[0]) >= 0 ? "an " : "a ") + word;
 
         /// <summary>The effect's name in words; a Barrier also says its size (a piece's percent is % of the holder's max Health).</summary>
         static string EffectName(PieceDef piece) =>

@@ -709,21 +709,22 @@ namespace HeroHQ.Screens
         public GameObject Pointer { get; }
         public void ShowPointer(bool on) => Pointer.SetActive(on && Acting);
 
-        /// <summary>17.15: the floor glow is this much bigger than the disc (the bloom outside the edge); its pulse's low;
+        /// <summary>17.15: the floor ring's edge against the disc (B96: 1.4, measured on the passed still), the glow's whole size (the bloom outside the edge); its pulse's low;
         /// the pointer's size and its gap over the plate (room for the effect icons).</summary>
-        public const float FloorGlowGrow = 1.45f, FloorPulseLow = 0.85f, PointerRise = 62;
+        public const float FloorRingGrow = 1.4f, FloorGlowGrow = 1.75f, FloorPulseLow = 0.85f, PointerRise = 62;
         public static readonly Vector2 PointerSize = new Vector2(60, 38);
 
         static Sprite floorGlow, pointerArrow;
-        static readonly Color32 GlowGold = new Color32(0xF5, 0xA8, 0x14, 0xFF), GlowCore = new Color32(0xFF, 0xF2, 0xB8, 0xFF);
+        static readonly Color32 GlowGold = new Color32(0xF5, 0xA8, 0x14, 0xFF), GlowCore = new Color32(0xFF, 0xF2, 0xB8, 0xFF),
+                                FloorFill = new Color32(0xDC, 0xAC, 0x30, 0xFF), FloorBloom = new Color32(0xFF, 0xCC, 0x3C, 0xFF);   // B96: the still's yellow gold
 
-        // The floor glow, drawn once: a soft gold fill rising toward the rim, a bright warm-gold edge with a pale core at
-        // 0.77 of the radius, and a bloom fading outside it. No hard line anywhere (17.15's look, made exact).
+        // The floor glow, drawn once: a yellow-gold pool, a warm-gold edge with a thin pale core at 0.8 of the radius, and a
+        // yellow bloom fading outside it. No hard line anywhere (17.15's look, made exact).
         static Sprite FloorGlowSprite()
         {
             if (floorGlow != null) return floorGlow;
             const int n = 256;
-            const float edge = 1 / FloorGlowGrow, band = 0.11f;
+            const float edge = FloorRingGrow / FloorGlowGrow, band = 0.09f;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Acting floor" };
             var px = new Color32[n * n];
             for (var y = 0; y < n; y++)
@@ -731,11 +732,11 @@ namespace HeroHQ.Screens
                 {
                     var dx = (x + 0.5f) / n * 2 - 1; var dy = (y + 0.5f) / n * 2 - 1;
                     var d = Mathf.Sqrt(dx * dx + dy * dy);
-                    var fill = d < edge ? 0.7f + 0.3f * Mathf.Pow(d / edge, 2) : 0;   // B94: a bright disc, not a faint line
-                    var rim = Mathf.Exp(-Mathf.Pow((d - edge) / band, 2));                                 // the bright edge
-                    var bloom = d > edge ? 0.9f * Mathf.Pow(Mathf.Clamp01(1 - (d - edge) / (1 - edge)), 2) : 0;
-                    var a = Mathf.Clamp01(Mathf.Max(fill, bloom) + rim);
-                    var c = Color32.Lerp(GlowGold, GlowCore, Mathf.Exp(-Mathf.Pow((d - edge) / (band * 0.35f), 2)));
+                    var rim = Mathf.Exp(-Mathf.Pow((d - edge) / band, 2));                  // the bright edge
+                    var ground = d < edge ? 0.97f : Mathf.Pow(Mathf.Clamp01((1 - d) / (1 - edge)), 1.6f);   // the pool; the bloom
+                    var a = Mathf.Max(ground, rim);
+                    var c = Color32.Lerp(d < edge ? FloorFill : FloorBloom, GlowGold, rim);
+                    c = Color32.Lerp(c, GlowCore, Mathf.Exp(-Mathf.Pow((d - edge) / (band * 0.3f), 2)));
                     c.a = (byte)(255 * a);
                     px[y * n + x] = c;
                 }

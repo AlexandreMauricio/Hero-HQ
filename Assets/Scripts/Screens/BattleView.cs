@@ -551,9 +551,6 @@ namespace HeroHQ.Screens
         /// <summary>The face picture inside <see cref="RailFace"/>, scaled to cover its circle with the top kept.</summary>
         public Image RailFacePicture { get; private set; }
         Text railInitials;
-        /// <summary>B4: the bronze seam, whole while the buttons are away, broken round the face and the rounds while they show.</summary>
-        public GameObject SeamWhole { get; private set; }
-        public GameObject SeamCut { get; private set; }
         string infoText = "", infoName;
 
         readonly List<SkillButton> buttons = new List<SkillButton>();
@@ -585,30 +582,33 @@ namespace HeroHQ.Screens
 
         void BuildBottomBand()
         {
+            // B95: everything below sits in one box that slides off the screen's bottom and back (its CanvasGroup stops taps while away).
+            railBox = NewRect("Rail box", BottomBand);
+            railBox.Inset(0);
+            railGroup = railBox.gameObject.AddComponent<CanvasGroup>();
+            railMover = railBox.gameObject.AddComponent<Mover>();
+
             // B4: one slim graphite rail from y 964 to past the screen's bottom, past the safe area's sides to the screen's.
-            var rail = Kit("Rail", BottomBand, "rail", 0, Body).rectTransform;
+            var rail = Kit("Rail", railBox, "rail", 0, Body).rectTransform;
             rail.anchorMin = Vector2.zero;
             rail.anchorMax = Vector2.one;
             rail.offsetMin = new Vector2(-ReferenceWidth, -(ReferenceHeight - BandBottom) - RailPastBottom);
             rail.offsetMax = new Vector2(ReferenceWidth, -RailTop + RailPad);   // the sprite's 8 px shadow pad sits above the edge
 
             // The bronze seam on the rail's top edge, broken round the face and each round (5 px clear of its rim).
-            SeamWhole = NewRect("Seam whole", BottomBand).gameObject;
-            SeamCut = NewRect("Seam cut", BottomBand).gameObject;
-            ((RectTransform)SeamWhole.transform).Inset(0);
-            ((RectTransform)SeamCut.transform).Inset(0);
-            SeamPiece(SeamWhole.transform, -ReferenceWidth, false, -ReferenceWidth, true);
+            var seam = NewRect("Seam", railBox);
+            seam.Inset(0);
             var faceHalf = Clear(FaceRing / 2, FaceCentreY);
             float Half(float d) => Clear(d / 2 + SeamClear, SkillCentreY);
             float special = UltimateCentreFromRight + GapSpecialUltimate, basic = BasicFromRight;
-            SeamPiece(SeamCut.transform, -ReferenceWidth, false, FaceCentreX - faceHalf, false);
-            SeamPiece(SeamCut.transform, FaceCentreX + faceHalf, false, basic + Half(SkillD), true);
-            SeamPiece(SeamCut.transform, basic - Half(SkillD), true, special + Half(SkillD), true);
-            SeamPiece(SeamCut.transform, special - Half(SkillD), true, UltimateCentreFromRight + Half(UltimateD), true);
-            SeamPiece(SeamCut.transform, UltimateCentreFromRight - Half(UltimateD), true, -ReferenceWidth, true);
+            SeamPiece(seam, -ReferenceWidth, false, FaceCentreX - faceHalf, false);
+            SeamPiece(seam, FaceCentreX + faceHalf, false, basic + Half(SkillD), true);
+            SeamPiece(seam, basic - Half(SkillD), true, special + Half(SkillD), true);
+            SeamPiece(seam, special - Half(SkillD), true, UltimateCentreFromRight + Half(UltimateD), true);
+            SeamPiece(seam, UltimateCentreFromRight - Half(UltimateD), true, -ReferenceWidth, true);
 
             // The face: a round picture (120) in the kit's round frame tinted gold (F3: gold = the acting hero), half above the rail.
-            RailFace = NewRect("Rail face", BottomBand);
+            RailFace = NewRect("Rail face", railBox);
             RailFace.anchorMin = RailFace.anchorMax = new Vector2(0, 1);
             RailFace.sizeDelta = new Vector2(FaceRing, FaceRing);
             RailFace.anchoredPosition = new Vector2(FaceCentreX, -FaceCentreY);
@@ -620,27 +620,20 @@ namespace HeroHQ.Screens
             RailFacePicture = Panel("Face picture", inside.rectTransform, Color.white);
             var ring = Panel("Ring", RailFace, SkillGold, Ui("frame_round") ?? SoftRing(8f / 148f, 0));
             ring.rectTransform.Inset(-(FaceRing * 156f / 144f - FaceRing) / 2);
-            RailFace.gameObject.SetActive(false);
 
             // One line on the rail: TITLE (Bangers 48, white, dark stroke, slanted), the gold skill name (32), the hint (40).
-            TurnLine = Lettering(Label("Turn", BottomBand, "", 48, Color.white, TextAnchor.MiddleLeft));
+            TurnLine = Lettering(Label("Turn", railBox, "", 48, Color.white, TextAnchor.MiddleLeft));
             TurnLine.fontStyle = FontStyle.Italic;   // slant only: Bangers has no bold (8.5)
             var stroke = TurnLine.gameObject.AddComponent<Outline>();
             stroke.effectColor = Body;
             stroke.effectDistance = new Vector2(3, -3);
-            SkillName = Label("Skill name", BottomBand, "", 32, SkillGold, TextAnchor.MiddleLeft);
+            SkillName = Label("Skill name", railBox, "", 32, SkillGold, TextAnchor.MiddleLeft);
             SkillName.fontStyle = FontStyle.Bold;
-            InfoStrip = Label("Info strip", BottomBand, "", HintMax, RailWords, TextAnchor.MiddleLeft);
+            InfoStrip = Label("Info strip", railBox, "", HintMax, RailWords, TextAnchor.MiddleLeft);
             if (SentenceFont != null) InfoStrip.font = SentenceFont;   // B20: the plain sans, as the still
             InfoStrip.horizontalOverflow = HorizontalWrapMode.Wrap;   // HintSize picks the size; two lines only past 32 px
 
-            // Right part: the corner (the acting hero's face and turn, shown while the buttons are away), then the three
-            // buttons on top of it, in one box that slides them in and out together (P2b-04).
-            buttonsRoot = NewRect("Buttons", BottomBand);
-            buttonsRoot.Inset(0);
-            buttonsGroup = buttonsRoot.gameObject.AddComponent<CanvasGroup>();
-            buttonsMover = buttonsRoot.gameObject.AddComponent<Mover>();
-            // B4: centres on one line (y 952), the Ultimate nearest the right thumb, gaps 220 and 198; no names.
+            // Right part, the three buttons. B4: centres on one line (y 952), the Ultimate nearest the right thumb, gaps 220 and 198; no names.
             buttons.Add(SkillButtonAt(HeroHQ.Rules.Button.Basic, SkillD, BasicFromRight));
             buttons.Add(SkillButtonAt(HeroHQ.Rules.Button.Special, SkillD, special));
             buttons.Add(SkillButtonAt(HeroHQ.Rules.Button.Ultimate, UltimateD, UltimateCentreFromRight));
@@ -729,15 +722,15 @@ namespace HeroHQ.Screens
             return cut < 0 ? text : text.Substring(0, cut) + "…";
         }
 
-        // The rail's words from what is shown: only while your hero chooses.
+        // The rail's words from what is shown. Only while your hero chooses: a rail sliding away keeps its words.
         void ShowRailWords()
         {
-            var on = ButtonsShown;
-            TurnLine.text = on && actingNow != null ? $"{actingNow.Hero.ShortName}'s turn".ToUpperInvariant() : "";
-            SkillName.text = on && !string.IsNullOrEmpty(infoName) ? infoName.ToUpperInvariant() : "";
+            if (!ButtonsShown) return;
+            TurnLine.text = actingNow != null ? $"{actingNow.Hero.ShortName}'s turn".ToUpperInvariant() : "";
+            SkillName.text = !string.IsNullOrEmpty(infoName) ? infoName.ToUpperInvariant() : "";
             var text = infoText;
             if (SkillName.text.Length > 0) text = RailClause(text, infoName);
-            InfoStrip.text = !on ? "" : string.IsNullOrEmpty(text) ? StartHint : text;
+            InfoStrip.text = string.IsNullOrEmpty(text) ? StartHint : text;
             LayoutRail();
         }
 
@@ -745,7 +738,7 @@ namespace HeroHQ.Screens
         {
             // The button's root: a square of the round plus its shadow pad, centred on the round (B11 spec).
             var side = d + 2 * SkillPad;
-            var rect = NewRect(kind.ToString(), buttonsRoot);
+            var rect = NewRect(kind.ToString(), railBox);
             rect.anchorMin = rect.anchorMax = new Vector2(1, 1);
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(side, side);
@@ -1019,60 +1012,57 @@ namespace HeroHQ.Screens
             mover.Shake(HeroFigure.ShakeSeconds, HeroFigure.ShakePixels);
         }
 
-        // ---- the buttons only exist on your hero's choice (17.3.1 *No buttons off-turn*, OWNER 2026-11-18) -------------------
+        // ---- the rail only exists on your hero's choice (17.3.1 *No buttons off-turn*, OWNER 2026-11-18; 17.15 B95, OWNER 2026-12-19) --
 
-        /// <summary>How long the three buttons take to slide in or out (17.3.1), and how far down they go (clear of the screen's bottom edge).</summary>
-        public const float ButtonSlideSeconds = 0.15f, ButtonHideDrop = 340;
+        /// <summary>How long the rail takes to slide in or out (17.15 B95), and how far down it goes (its badges clear of the screen's bottom edge).</summary>
+        public const float RailSlideSeconds = 0.2f, RailDrop = 340;
 
-        RectTransform buttonsRoot;
-        CanvasGroup buttonsGroup;
-        Mover buttonsMover;
+        RectTransform railBox;
+        CanvasGroup railGroup;
+        Mover railMover;
 
-        /// <summary>The three buttons are on the screen (or sliding in): only while one of your heroes is choosing.</summary>
+        /// <summary>The rail and its three buttons are on the screen (or sliding in): only while one of your heroes is choosing.</summary>
         public bool ButtonsShown { get; private set; }
-        /// <summary>The box the three buttons slide in. Its <c>Mover.Home</c> says where it is going: 0 when shown, <see cref="ButtonHideDrop"/> down when hidden.</summary>
-        public RectTransform ButtonsBox => buttonsRoot;
+        /// <summary>The box the whole rail slides in. Its <c>Mover.Home</c> says where it is going: 0 when shown, <see cref="RailDrop"/> down when hidden.</summary>
+        public RectTransform RailBox => railBox;
         /// <summary>True while the buttons accept taps: shown, and not sliding out.</summary>
-        public bool ButtonsTakeTaps => buttonsGroup.blocksRaycasts;
+        public bool ButtonsTakeTaps => railGroup.blocksRaycasts;
 
-        // Your hero is choosing: the buttons slide up from the bottom (once; later taps only redraw them).
+        // Your hero is choosing: the rail slides up from the bottom (once; later taps only redraw them).
         void ShowButtonsPanel()
         {
             if (ButtonsShown) return;
             ButtonsShown = true;
-            buttonsGroup.blocksRaycasts = true;
-            buttonsMover.MoveTo(Vector2.zero, ButtonSlideSeconds);
+            railGroup.blocksRaycasts = true;
+            railMover.MoveTo(Vector2.zero, RailSlideSeconds);
             ShowRailState();
         }
 
         /// <summary>
-        /// Not your hero's choice: the buttons slide out (17.3.1: hidden during playback, cut-ins, the result and every
-        /// enemy turn, not greyed) and no tap reaches them from this moment. They keep what they showed while they leave;
-        /// the next choice redraws them. <paramref name="slide"/> false puts them away at once (a new fight; the build).
+        /// Not your hero's choice: the rail slides out, buttons and all (17.15 B95: away during playback, cut-ins, the result
+        /// and every enemy turn) and no tap reaches it from this moment. It keeps what it showed while it leaves;
+        /// the next choice redraws it. <paramref name="slide"/> false puts it away at once (a new fight; the build).
         /// </summary>
         public void HideButtons(bool slide = true)
         {
             ButtonsShown = false;
-            buttonsGroup.blocksRaycasts = false;
-            var away = new Vector2(0, -ButtonHideDrop);
-            if (slide) buttonsMover.MoveTo(away, ButtonSlideSeconds);
-            else buttonsMover.SnapTo(away);
+            railGroup.blocksRaycasts = false;
+            var away = new Vector2(0, -RailDrop);
+            if (slide) railMover.MoveTo(away, RailSlideSeconds);
+            else railMover.SnapTo(away);
             foreach (var b in buttons) b.Look = ButtonLook.Hidden;
             infoText = "";
             infoName = null;
             ShowRailState();
         }
 
-        // ---- whose turn: the rail's face and words on your choices; on enemy turns the rail stays empty (B16, OWNER 2026-12-09) --
+        // ---- whose turn: the rail's face and words on your choices; on enemy turns the rail is away (B95) --
 
         Fighter actingNow;
 
         void ShowRailState()
         {
             var choosing = actingNow != null && ButtonsShown;
-            RailFace.gameObject.SetActive(choosing);
-            SeamCut.SetActive(choosing);
-            SeamWhole.SetActive(!choosing);
             ShowRailWords();
             if (choosing) ShowRailFace(actingNow.Hero);
             if (actingNow != null && figures.TryGetValue(actingNow, out var figure)) figure.ShowPointer(choosing);   // 17.15

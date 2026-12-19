@@ -286,7 +286,7 @@ namespace HeroHQ.Tests
         {
             var fight = AtP0();
             screen.BeginYourTurn(fight);
-            var mover = View.ButtonsBox.GetComponent<Mover>();
+            var mover = View.RailBox.GetComponent<Mover>();
             mover.Advance(1);   // they have arrived
             Assert.IsTrue(View.ButtonsShown);
             Assert.AreEqual(Vector2.zero, mover.Home);
@@ -300,7 +300,7 @@ namespace HeroHQ.Tests
             Assert.IsTrue(View.ButtonsShown);
             Assert.AreEqual(Vector2.zero, mover.Home);
             Assert.IsFalse(mover.Moving, "Resume starts no slide");
-            Assert.AreEqual(Vector2.zero, View.ButtonsBox.anchoredPosition);
+            Assert.AreEqual(Vector2.zero, View.RailBox.anchoredPosition);
         }
 
         [Test]
@@ -335,7 +335,7 @@ namespace HeroHQ.Tests
             Assert.IsFalse(View.End.activeSelf, "no result panel");
             Assert.IsFalse(View.ButtonsShown, "the buttons start hidden until the next fight's first choice");
             Assert.IsFalse(View.ButtonsTakeTaps);
-            Assert.AreEqual(new Vector2(0, -BattleView.ButtonHideDrop), View.ButtonsBox.anchoredPosition, "away at once, not sliding");
+            Assert.AreEqual(new Vector2(0, -BattleView.RailDrop), View.RailBox.anchoredPosition, "away at once, not sliding");
 
             screen.TapButton(Button.Basic);
             Assert.IsNull(screen.Armed, "with no fight in hand nothing can be tapped");
@@ -364,7 +364,7 @@ namespace HeroHQ.Tests
             Assert.IsTrue(screen.TeamSelect.Visible, "team select is up");
             Assert.IsFalse(screen.StartPressed);
             Assert.IsFalse(View.ButtonsShown);
-            Assert.AreEqual(new Vector2(0, -BattleView.ButtonHideDrop), View.ButtonsBox.anchoredPosition);
+            Assert.AreEqual(new Vector2(0, -BattleView.RailDrop), View.RailBox.anchoredPosition);
         }
 
         // ---- the gear and the panel as drawn (17.8; S12) --------------------------------------------------------------

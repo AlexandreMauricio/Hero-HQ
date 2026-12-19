@@ -245,7 +245,7 @@ namespace HeroHQ.Tests
 
                 Assert.AreEqual(SkillText.Sentence(hero.Ultimate), card.Lines[2].Text);
 
-                Assert.AreEqual(SkillText.PassiveSentence(hero.Passive), card.Lines[3].Text);
+                Assert.AreEqual(SkillText.PassiveSentence(hero.Passive, hero.Name), card.Lines[3].Text);
 
                 // a fight's first moment: only what fight start put on (P3-04: Thordis's Momentum per Outlaw ally)
 

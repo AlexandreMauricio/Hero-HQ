@@ -76,7 +76,7 @@ namespace HeroHQ.Screens
                     rows.Add(new SynergyRow
                     {
                         Title = b.Hero.Name,
-                        Words = SkillText.LineText(trigger),
+                        Words = SkillText.LineText(trigger, b.Hero.Name),
                         State = SynergyState.None,
                         Heroes = placed.Where(h => h.Id == b.Hero.Id || h.Id == trigger.Named.Id).Select(h => h.Id).ToList(),
                     });

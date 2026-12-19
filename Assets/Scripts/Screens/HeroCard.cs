@@ -69,7 +69,7 @@ namespace HeroHQ.Screens
                 new Line("Basic", SkillText.Sentence(hero.Basic)),
                 new Line("Special", SkillText.Sentence(hero.Special)),
                 new Line("Ultimate", SkillText.Sentence(hero.Ultimate)),
-                new Line("Passive", SkillText.PassiveSentence(hero.Passive)),
+                new Line("Passive", SkillText.PassiveSentence(hero.Passive, hero.Name)),
             };
             lines.Add(new Line(leader ? "Leader skill" : LeaderLabelWhenNot, SkillText.LeaderSentence(hero.Leader)));
 

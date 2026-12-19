@@ -106,7 +106,7 @@ namespace HeroHQ.Tests
             foreach (var b in View.Buttons) Assert.AreEqual(Look.Hidden, b.Look, $"{b.Kind} hidden while it plays back (P2b-04)");
             Assert.IsFalse(View.ButtonsShown);
             Assert.IsFalse(View.ButtonsTakeTaps, "no tap reaches them from the moment you commit");
-            Assert.AreEqual(new Vector2(0, -BattleView.ButtonHideDrop), View.ButtonsBox.GetComponent<Mover>().Home, "sliding out");
+            Assert.AreEqual(new Vector2(0, -BattleView.RailDrop), View.RailBox.GetComponent<Mover>().Home, "sliding out");
         }
 
         [Test]
@@ -669,58 +669,67 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheButtons_AreOnScreenOnlyWhileYourHeroChooses_SlidingInAndOutIn15Hundredths()
+        public void TheButtons_AreOnScreenOnlyWhileYourHeroChooses_SlidingInAndOutInTwoTenths()
         {
             var fight = AtP0();
-            var box = View.ButtonsBox.GetComponent<Mover>();
-            var away = new Vector2(0, -BattleView.ButtonHideDrop);
+            var box = View.RailBox.GetComponent<Mover>();
+            var away = new Vector2(0, -BattleView.RailDrop);
             Assert.IsFalse(View.ButtonsShown, "a fight starts with them away");
             Assert.IsFalse(View.ButtonsTakeTaps);
-            Assert.AreEqual(away, View.ButtonsBox.anchoredPosition, "put away at once, not slid");
-            Assert.AreEqual(0.15f, BattleView.ButtonSlideSeconds);
+            Assert.AreEqual(away, View.RailBox.anchoredPosition, "put away at once, not slid");
+            Assert.AreEqual(0.2f, BattleView.RailSlideSeconds, "17.15 B95");
 
             screen.BeginYourTurn(fight);
             Assert.IsTrue(View.ButtonsShown);
             Assert.IsTrue(View.ButtonsTakeTaps);
             Assert.AreEqual(Vector2.zero, box.Home, "sliding in");
-            box.Advance(0.075f);
-            Assert.Greater(View.ButtonsBox.anchoredPosition.y, away.y, "on the way");
-            Assert.Less(View.ButtonsBox.anchoredPosition.y, 0, "not there yet");
             box.Advance(0.1f);
-            Assert.AreEqual(Vector2.zero, View.ButtonsBox.anchoredPosition, "in");
+            Assert.Greater(View.RailBox.anchoredPosition.y, away.y, "on the way");
+            Assert.Less(View.RailBox.anchoredPosition.y, 0, "not there yet");
+            box.Advance(0.11f);
+            Assert.AreEqual(Vector2.zero, View.RailBox.anchoredPosition, "in");
             screen.TapButton(Button.Basic);                       // arming redraws them; nothing slides again
             Assert.IsFalse(box.Moving);
 
             screen.TapHero(fight.Enemies[0]);                     // commits
             Assert.IsFalse(View.ButtonsShown);
             Assert.IsFalse(View.ButtonsTakeTaps, "no tap reaches them from the moment you commit");
-            box.Advance(0.2f);
-            Assert.AreEqual(away, View.ButtonsBox.anchoredPosition, "out");
+            box.Advance(0.21f);
+            Assert.AreEqual(away, View.RailBox.anchoredPosition, "out");
         }
 
         [Test]
-        public void OnEnemyTurns_TheRailStaysEmpty_NoFaceNoWords_AndTheOldCornerIsGone()
+        public void OutsideYourChoice_TheWholeRailIsOffTheScreen_AndTakesNoTap()
         {
-            // B16 option 2 (OWNER 2026-12-09): the turn bar's NOW slot and the action banner say whose turn it is.
+            // 17.15 B95 (OWNER 2026-12-19): no band at all while nobody of yours chooses; the rail leaves with its words on.
             var fight = AtP0();
             Assert.IsNull(View.BottomBand.Find("Acting corner"), "the old slanted corner is removed");
-            void Empty(string when)
+            Assert.AreEqual(1, View.BottomBand.childCount, "everything in the band is in the box that slides");
+            var corners = new Vector3[4];
+            void Away(string when)
             {
-                Assert.IsFalse(View.RailFace.gameObject.activeSelf, when + ": no face");
-                Assert.AreEqual("", View.TurnLine.text, when + ": no title");
-                Assert.AreEqual("", View.SkillName.text, when + ": no skill name");
-                Assert.AreEqual("", View.InfoStrip.text, when + ": no hint line");
+                View.RailBox.GetComponent<Mover>().Advance(1);
+                Assert.IsFalse(View.RailBox.GetComponent<CanvasGroup>().blocksRaycasts, when + ": no tap reaches it");
+                ((RectTransform)View.Canvas.transform).GetWorldCorners(corners);
+                var bottom = corners[0].y;
+                foreach (var g in View.RailBox.GetComponentsInChildren<UnityEngine.UI.Graphic>())
+                {
+                    g.rectTransform.GetWorldCorners(corners);
+                    Assert.LessOrEqual(corners.Max(c => c.y), bottom, $"{when}: {g.name} is under the screen's bottom edge");
+                }
             }
-            Empty("nobody acting");
+            Away("nobody acting");
             View.ShowActing(fight.Enemies[0]);
-            Empty("a rival's turn");
+            Away("a rival's turn");
             screen.BeginYourTurn(fight);
-            Assert.IsTrue(View.RailFace.gameObject.activeSelf, "your choice: the face is up");
+            Assert.AreEqual(Vector2.zero, View.RailBox.GetComponent<Mover>().Home, "your choice: the rail comes up");
             screen.TapButton(Button.Basic);
+            var hint = View.InfoStrip.text;
             screen.TapHero(fight.Enemies[0]);
-            Empty("committed, your hero plays");
+            Assert.AreEqual(hint, View.InfoStrip.text, "it leaves with its words, not as an empty band");
+            Away("committed, your hero plays");
             View.ShowActing(null);
-            Empty("at the result");
+            Away("at the result");
         }
 
         // B29 option 2 (OWNER 2026-12-10): the acting hero's body in front of every other body; the rest far to near; plates stay above all.
@@ -756,32 +765,19 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheTurnLine_ShowsOnlyWithTheRailFace_OnYourOwnChoice()
+        public void TheRail_ComesBackWithTheStartHint_NotTheLastSkillsWords()
         {
             var fight = AtP0();
-            bool Both() => View.TurnLine.text != "" && !View.RailFace.gameObject.activeSelf;
-
-            Assert.AreEqual("", View.TurnLine.text, "nobody acting");
             View.ShowActing(fight.Acting);
-            Assert.AreEqual("", View.TurnLine.text, "before the choice: corner only");
-            Assert.IsFalse(Both());
-
             screen.BeginYourTurn(fight);
-            Assert.AreEqual("P0'S TURN", View.TurnLine.text, "your choice: the line, with the skill sentence beside it");
-            Assert.IsFalse(Both());
-
             screen.TapButton(Button.Basic);
-            Assert.AreEqual("P0'S TURN", View.TurnLine.text, "still choosing (armed): the line stays");
             screen.TapHero(fight.Enemies[0]);
-            Assert.AreEqual("", View.TurnLine.text, "committed, the buttons slide out: the corner takes over");
-            Assert.IsFalse(Both());
-
             View.ShowActing(fight.Enemies[0]);
-            Assert.AreEqual("", View.TurnLine.text, "a rival's turn: corner only");
-            Assert.IsFalse(Both());
-
-            View.ShowActing(null);
-            Assert.AreEqual("", View.TurnLine.text);
+            View.ShowActing(fight.Players[0]);
+            screen.BeginYourTurn(fight);
+            Assert.AreEqual("P0'S TURN", View.TurnLine.text);
+            Assert.AreEqual("", View.SkillName.text);
+            Assert.AreEqual(BattleView.StartHint, View.InfoStrip.text);
         }
 
         [Test]
@@ -791,8 +787,8 @@ namespace HeroHQ.Tests
             screen.BeginYourTurn(fight);                          // sliding in, never finished
             View.ShowFight(fight, fight.Data.Board);
             Assert.IsFalse(View.ButtonsShown);
-            Assert.IsFalse(View.ButtonsBox.GetComponent<Mover>().Moving);
-            Assert.AreEqual(new Vector2(0, -BattleView.ButtonHideDrop), View.ButtonsBox.anchoredPosition);
+            Assert.IsFalse(View.RailBox.GetComponent<Mover>().Moving);
+            Assert.AreEqual(new Vector2(0, -BattleView.RailDrop), View.RailBox.anchoredPosition);
         }
 
         [Test]
@@ -875,8 +871,7 @@ namespace HeroHQ.Tests
             View.ShowActing(fight.Acting);
             screen.BeginYourTurn(fight);
             Assert.IsFalse(View.SkillName.gameObject.activeSelf, "no name before arming");
-            Assert.IsTrue(View.RailFace.gameObject.activeSelf, "the face on the rail");
-            Assert.IsTrue(View.SeamCut.activeSelf && !View.SeamWhole.activeSelf, "the seam broken round the face and rounds");
+            Assert.IsTrue(View.RailFace.gameObject.activeInHierarchy, "the face on the rail");
             screen.TapButton(Button.Basic);
             var skill = fight.Options[0].Skill;
             Assert.AreEqual(skill.Name.ToUpperInvariant(), View.SkillName.text);
@@ -886,11 +881,6 @@ namespace HeroHQ.Tests
             var name = View.SkillName.rectTransform;
             Assert.AreEqual(title.anchoredPosition.x + title.sizeDelta.x + 26, name.anchoredPosition.x, 0.01f, "26 px after the title");
             Assert.AreEqual(name.anchoredPosition.x + name.sizeDelta.x + 12, View.InfoStrip.rectTransform.offsetMin.x, 0.01f, "the hint 12 px after");
-            View.HideButtons(slide: false);
-            Assert.AreEqual("", View.TurnLine.text);
-            Assert.AreEqual("", View.InfoStrip.text);
-            Assert.IsFalse(View.RailFace.gameObject.activeSelf);
-            Assert.IsTrue(View.SeamWhole.activeSelf && !View.SeamCut.activeSelf, "whole seam with the buttons away");
         }
 
         // Fit test (every screen, each width), B20: the rail is laid out by the view's own code in the band the device

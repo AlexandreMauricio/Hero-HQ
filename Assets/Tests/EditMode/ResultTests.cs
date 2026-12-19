@@ -253,8 +253,7 @@ namespace HeroHQ.Tests
 
             Assert.AreEqual(0, View.Bar.Count, "the bar is empty");
             Assert.AreEqual(0, View.BarRow.childCount, "and nothing of it is left to see");
-            Assert.IsFalse(View.RailFace.gameObject.activeSelf, "no face on the rail");
-            Assert.AreEqual("", View.TurnLine.text);
+            Assert.IsFalse(View.BottomBand.gameObject.activeSelf, "no rail");
             Assert.IsFalse(View.ButtonsShown);
             Assert.IsFalse(View.ButtonsTakeTaps);
         }
