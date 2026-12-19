@@ -393,12 +393,12 @@ namespace HeroHQ.Tests
             screen.ShowTeamSelect();
             Run(0.1f);
             screen.Music.Ducked = true;
-            Run(0.1f);
-            Assert.AreEqual(0.7f * Mathf.Pow(10, -12 / 20f), screen.Music.Level, 0.005f);
+            screen.Music.Step(0.1f);
+            Assert.AreEqual(0.7f * Mathf.Pow(10, -12 / 20f), screen.Music.Level, 0.001f);
             screen.Music.Ducked = false;
-            Run(0.25f);
-            Assert.AreEqual(0.7f * Mathf.Pow(10, -6 / 20f), screen.Music.Level, 0.02f);
-            Run(0.27f);
+            screen.Music.Step(0.25f);
+            Assert.AreEqual(0.7f * Mathf.Pow(10, -6 / 20f), screen.Music.Level, 0.001f);
+            screen.Music.Step(0.25f);
             Assert.AreEqual(0.7f, screen.Music.Level, 0.001f);
             Assert.AreEqual(SoundData.TeamMusic, screen.Music.Playing, "it played on underneath");
         }
@@ -421,6 +421,167 @@ namespace HeroHQ.Tests
             Assert.IsTrue(screen.SoundEffects.Sounding(SoundData.StingFull), "0.2 s of it left");
             Run(0.4f);
             Assert.IsFalse(screen.SoundEffects.Sounding(SoundData.StingFull));
+        }
+
+        // ---- the gear panel's sliders (UI Kit, Settings panel with sound) ---------------------------------------------------------------
+
+        SettingsPanel Panel => screen.View.Settings;
+        static float At(float value) => Mathf.Lerp(VolumeSlider.ThumbFrom, VolumeSlider.ThumbTo, value / 100);
+
+        [Test]
+        public void FirstRun_70And100_AndAnotherRunRemembersWhatYouLeft()
+        {
+            screen.OpenSettings();
+            Assert.AreEqual("70", Panel.Music.Number.text);
+            Assert.AreEqual("100", Panel.Effects.Number.text);
+            Panel.Music.Press(0, At(35));
+            Panel.Music.Lift(0);
+            Panel.Effects.Press(0, At(0));
+            Panel.Effects.Lift(0);
+            Assert.AreEqual("OFF", Panel.Effects.Number.text);
+            Assert.IsFalse(Panel.Effects.Fill.gameObject.activeSelf, "no fill at 0");
+            UnityEngine.Object.DestroyImmediate(root);
+
+            root = new GameObject("SoundTests");
+            screen = root.AddComponent<BattleScreen>();
+            screen.sound = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/sound.json");
+            screen.sounds = BattleSceneBuilder.Sounds();
+            screen.BuildView();
+            Assert.AreEqual(0.35f, screen.Music.Volume, 0.001f);
+            Assert.AreEqual(0, screen.SoundEffects.Volume);
+            screen.OpenSettings();
+            Assert.AreEqual((35, 0), (Panel.Music.Value, Panel.Effects.Value));
+        }
+
+        [Test]
+        public void ATouch_MovesTheThumbThere_PastEitherEndIsTheEnd_AndOnlyThatFingerCounts()
+        {
+            screen.OpenSettings();
+            var music = Panel.Music;
+            music.Press(1, 0);
+            Assert.AreEqual(0, music.Value);
+            Assert.IsTrue(music.Dragging);
+            Assert.AreEqual(BattleView.SkillGold, music.Number.color, "held: gold");
+            music.Press(2, At(80));
+            music.Move(2, At(80));
+            music.Lift(2);
+            Assert.AreEqual(0, music.Value, "a second finger does nothing");
+            Assert.IsTrue(music.Dragging);
+            music.Move(1, 5000);
+            Assert.AreEqual(100, music.Value);
+            music.Move(1, At(42));
+            music.Lift(1);
+            Assert.AreEqual(42, music.Value);
+            Assert.IsFalse(music.Dragging);
+            Assert.AreEqual(Color.white, music.Number.color);
+            music.Move(1, At(90));
+            Assert.AreEqual(42, music.Value, "lifted");
+        }
+
+        [Test]
+        public void Music_IsHeardWhileYouDrag_AndThePanelLiftsTheDucking()
+        {
+            screen.ShowTeamSelect();
+            Run(0.1f);
+            screen.OpenSettings();
+            Panel.Music.Press(0, At(20));
+            Run(0.02f);
+            Assert.AreEqual(0.2f, screen.Music.Level, 0.001f);
+            Assert.AreEqual(70, PlayerPrefs.GetInt(BattleScreen.MusicVolumeKey, 70), "not kept until the finger lifts");
+            Panel.Music.Move(0, At(0));
+            Run(0.02f);
+            Assert.AreEqual(0, screen.Music.Level, "0 is silence");
+            Assert.AreEqual(SoundData.TeamMusic, screen.Music.Playing);
+        }
+
+        [Test]
+        public void Effects_PlaysALightHit_EachTenPassed_AndOneOnLettingGo_AtTheNewLevel()
+        {
+            screen.OpenSettings();
+            played.Clear();
+            var effects = Panel.Effects;
+            effects.Press(0, At(95));
+            AssertPlayed();
+            effects.Move(0, At(88));
+            AssertVolume(0.88f, played[0].volume, "at the new level");
+            effects.Move(0, At(83));
+            effects.Move(0, At(79));
+            AssertPlayed(SoundData.LightHit, SoundData.LightHit);
+            effects.Move(0, At(0));
+            played.Clear();
+            effects.Lift(0);
+            Assert.AreEqual(0, played.Single().volume, "at 0 nothing is heard");
+        }
+
+        [Test]
+        public void ClosingThePanel_WithAFingerDown_KeepsTheValue()
+        {
+            screen.OpenSettings();
+            Panel.Music.Press(0, At(55));
+            Panel.Music.OnPanelClosed();
+            Assert.AreEqual(55, PlayerPrefs.GetInt(BattleScreen.MusicVolumeKey));
+            Assert.IsFalse(Panel.Music.Dragging);
+        }
+
+        // Every word in its box, every touch box big enough, nothing outside the panel, the panel inside the screen: both panels and the result's.
+        [Test]
+        public void EverythingFits_OnBothPanels_AndOverTheResult()
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+            root = new GameObject("SoundTests");
+            screen = root.AddComponent<BattleScreen>();
+            screen.letteringFont = BattleSceneBuilder.LetteringFont();
+            screen.labelFont = BattleSceneBuilder.LabelFont();
+            screen.sentenceFont = BattleSceneBuilder.SentenceFont();
+            screen.uiArt = BattleSceneBuilder.UiArt();
+            try
+            {
+                screen.BuildView();
+                foreach (var (over, team, height) in new[] { (false, false, 970f), (true, false, 970f), (false, true, 910f) })
+                {
+                    Panel.Show(CutInSetting.AlwaysFull, 100, 0, over, team);
+                    var box = Panel.Box;
+                    Assert.AreEqual(new Vector2(1140, height), box.sizeDelta);
+                    Assert.LessOrEqual(height, 1080 - 2 * 24, "inside the safe height");
+                    Assert.AreEqual(!over && !team, Panel.PausedNote.gameObject.activeSelf);
+
+                    (float top, float bottom, float left, float right) Edges(RectTransform r)
+                    {
+                        var c = new Vector3[4];
+                        r.GetWorldCorners(c);
+                        var (a, b) = (box.InverseTransformPoint(c[0]), box.InverseTransformPoint(c[2]));
+                        return (height / 2 - b.y, height / 2 - a.y, a.x + 570, b.x + 570);
+                    }
+                    void Is(float expected, float was, string what) => Assert.AreEqual(expected, was, 0.5f, what);
+                    Is(354, Edges((RectTransform)Panel.Music.transform).top, "MUSIC row");
+                    Is(474, Edges((RectTransform)Panel.Effects.transform).top, "EFFECTS row");
+                    Is(team ? 622 : 682, Edges((RectTransform)Panel.ResumeButton.transform).top, "the buttons");
+                    Is(team ? 834 : 894, (Edges(Panel.Credits.rectTransform).top + Edges(Panel.Credits.rectTransform).bottom) / 2, "the credits' middle");
+                    Is(1140 - 44, Edges((RectTransform)(team ? Panel.ResumeButton : Panel.QuitButton).transform).right, "the right margin");
+                    foreach (var slider in new[] { Panel.Music, Panel.Effects })
+                    {
+                        var touch = Edges(slider.Touch);
+                        Is(238, touch.left, "touch");
+                        Is(1028, touch.right, "touch");
+                        Is(120, touch.bottom - touch.top, "touch");
+                        Is(slider.Value == 100 ? 964 + 60 : 302 + 60, Edges(slider.Thumb.rectTransform).right, "the thumb's picture, its shadow pad included");
+                        Assert.LessOrEqual(slider.Number.preferredWidth, 1092 - 1008, slider.Number.text + " clear of the trough");
+                        Assert.LessOrEqual(slider.Label.preferredWidth, 190 - 16, slider.Label.text);
+                    }
+                    Assert.LessOrEqual(Panel.Credits.preferredWidth, 1140 - 2 * 44, "credits");
+                    Assert.LessOrEqual(Panel.Credits.preferredHeight, 80, "credits: two lines");
+                    StringAssert.Contains("Battle Theme A by Alex Smith", Panel.Credits.text);
+                    foreach (var graphic in box.GetComponentsInChildren<UnityEngine.UI.Graphic>())
+                    {
+                        var e = Edges(graphic.rectTransform);
+                        Assert.IsTrue(e.top >= -8.5f && e.left >= -8.5f && e.right <= 1148.5f && e.bottom <= height + 8.5f, graphic.name + " leaves the panel");
+                    }
+                }
+            }
+            finally
+            {
+                BattleView.SetUiArt(null);
+            }
         }
 
         // ---- the built scene ---------------------------------------------------------------------------------------------------------------

@@ -8,8 +8,8 @@ namespace HeroHQ.Screens
     /// The gear and the settings panel (P2b-05; 02 GDD 17.8; 03 Architecture 8.1 A5), drawn by code like every other box.
     /// The <b>gear</b> sits in the top strip's right corner (120 px, clear of the turn bar). The <b>panel</b> covers the
     /// whole screen with a dark shade that takes every tap (so nothing under it can be pressed while it is open) and holds
-    /// <b>Cut-ins</b>: <i>first time full, then short</i> / <i>always full</i> / <i>off</i>, then <b>Resume</b> and
-    /// <b>Quit fight</b>. This class only draws and passes taps on; <see cref="BattleScreen"/> pauses the game, keeps the
+    /// <b>Cut-ins</b>: <i>first time full, then short</i> / <i>always full</i> / <i>off</i>, the <b>Music</b> and <b>Effects</b>
+    /// sliders (card 99; UI Kit <i>Settings panel with sound</i>), then <b>Resume</b>, <b>Quit fight</b> and the music's credit. This class only draws and passes taps on; <see cref="BattleScreen"/> pauses the game, keeps the
     /// choice and restarts the fight.
     ///
     /// The gear and the panel each carry their own small Canvas with "override sorting" (a Unity switch that lets a box
@@ -21,12 +21,16 @@ namespace HeroHQ.Screens
         /// <summary>17.1: a must-press button is at least 144 px; the gear is 120 px by 17.8 and 03 8.1 A5 (the top strip is 146 px tall).</summary>
         public const float GearSize = 120, OptionHeight = 150, ActionHeight = 144, MinPress = 144;
         /// <summary>UI Kit v3: the panel's width and its height per screen; the close's touch box (17.8: 120, like the gear).</summary>
-        public const float BoxWidth = 1140, BattleHeight = 690, TeamSelectHeight = 600, CloseTouch = 120;
+        public const float BoxWidth = 1140, BattleHeight = 970, TeamSelectHeight = 910, CloseTouch = 120;
         public const int GearOrder = 10, PanelOrder = 20;
 
         /// <summary>Taps, passed on to BattleScreen.</summary>
         public Action GearTapped, ResumeTapped, QuitTapped;
         public Action<CutInSetting> CutInChosen;
+
+        public VolumeSlider Music { get; private set; }
+        public VolumeSlider Effects { get; private set; }
+        public Text Credits { get; private set; }
 
         public RectTransform Gear { get; private set; }
         public GameObject Panel { get; private set; }
@@ -46,6 +50,8 @@ namespace HeroHQ.Screens
         public Text ResumeText { get; private set; }
         public Text QuitText { get; private set; }
 
+        Image pausedLine;   // with the result showing: the bronze line alone, full width
+
         readonly Image[] optionFrames = new Image[3];
         readonly GameObject[] ticks = new GameObject[3];
         CutInSetting shown;
@@ -56,6 +62,11 @@ namespace HeroHQ.Screens
 
         static readonly string[] Words = { "First time full,\nthen short", "Always full", "Off" };
         const float Rim = 14, BarTop = Rim - 8, BarHeight = 96, Margin = 44;
+        // From the panel's top (UI Kit): the cut-ins tab and choices, the two sliders, the paused line; the buttons and credits from its bottom.
+        const float TabY = 126, ChoicesY = 190, MusicY = 354, EffectsY = 474, PausedY = 594, PausedHeight = 72, ActionsUp = 288, CreditsUp = 116, CreditsHeight = 80;
+        public const float TabHeight = 48;
+        /// <summary>The battle music's makers (OWNER 2026-12-19: must not be forgotten), broken so it stays at 32 px.</summary>
+        public const string CreditWords = "Battle music: Battle Theme A by Alex Smith\n(cynicmusic.com, pixelsphere.org), loop version by Ferk";
         static readonly Color TabWord = new Color32(236, 230, 216, 255);
 
         /// <summary>Builds the gear in <paramref name="topStrip"/> and the panel under <paramref name="canvas"/> (hidden).</summary>
@@ -148,19 +159,15 @@ namespace HeroHQ.Screens
             close.gameObject.AddComponent<PressShrink>();
 
             // CUT-INS: the tab and a bronze hairline to the right edge.
-            var s0 = BarTop + BarHeight + 30;
-            var tab = BattleView.Kit("Cut-ins tab", Box, "v3_tab", 4, BattleView.Track).rectTransform;
-            Place(tab, Margin, s0, 190, 48);
-            CutInsLabel = BattleView.Label("Cut-ins", tab, "CUT-INS", 40, TabWord, TextAnchor.MiddleCenter);
-            CutInsLabel.fontStyle = FontStyle.Bold;
-            Hairline(Box, Margin + 206, s0 + 23, BoxWidth - 2 * Margin - 206);
+            CutInsLabel = Tab(Box, "CUT-INS", TabY);
+            Hairline(Box, Margin + 206, TabY + 23, BoxWidth - 2 * Margin - 206);
 
             var width = (BoxWidth - 2 * Margin - 2 * 24) / 3;
             for (int i = 0; i < 3; i++)
             {
                 var setting = (CutInSetting)i;
                 var (button, frame, text) = Choice(Box, Words[i], width, OptionHeight, 40, "v3_btn", BattleView.Grey);
-                Place((RectTransform)button.transform, Margin + i * (width + 24), s0 + 48 + 20, width, OptionHeight);
+                Place((RectTransform)button.transform, Margin + i * (width + 24), ChoicesY, width, OptionHeight);
                 button.onClick.AddListener(() => CutInChosen?.Invoke(setting));
                 CutInButtons[i] = button;
                 optionFrames[i] = frame;
@@ -173,14 +180,16 @@ namespace HeroHQ.Screens
                 ticks[i] = tick.gameObject;
             }
 
+            Music = VolumeSlider.Build(Box, "MUSIC", MusicY);
+            Effects = VolumeSlider.Build(Box, "EFFECTS", EffectsY);
+
             PausedNote = BattleView.Label("Paused", Box, "The fight is paused.", 40, new Color32(170, 182, 206, 255), TextAnchor.MiddleCenter);
             if (BattleView.SentenceFont != null) PausedNote.font = BattleView.SentenceFont;
-            var actionsY = BattleHeight - 36 - ActionHeight;
-            var choicesEnd = s0 + 48 + 20 + OptionHeight;
-            Place(PausedNote.rectTransform, 0, choicesEnd, BoxWidth, actionsY - choicesEnd);
+            Place(PausedNote.rectTransform, 0, PausedY, BoxWidth, PausedHeight);
             var noteHalf = PausedNote.preferredWidth / 2 + 28;
-            Hairline(PausedNote.rectTransform, Margin, (actionsY - choicesEnd) / 2 - 1, BoxWidth / 2 - noteHalf - Margin);
-            Hairline(PausedNote.rectTransform, BoxWidth / 2 + noteHalf, (actionsY - choicesEnd) / 2 - 1, BoxWidth / 2 - noteHalf - Margin);
+            Hairline(PausedNote.rectTransform, Margin, PausedHeight / 2 - 1, BoxWidth / 2 - noteHalf - Margin);
+            Hairline(PausedNote.rectTransform, BoxWidth / 2 + noteHalf, PausedHeight / 2 - 1, BoxWidth / 2 - noteHalf - Margin);
+            pausedLine = Hairline(Box, Margin, PausedY + PausedHeight / 2 - 1, BoxWidth - 2 * Margin);
 
             var actionWidth = (BoxWidth - 2 * Margin - 24) / 2;
             var (resume, _, resumeText) = Choice(Box, "Resume", actionWidth, ActionHeight, 56, "v3_btn_gold", BattleView.Blue);
@@ -188,14 +197,16 @@ namespace HeroHQ.Screens
             resume.onClick.AddListener(() => ResumeTapped?.Invoke());
             ResumeButton = resume;
             ResumeText = resumeText;
-            Place((RectTransform)resume.transform, Margin, actionsY, actionWidth, ActionHeight);
 
             var (quit, _, quitText) = Choice(Box, "Quit fight", actionWidth, ActionHeight, 56, "v3_btn_red", BattleView.Red);
             quitText.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);
             quit.onClick.AddListener(() => QuitTapped?.Invoke());
             QuitButton = quit;
             QuitText = quitText;
-            Place((RectTransform)quit.transform, BoxWidth - Margin - actionWidth, actionsY, actionWidth, ActionHeight);
+            Place((RectTransform)quit.transform, BoxWidth - Margin - actionWidth, BattleHeight - ActionsUp, actionWidth, ActionHeight);
+
+            Credits = BattleView.Label("Credits", Box, CreditWords, 32, new Color32(0x8C, 0x98, 0xB2, 255), TextAnchor.MiddleCenter);
+            if (BattleView.SentenceFont != null) Credits.font = BattleView.SentenceFont;
 
             Panel.SetActive(false);
         }
@@ -218,6 +229,15 @@ namespace HeroHQ.Screens
             return (button, frame, text);
         }
 
+        // A section's label on its graphite tab, at the left margin.
+        internal static Text Tab(RectTransform parent, string words, float y)
+        {
+            var tab = BattleView.NewRect(words + " tab", parent);
+            Place(tab, Margin, y, 190, TabHeight);
+            BattleView.Kit("Back", tab, "v3_tab", 4, BattleView.Track).raycastTarget = false;
+            return BattleView.Label("Label", tab, words, 32, TabWord, TextAnchor.MiddleCenter);
+        }
+
         // A 2 px bronze line (the section rule).
         static Image Hairline(Transform parent, float x, float y, float width)
         {
@@ -227,7 +247,7 @@ namespace HeroHQ.Screens
         }
 
         // A box at (x, y) from the top left of its parent, with the given size.
-        static void Place(RectTransform rect, float x, float y, float width, float height)
+        internal static void Place(RectTransform rect, float x, float y, float width, float height)
         {
             rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
             rect.pivot = new Vector2(0, 1);
@@ -261,18 +281,23 @@ namespace HeroHQ.Screens
         /// <summary>
         /// Opens the panel. <paramref name="fightOver"/> (the result is showing) leaves out "The fight is paused." (R43 h).
         /// <paramref name="teamSelect"/> (P2b-11, 03 8.10): Cut-ins only, as there is no fight to resume or quit; the Resume button
-        /// reads "Close", fills the width, and Quit fight is hidden (reading R49 c). The panel is 690 tall in battle, 600 on team select.
+        /// reads "Close", fills the width, and Quit fight is hidden (reading R49 c). The panel is 970 tall in battle, 910 on team select.
+        /// <paramref name="music"/> and <paramref name="effects"/>: where the two sliders stand, 0–100.
         /// </summary>
-        public void Show(CutInSetting current, bool fightOver = false, bool teamSelect = false)
+        public void Show(CutInSetting current, int music, int effects, bool fightOver = false, bool teamSelect = false)
         {
             ShowChoice(current);
+            Music.Show(music);
+            Effects.Show(effects);
             var height = teamSelect ? TeamSelectHeight : BattleHeight;
             Box.sizeDelta = new Vector2(BoxWidth, height);
             PausedNote.gameObject.SetActive(!fightOver && !teamSelect);
+            pausedLine.gameObject.SetActive(fightOver);
             QuitButton.gameObject.SetActive(!teamSelect);
             ResumeText.text = (teamSelect ? CloseWords : "Resume").ToUpperInvariant();
             var actionWidth = (BoxWidth - 2 * Margin - 24) / 2;
-            Place((RectTransform)ResumeButton.transform, Margin, height - 36 - ActionHeight, teamSelect ? BoxWidth - 2 * Margin : actionWidth, ActionHeight);
+            Place((RectTransform)ResumeButton.transform, Margin, height - ActionsUp, teamSelect ? BoxWidth - 2 * Margin : actionWidth, ActionHeight);
+            Place(Credits.rectTransform, Margin, height - CreditsUp, BoxWidth - 2 * Margin, CreditsHeight);
             Panel.SetActive(true);
         }
 

@@ -405,7 +405,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void ThePanel_HasTheThreeChoices_ResumeAndQuit_EveryPressAtLeast144Px_AndEveryTextAtLeast40Px()
+        public void ThePanel_HasTheThreeChoices_ResumeAndQuit_EveryPressAtLeast144Px_AndEveryTextAtLeast40Px_TagsAndCredits32()
         {
             var panel = View.Settings;
             var presses = panel.CutInButtons.Concat(new[] { panel.ResumeButton, panel.QuitButton }).ToList();
@@ -416,8 +416,9 @@ namespace HeroHQ.Tests
                 Assert.GreaterOrEqual(size.x, SettingsPanel.MinPress, b.name);
                 Assert.GreaterOrEqual(size.y, SettingsPanel.MinPress, b.name);
             }
-            var texts = panel.CutInTexts.Concat(new[] { panel.Title, panel.CutInsLabel, panel.PausedNote, panel.ResumeText, panel.QuitText });
+            var texts = panel.CutInTexts.Concat(new[] { panel.Title, panel.PausedNote, panel.ResumeText, panel.QuitText });
             foreach (var t in texts) Assert.GreaterOrEqual(t.fontSize, 40, t.text);
+            foreach (var t in new[] { panel.CutInsLabel, panel.Music.Label, panel.Effects.Label, panel.Credits }) Assert.GreaterOrEqual(t.fontSize, 32, t.text);   // tags and the small print
 
             Assert.AreEqual("RESUME", panel.ResumeText.text);
             Assert.AreEqual("QUIT FIGHT", panel.QuitText.text);

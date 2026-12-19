@@ -109,6 +109,8 @@ namespace HeroHQ.Screens
         public MusicPlayer Music { get; private set; }
         public FightSounds FightSounds { get; private set; }
         SoundData soundData;
+        bool asking;          // AskOtherApps has our output stopped
+        bool ultimatePlays;   // from the wind-up until the last hit: the music is ducked
         /// <summary>Team select's view (P2b-11), over the battle while you pick.</summary>
         public TeamSelectView TeamSelect { get; private set; }
         /// <summary>Your five as placed on team select: made empty the first time and kept until the game closes (Q13; 03 8.5).</summary>
@@ -132,7 +134,7 @@ namespace HeroHQ.Screens
             // which Unity shows in the Console.
             Data = GameData.Load(heroes.text, classes.text, traits.text, tuning.text, teams.text, board.text);
             BuildView();
-            if (Music != null) Music.Silent = OtherAppPlays();
+            if (Music != null) StartCoroutine(AskOtherApps());
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
             DebugStart.LogSounds(this);
 #endif
@@ -188,8 +190,29 @@ namespace HeroHQ.Screens
             SoundEffects = new EffectsPlayer(box, soundData, sounds);
             Music = new MusicPlayer(box, soundData, sounds);
             FightSounds = new FightSounds(SoundEffects, soundData);
-            SoundEffects.Volume = PlayerPrefs.GetInt(EffectsVolumeKey, (int)soundData["start_effects"]) / 100f;
-            Music.Volume = PlayerPrefs.GetInt(MusicVolumeKey, (int)soundData["start_music"]) / 100f;
+            SoundEffects.Volume = SavedVolume(EffectsVolumeKey, "start_effects") / 100f;
+            Music.Volume = SavedVolume(MusicVolumeKey, "start_music") / 100f;
+
+            // The gear panel's sliders: heard while you drag, kept when the finger lifts (02 GDD 17.8).
+            var (music, effects) = (View.Settings.Music, View.Settings.Effects);
+            music.Changed = value => Music.Volume = value / 100f;
+            music.Released = value => SaveVolume(MusicVolumeKey, value);
+            effects.Changed = value => SoundEffects.Volume = value / 100f;
+            effects.PassedTen = () => SoundEffects.Play(SoundData.LightHit);
+            effects.Released = value =>
+            {
+                SoundEffects.Play(SoundData.LightHit);
+                SaveVolume(EffectsVolumeKey, value);
+            };
+        }
+
+        int SavedVolume(string key, string start) =>
+            soundData == null ? 0 : Mathf.Clamp(PlayerPrefs.GetInt(key, (int)soundData[start]), 0, 100);
+
+        static void SaveVolume(string key, int value)
+        {
+            PlayerPrefs.SetInt(key, value);
+            PlayerPrefs.Save();
         }
 
         void PlayTap() => SoundEffects?.Play(SoundData.Tap);
@@ -205,6 +228,7 @@ namespace HeroHQ.Screens
             if (SoundEffects == null) return;
             FightSounds.Step();
             SoundEffects.Step(seconds);
+            Music.Ducked = ultimatePlays && !SettingsOpen;   // the panel's Music slider is heard as it is
             Music.Step(seconds);
         }
 
@@ -212,26 +236,28 @@ namespace HeroHQ.Screens
         void OnApplicationPause(bool paused)
         {
             AudioListener.pause = paused;
-            if (!paused && Music != null) Music.Silent = OtherAppPlays();
+            if (!paused && Music != null) StartCoroutine(AskOtherApps());
         }
 
-        // Another app's music keeps playing and ours stays silent (OWNER 2026-12-19). Android only says whether anything plays,
-        // ours included, so our own output stops for the moment of asking. Asked at the start and on every return to the game.
-        static bool OtherAppPlays()
+        // Another app's music keeps playing and ours stays silent (OWNER 2026-12-19). Android only says whether anything plays, ours
+        // included, so our own output stops for the moment of asking. It needs up to 0.3 s to fall quiet (measured): still playing
+        // after a second means another app. Asked at the start and on every return to the game.
+        IEnumerator AskOtherApps()
         {
+            asking = true;
+            var plays = false;
 #if UNITY_ANDROID && !UNITY_EDITOR
             AudioSettings.Mobile.StopAudioOutput();
-            try
-            {
-                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var audio = activity.Call<AndroidJavaObject>("getSystemService", "audio"))
-                    return audio.Call<bool>("isMusicActive");
-            }
-            finally { AudioSettings.Mobile.StartAudioOutput(); }
-#else
-            return false;
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var audio = activity.Call<AndroidJavaObject>("getSystemService", "audio"))
+                for (var i = 0; i < 10 && (plays = audio.Call<bool>("isMusicActive")); i++)
+                    yield return new WaitForSecondsRealtime(0.1f);
+            AudioSettings.Mobile.StartAudioOutput();
 #endif
+            asking = false;
+            Music.Silent = plays;
+            yield break;
         }
 
         // The panel pauses the game; if the screen goes while it is open (the scene closes), time must not stay stopped.
@@ -476,7 +502,7 @@ namespace HeroHQ.Screens
                 {
                     actor.WindUp();
                     FightSounds?.WindUp(CutInTiming.Pick(CutInSetting, HasSeen(e.Who.Hero.Id)));
-                    if (Music != null) Music.Ducked = true;
+                    ultimatePlays = true;
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
                     if (debugState == DebugStart.State.Windup) yield return Freeze(FigureMotion.Tune.WindUpSeconds * 0.8f);
 #endif
@@ -504,7 +530,7 @@ namespace HeroHQ.Screens
                 }
             }
             View.SyncAfterAction(fight, playback);
-            if (Music != null) Music.Ducked = false;   // an Ultimate and its hits are over
+            ultimatePlays = false;
         }
 
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
@@ -639,7 +665,7 @@ namespace HeroHQ.Screens
             View.HideHold();
             View.SettleBar();   // B88: a bar slide frozen by the pause left the old NOW entry on screen beside the new one
             Time.timeScale = 0;
-            View.Settings.Show(CutInSetting, fightOver: View.Result.gameObject.activeSelf,
+            View.Settings.Show(CutInSetting, SavedVolume(MusicVolumeKey, "start_music"), SavedVolume(EffectsVolumeKey, "start_effects"), fightOver: View.Result.gameObject.activeSelf,
                                teamSelect: TeamSelect != null && TeamSelect.Visible);
         }
 
@@ -670,9 +696,10 @@ namespace HeroHQ.Screens
         public void QuitFight()
         {
             StopAllCoroutines();
+            if (asking) StartCoroutine(AskOtherApps());   // cut short, it would leave the game without sound
             SoundEffects?.StopAll();
             FightSounds?.Clear();
-            if (Music != null) Music.Ducked = false;
+            ultimatePlays = false;
             PlayTap();
             if (SettingsOpen)
             {

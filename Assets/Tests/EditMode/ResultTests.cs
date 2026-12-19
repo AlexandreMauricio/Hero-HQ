@@ -311,7 +311,7 @@ namespace HeroHQ.Tests
         public void TheSettingsShade_CoversTheWholeScreen_WhenTheSafeAreaIsSmaller()
         {
             FakeCutout();
-            View.Settings.Show(CutInSetting.AlwaysFull);
+            View.Settings.Show(CutInSetting.AlwaysFull, 70, 100);
             AssertCoversScreen(View.Settings.Shade, "settings");
         }
 
