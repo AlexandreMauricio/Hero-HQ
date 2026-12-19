@@ -1169,13 +1169,14 @@ namespace HeroHQ.Screens
 
             // B58: only whole rows, top-aligned above the foot strip. B63 (OWNER 2026-12-16): the strip stays; it holds the
             // cue, centred, when rows are hidden, else the quiet hint.
-            var full = ViewportHeight;
-            var scrolls = y > full;
-            var end = rows.Count == 0 ? full + CueStrip : full;
-            if (scrolls) end = lineCuts.Where(c => c <= full).DefaultIfEmpty(0).Max();
+            // B114: the empty well takes the strip's room too, so it is never a list too long to fit.
+            var full = rows.Count == 0 ? ViewportHeight + CueStrip : ViewportHeight;
+            RowsScroll = y > full;
+            var end = full;
+            if (RowsScroll) end = lineCuts.Where(c => c <= full).DefaultIfEmpty(0).Max();
             viewport.Band(PanelHeader + 8, PanelHeader + 8 + end, left: 8, right: 8);
-            Cue.SetActive(scrolls);
-            FootHint.gameObject.SetActive(!scrolls && rows.Count > 0);
+            Cue.SetActive(RowsScroll);
+            FootHint.gameObject.SetActive(!RowsScroll && rows.Count > 0);
             FootDivider.SetActive(rows.Count > 0);
         }
 
@@ -1193,7 +1194,7 @@ namespace HeroHQ.Screens
             return text.cachedTextGeneratorForLayout.lineCount;
         }
 
-        public bool RowsScroll => RowsHeightNow > ViewportHeight;
+        public bool RowsScroll { get; private set; }
         /// <summary>B47: how tall the visible list is at rest (the viewport ends at the last whole line above the cue's strip).</summary>
         public float ShownHeight => viewport.rect.height;
 
@@ -1364,7 +1365,7 @@ namespace HeroHQ.Screens
 
     /// <summary>
     /// B40: the kit's title fill (UI Kit v2 title role): white at the top of the words, light blue #BCD0FA at the bottom,
-    /// the change between a quarter and three quarters of the height. Colours the text's own vertices; the outline and
+    /// the change between a quarter and three quarters of each line's height. Colours the text's own vertices; the outline and
     /// shadow copies added after it keep their own colour.
     /// </summary>
     public sealed class TitleFill : BaseMeshEffect
@@ -1375,9 +1376,24 @@ namespace HeroHQ.Screens
         {
             if (!IsActive() || vh.currentVertCount == 0) return;
             var v = new UIVertex();
+            int start = 0;
+            float lastX = float.MinValue;
+            // Four corners a letter; a letter left of the one before it starts a new line.
+            for (int i = 0; i < vh.currentVertCount; i += 4)
+            {
+                vh.PopulateUIVertex(ref v, i);
+                if (v.position.x < lastX) { FillLine(vh, start, i); start = i; }
+                lastX = v.position.x;
+            }
+            FillLine(vh, start, vh.currentVertCount);
+        }
+
+        static void FillLine(VertexHelper vh, int start, int end)
+        {
+            var v = new UIVertex();
             float min = float.MaxValue, max = float.MinValue;
-            for (int i = 0; i < vh.currentVertCount; i++) { vh.PopulateUIVertex(ref v, i); min = Mathf.Min(min, v.position.y); max = Mathf.Max(max, v.position.y); }
-            for (int i = 0; i < vh.currentVertCount; i++)
+            for (int i = start; i < end; i++) { vh.PopulateUIVertex(ref v, i); min = Mathf.Min(min, v.position.y); max = Mathf.Max(max, v.position.y); }
+            for (int i = start; i < end; i++)
             {
                 vh.PopulateUIVertex(ref v, i);
                 var down = max > min ? (max - v.position.y) / (max - min) : 0;

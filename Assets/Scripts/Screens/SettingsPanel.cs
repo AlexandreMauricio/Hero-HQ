@@ -138,8 +138,7 @@ namespace HeroHQ.Screens
                 BattleView.Panel("Body", Box, BattleView.Body).rectTransform.Inset(6);
             }
 
-            Title = BattleView.Lettering(BattleView.Label("Title", Box, "SETTINGS", 64, Color.white, TextAnchor.MiddleCenter));
-            Title.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);
+            Title = TeamSelectView.Heading(BattleView.Label("Title", Box, "SETTINGS", 64, Color.white, TextAnchor.MiddleCenter), 4);
             Place(Title.rectTransform, Rim, BarTop, BoxWidth - 2 * Rim, BarHeight);
 
             // The round red close: 84 px drawn in a 120 px touch box, does what Resume / Close does (OWNER 2026-12-09, "Yes, add it").
@@ -172,10 +171,11 @@ namespace HeroHQ.Screens
                 CutInButtons[i] = button;
                 optionFrames[i] = frame;
                 CutInTexts[i] = text;
-                // The gold tick disc on the chosen one (the shape that backs the colour).
-                var tick = BattleView.Panel("Tick", button.transform, BattleView.Gold, BattleView.Ui("disc"));
+                text.gameObject.AddComponent<TitleFill>();   // the pale blue shade; off on the chosen one (ShowChoice)
+                // The gold tick disc on the chosen one (the shape that backs the colour). B115: a plain disc; the kit's has a navy face.
+                var tick = BattleView.Panel("Tick", button.transform, BattleView.Gold, BattleView.Rounded);
                 Place(tick.rectTransform, width - 51, 13, 34, 34);
-                BattleView.Panel("Check", tick.rectTransform, BattleView.Body, BattleView.Ui("check")).rectTransform.Inset(6);
+                BattleView.Panel("Check", tick.rectTransform, BattleView.Body, BattleView.Ui("check")).rectTransform.Inset(3);
                 tick.raycastTarget = false;
                 ticks[i] = tick.gameObject;
             }
@@ -274,6 +274,7 @@ namespace HeroHQ.Screens
                 if (BattleView.Ui("v3_btn_on") != null) BattleView.SetKit(optionFrames[i], on ? "v3_btn_on" : "v3_btn");
                 else optionFrames[i].color = on ? BattleView.Blue : BattleView.Grey;
                 CutInTexts[i].color = on ? BattleView.Gold : Color.white;
+                CutInTexts[i].GetComponent<TitleFill>().enabled = !on;
                 ticks[i].SetActive(on);
             }
         }

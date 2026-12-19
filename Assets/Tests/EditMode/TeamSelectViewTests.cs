@@ -701,6 +701,29 @@ namespace HeroHQ.Tests
             Assert.AreEqual(TeamSelectView.EmptySynergyWords, none.text);
             Assert.LessOrEqual(none.preferredHeight, none.rectTransform.rect.height + 0.5f, "both lines inside the well");
             Assert.IsNotNull(View.RowsContent.Find("Empty well/Crest"));
+            AssertEmptyWellShows();
+        }
+
+        // B114: the whole well is inside the visible part of the list, with no "more below" arrow, hint or divider.
+        void AssertEmptyWellShows()
+        {
+            var well = (RectTransform)View.RowsContent.Find("Empty well");
+            Assert.IsNotNull(well);
+            Assert.LessOrEqual(-well.anchoredPosition.y + well.sizeDelta.y, View.ShownHeight + 0.5f, "the well is not cut off");
+            Assert.IsFalse(View.RowsScroll);
+            Assert.IsFalse(View.Cue.activeSelf);
+            Assert.IsFalse(View.FootHint.gameObject.activeSelf);
+            Assert.IsFalse(View.FootDivider.activeSelf);
+        }
+
+        [Test]
+        public void TheEmptySynergyWell_ComesBackWhole_WhenTheTeamIsTakenOffAgain()
+        {
+            PlaceGreekStrike();
+            Assert.IsTrue(View.RowsScroll);
+            foreach (var square in Picker.Squares) Picker.Remove(square);
+            View.Redraw();
+            AssertEmptyWellShows();
         }
 
         // L2 option B (OWNER 2026-12-04): every roster card shows LVL 1 and one star; empty squares carry their name on a tab.

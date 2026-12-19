@@ -427,6 +427,15 @@ namespace HeroHQ.Tests
             Assert.AreEqual("ALWAYS FULL", panel.CutInTexts[1].text);
             Assert.AreEqual("OFF", panel.CutInTexts[2].text);
 
+            // B115: white words carry the title's pale blue shade, the chosen one stays gold.
+            Assert.IsTrue(panel.Title.GetComponent<TitleFill>().enabled);
+            foreach (CutInSetting setting in System.Enum.GetValues(typeof(CutInSetting)))
+            {
+                panel.ShowChoice(setting);
+                for (int i = 0; i < 3; i++)
+                    Assert.AreEqual(i != (int)setting, panel.CutInTexts[i].GetComponent<TitleFill>().enabled, $"{setting}: {panel.CutInTexts[i].text}");
+            }
+
             // Nothing sticks out of the box, and the choices don't overlap each other.
             var box = panel.Box.sizeDelta;
             var rects = presses.Select(b => (RectTransform)b.transform).ToList();
