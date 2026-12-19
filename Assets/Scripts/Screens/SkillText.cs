@@ -17,7 +17,7 @@ namespace HeroHQ.Screens
     /// for the hero card and, in P2b-10, for team select.
     ///
     /// The shape: <c>Name: piece, then piece, then piece</c>. Example (02 GDD 17.5): "Return to Sender: 150 % damage to
-    /// one enemy, then 150 % more if it hasn't acted yet this fight".
+    /// one enemy, then 150 % more if they haven't acted yet this fight".
     /// </summary>
     public static class SkillText
     {
@@ -40,10 +40,13 @@ namespace HeroHQ.Screens
                 if (piece.Target == "ally") allyChosen = true;
                 previous = piece;
             }
-            return Lead(skill.Name) + string.Join(", then ", phrases);
+            return Lead(skill.Name) + Capital(string.Join(", then ", phrases));
         }
 
-        /// <summary><paramref name="self"/>: how "self" reads, "self" in a skill, the hero's name in a passive (17.15 B97), "themselves" in a leader skill's trigger.</summary>
+        /// <summary>A sentence after the skill's name starts with a capital (17.15, wording round).</summary>
+        static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
+
+        /// <summary><paramref name="self"/>: how "self" reads, "self" in a skill, the hero's name in a passive (17.15 B97), "themselves" or "that ally" in a leader skill's trigger.</summary>
         static string Phrase(PieceDef piece, PieceDef previous, bool again, string self, string named = null)
         {
             var who = Who(piece.Target, again, self, named);
@@ -135,10 +138,13 @@ namespace HeroHQ.Screens
             }
             foreach (var t in def.Triggers ?? new TriggerDef[0])
             {
-                var who = !leader ? "" : t.Who == null ? " every ally" : " every " + Words(t.Who.Trait ?? t.Who.Class) + " ally";
-                var when = When(t.When, hero);   // after "; " the moment carries on the sentence: "…on Thordis; at the start…"
+                // A leader's moment that is one ally's own (their turn, their attack) names that ally; the others say "every ally".
+                var own = leader && (t.When == "turn_start" || t.When == "attack_hits");
+                var ally = t.Who == null ? "ally" : Words(t.Who.Trait ?? t.Who.Class) + " ally";
+                var when = own ? (t.When == "turn_start" ? $"At the start of each {ally}'s turn" : $"Whenever {AOrAn(ally)}'s attack hits")
+                         : When(t.When, hero);   // after "; " the moment carries on the sentence: "…on Thordis; at the start…"
                 if (parts.Count > 0) when = char.ToLowerInvariant(when[0]) + when.Substring(1);
-                parts.Add($"{when}{(leader ? "," + who : "")}: {TriggerPieces(t, hero ?? "themselves", null)}");
+                parts.Add($"{when}{(leader && !own ? ", every " + ally : "")}: {TriggerPieces(t, hero ?? (own ? "that ally" : "themselves"), null)}");
             }
             var sentence = string.Join("; ", parts);
             return string.IsNullOrEmpty(def.Name) ? sentence : Lead(def.Name) + sentence;
@@ -186,15 +192,14 @@ namespace HeroHQ.Screens
 
         static string Prefix(BonusSource source) => source == BonusSource.Leader ? "Leader" : "Passive";
 
-        /// <summary>The four trigger moments of 02 GDD 8, by the hero's name (a leader skill, for many heroes, has none).</summary>
+        /// <summary>The four trigger moments of 02 GDD 8; <paramref name="hero"/>, the passive's owner, is named in the two that are theirs.</summary>
         static string When(string when, string hero)
         {
-            var whose = hero == null ? "its" : hero + "'s";
             switch (when)
             {
                 case "fight_start": return "At the start of the fight";
-                case "turn_start": return $"At the start of {whose} turn";
-                case "attack_hits": return $"Whenever {whose} attack hits";
+                case "turn_start": return $"At the start of {hero}'s turn";
+                case "attack_hits": return $"Whenever {hero}'s attack hits";
                 case "ally_below_half": return "When an ally falls below half Health";
                 default: throw new ArgumentException($"SkillText has no words for the trigger moment '{when}'.");
             }
@@ -206,7 +211,7 @@ namespace HeroHQ.Screens
             switch (target)
             {
                 case "enemy": return again ? "that enemy" : "one enemy";
-                case "enemy_and_neighbours": return again ? "that enemy and their neighbours" : "one enemy and their neighbours";
+                case "enemy_and_neighbours": return again ? "that enemy and their neighbors" : "one enemy and their neighbors";
                 case "all_enemies": return "all enemies";
                 case "self": return self;
                 case "ally": return again ? "that ally" : "one ally";
@@ -217,22 +222,22 @@ namespace HeroHQ.Screens
             }
         }
 
-        /// <summary>The six conditions of 02 GDD 7.3; "it" in a skill is the hero the piece is aimed at. <paramref name="hero"/>: the passive's owner.</summary>
+        /// <summary>The six conditions of 02 GDD 7.3; "they" in a skill is the hero the piece is aimed at. <paramref name="hero"/>: the passive's owner.</summary>
         static string Condition(ConditionDef c, string hero = null)
         {
             switch (c.Test)
             {
                 case "allies_with": return $"if {c.Count} or more other allies are {Words(c.Trait ?? c.Class)}";
                 case "per_ally_with": return $"for each other {Words(c.Trait ?? c.Class)} ally";
-                case "target_has_effect": return $"if it has {Words(c.Effect)}";
+                case "target_has_effect": return $"if they have {Words(c.Effect)}";
                 case "target_has": return $"when the target is {AOrAn(Words(c.Trait ?? c.Class))}";   // B97
-                case "target_not_acted": return "if it hasn't acted yet this fight";
+                case "target_not_acted": return "if they haven't acted yet this fight";
                 case "first_attack": return $"on {hero ?? "this hero"}'s first attack";
                 default: throw new ArgumentException($"SkillText has no words for the condition '{c.Test}'.");
             }
         }
 
-        static string AOrAn(string word) => ("AEIOU".IndexOf(word[0]) >= 0 ? "an " : "a ") + word;
+        static string AOrAn(string word) => ("AEIOU".IndexOf(char.ToUpperInvariant(word[0])) >= 0 ? "an " : "a ") + word;
 
         /// <summary>The effect's name in words; a Barrier also says its size (a piece's percent is % of the holder's max Health).</summary>
         static string EffectName(PieceDef piece) =>

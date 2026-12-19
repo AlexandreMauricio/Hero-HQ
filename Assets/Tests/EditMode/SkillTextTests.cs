@@ -39,7 +39,7 @@ namespace HeroHQ.Tests
         [Test]
         public void ReturnToSender_IsTheSentenceOf17_5()
         {
-            Assert.AreEqual("Return to Sender: 150 % damage to one enemy, then 150 % more if it hasn't acted yet this fight",
+            Assert.AreEqual("Return to Sender: 150 % damage to one enemy, then 150 % more if they haven't acted yet this fight",
                             SkillText.Sentence(data.Heroes["skipjack"].Special));
         }
 
@@ -53,7 +53,7 @@ namespace HeroHQ.Tests
         // ---- every target kind has words (02 GDD 7.2) -------------------------------------------------------------
 
         [TestCase("enemy", "one enemy")]
-        [TestCase("enemy_and_neighbours", "one enemy and their neighbours")]
+        [TestCase("enemy_and_neighbours", "one enemy and their neighbors")]
         [TestCase("all_enemies", "all enemies")]
         [TestCase("self", "self")]
         [TestCase("ally", "one ally")]
@@ -108,8 +108,8 @@ namespace HeroHQ.Tests
         [Test]
         public void Heal_SaysThePercentOfMaxHealth()
         {
-            Assert.AreEqual("Test: heal all allies for 30 % of max Health", Say("{ 'do': 'heal', 'target': 'all_allies', 'percent': 30 }"));
-            Assert.AreEqual("Test: heal self for 3 % of max Health", Say("{ 'do': 'heal', 'target': 'self', 'percent': 3 }"));
+            Assert.AreEqual("Test: Heal all allies for 30 % of max Health", Say("{ 'do': 'heal', 'target': 'all_allies', 'percent': 30 }"));
+            Assert.AreEqual("Test: Heal self for 3 % of max Health", Say("{ 'do': 'heal', 'target': 'self', 'percent': 3 }"));
         }
 
         [Test]
@@ -136,16 +136,16 @@ namespace HeroHQ.Tests
         [Test]
         public void Clear_SaysHowManyBadEffects_OrAll()
         {
-            Assert.AreEqual("Test: clear 1 bad effect from one ally", Say("{ 'do': 'clear', 'target': 'ally', 'count': 1 }"));
-            Assert.AreEqual("Test: clear 2 bad effects from one ally", Say("{ 'do': 'clear', 'target': 'ally', 'count': 2 }"));
-            Assert.AreEqual("Test: clear all bad effects from all allies", Say("{ 'do': 'clear', 'target': 'all_allies' }"));
+            Assert.AreEqual("Test: Clear 1 bad effect from one ally", Say("{ 'do': 'clear', 'target': 'ally', 'count': 1 }"));
+            Assert.AreEqual("Test: Clear 2 bad effects from one ally", Say("{ 'do': 'clear', 'target': 'ally', 'count': 2 }"));
+            Assert.AreEqual("Test: Clear all bad effects from all allies", Say("{ 'do': 'clear', 'target': 'all_allies' }"));
         }
 
         [Test]
         public void Meter_FillsOrDrainsTheTurnMeter()
         {
-            Assert.AreEqual("Test: fill the turn meter of self by 50 %", Say("{ 'do': 'meter', 'target': 'self', 'percent': 50 }"));
-            Assert.AreEqual("Test: drain the turn meter of all enemies by 30 %", Say("{ 'do': 'meter', 'target': 'all_enemies', 'percent': -30 }"));
+            Assert.AreEqual("Test: Fill the turn meter of self by 50 %", Say("{ 'do': 'meter', 'target': 'self', 'percent': 50 }"));
+            Assert.AreEqual("Test: Drain the turn meter of all enemies by 30 %", Say("{ 'do': 'meter', 'target': 'all_enemies', 'percent': -30 }"));
         }
 
         // ---- every condition has words (02 GDD 7.3) ---------------------------------------------------------------
@@ -153,10 +153,10 @@ namespace HeroHQ.Tests
         [TestCase("{ 'test': 'allies_with', 'count': 2, 'trait': 'egyptian' }", "if 2 or more other allies are Egyptian")]
         [TestCase("{ 'test': 'allies_with', 'count': 1, 'class': 'hunter' }", "if 1 or more other allies are Hunter")]
         [TestCase("{ 'test': 'per_ally_with', 'trait': 'greek' }", "for each other Greek ally")]
-        [TestCase("{ 'test': 'target_has_effect', 'effect': 'defense_down' }", "if it has Defense Down")]
+        [TestCase("{ 'test': 'target_has_effect', 'effect': 'defense_down' }", "if they have Defense Down")]
         [TestCase("{ 'test': 'target_has', 'trait': 'outlaw' }", "when the target is an Outlaw")]
         [TestCase("{ 'test': 'target_has', 'class': 'mender' }", "when the target is a Mender")]
-        [TestCase("{ 'test': 'target_not_acted' }", "if it hasn't acted yet this fight")]
+        [TestCase("{ 'test': 'target_not_acted' }", "if they haven't acted yet this fight")]
         [TestCase("{ 'test': 'first_attack' }", "on this hero's first attack")]
         public void EveryCondition_HasWords(string condition, string words)
         {
@@ -169,7 +169,7 @@ namespace HeroHQ.Tests
         [Test]
         public void ADamagePieceWithAConditionRightAfterDamageToTheSameTarget_SaysMore()
         {
-            Assert.AreEqual("Test: 100 % damage to one enemy, then 50 % more if it has Defense Down",
+            Assert.AreEqual("Test: 100 % damage to one enemy, then 50 % more if they have Defense Down",
                             Say("{ 'do': 'damage', 'target': 'enemy', 'power': 100 }",
                                 "{ 'do': 'damage', 'target': 'enemy', 'power': 50, 'if': { 'test': 'target_has_effect', 'effect': 'defense_down' } }"));
         }
@@ -177,7 +177,7 @@ namespace HeroHQ.Tests
         [Test]
         public void ADamagePieceWithAConditionAfterDamageToAnotherTarget_SaysItInFull()
         {
-            Assert.AreEqual("Test: 100 % damage to one enemy, then 50 % damage to all enemies if it has Defense Down",
+            Assert.AreEqual("Test: 100 % damage to one enemy, then 50 % damage to all enemies if they have Defense Down",
                             Say("{ 'do': 'damage', 'target': 'enemy', 'power': 100 }",
                                 "{ 'do': 'damage', 'target': 'all_enemies', 'power': 50, 'if': { 'test': 'target_has_effect', 'effect': 'defense_down' } }"));
         }
@@ -185,7 +185,7 @@ namespace HeroHQ.Tests
         [Test]
         public void ADamagePieceWithoutACondition_IsNeverShortenedToMore()
         {
-            Assert.AreEqual("Test: 120 % damage to one enemy and their neighbours, then 230 % damage to that enemy",
+            Assert.AreEqual("Test: 120 % damage to one enemy and their neighbors, then 230 % damage to that enemy",
                             Say("{ 'do': 'damage', 'target': 'enemy_and_neighbours', 'power': 120 }",
                                 "{ 'do': 'damage', 'target': 'enemy', 'power': 230 }"));
         }
@@ -201,7 +201,7 @@ namespace HeroHQ.Tests
         [Test]
         public void ThatAlly_WhenAnEarlierPieceNamedTheChosenAlly()
         {
-            Assert.AreEqual("Patch Job: heal one ally for 20 % of max Health, then clear 1 bad effect from that ally",
+            Assert.AreEqual("Patch Job: Heal one ally for 20 % of max Health, then clear 1 bad effect from that ally",
                             SkillText.Sentence(data.Heroes["doc_nefer"].Special));
         }
 
@@ -210,13 +210,13 @@ namespace HeroHQ.Tests
         [TestCase("hori", "special", "Falcon's Sight: 150 % damage to the enemy who acts next (can't miss)")]
         [TestCase("hori", "ultimate", "EYE OF HORUS! 6 hits of 70 % damage to one enemy (can't miss)")]
         [TestCase("skipjack", "ultimate", "SPECIAL DELIVERY! 450 % damage to one enemy (always crits, reaches the back row)")]
-        [TestCase("strix", "ultimate", "FROM ABOVE: 380 % damage to one enemy (reaches the back row), then 200 % more if it has Defense Down")]
-        [TestCase("kal", "special", "Overheat: 70 % damage to one enemy and their neighbours, then Offense Up on self for 1 turn")]
+        [TestCase("strix", "ultimate", "FROM ABOVE: 380 % damage to one enemy (reaches the back row), then 200 % more if they have Defense Down")]
+        [TestCase("kal", "special", "Overheat: 70 % damage to one enemy and their neighbors, then Offense Up on self for 1 turn")]
         [TestCase("halvard", "ultimate", "I GAVE MY WORD! Barrier (25 % of max Health) on all allies for 2 turns, then Taunt on self for 1 turn")]
         [TestCase("thordis", "special", "Haul In: 130 % damage to one enemy (reaches the back row)")]
-        [TestCase("thordis", "ultimate", "STORM'S COMING! 120 % damage to one enemy and their neighbours, then 230 % damage to that enemy, then Stun on that enemy")]
+        [TestCase("thordis", "ultimate", "STORM'S COMING! 120 % damage to one enemy and their neighbors, then 230 % damage to that enemy, then Stun on that enemy")]
         [TestCase("ibis", "special", "Threshold: 60 % damage to one enemy (reaches the back row), then drain the turn meter of that enemy by 50 %")]
-        [TestCase("doc_nefer", "ultimate", "NOT ON MY TABLE! heal all allies for 30 % of max Health, then clear all bad effects from all allies")]
+        [TestCase("doc_nefer", "ultimate", "NOT ON MY TABLE! Heal all allies for 30 % of max Health, then clear all bad effects from all allies")]
         public void SomeRealSkills_ReadAsTheirKitIdeaDoes(string hero, string button, string expected)
         {
             var h = data.Heroes[hero];
@@ -242,6 +242,18 @@ namespace HeroHQ.Tests
                         StringAssert.DoesNotContain(raw, sentence, $"'{sentence}' shows the data name '{raw}'");
                     StringAssert.DoesNotContain("null", sentence);
                 }
+            }
+        }
+
+        [Test]
+        public void NoWordAPlayerReads_CallsAHeroIt_OrSpellsItNeighbours()   // 17.15, wording round (B98)
+        {
+            foreach (var h in data.Heroes.Values)
+            {
+                var all = new[] { h.Basic, h.Special, h.Ultimate }.SelectMany(s => new[] { SkillText.Sentence(s), s.RailHint })
+                    .Concat(new[] { SkillText.LeaderSentence(h.Leader), SkillText.PassiveSentence(h.Passive, h.Name), h.LeaderShort });
+                foreach (var text in all.Where(t => t != null))
+                    Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(text.Replace("while it lasts", ""), @"\b(it|its|itself|neighbours?)\b"), $"{h.Id}: {text}");
             }
         }
 
@@ -276,6 +288,10 @@ namespace HeroHQ.Tests
         {
             Assert.AreEqual("At the start of the fight, every Greek ally: fill their own turn meter by 50 %",
                 SkillText.LeaderSentence(Bonus("{ 'triggers': [ { 'when': 'fight_start', 'who': { 'trait': 'greek' }, 'pieces': [ { 'do': 'meter', 'target': 'self', 'percent': 50 } ] } ] }")));
+            Assert.AreEqual("At the start of each Greek ally's turn: heal that ally for 3 % of max Health",
+                SkillText.LeaderSentence(Bonus("{ 'triggers': [ { 'when': 'turn_start', 'who': { 'trait': 'greek' }, 'pieces': [ { 'do': 'heal', 'target': 'self', 'percent': 3 } ] } ] }")));
+            Assert.AreEqual("Whenever an Outlaw ally's attack hits: fill that ally's turn meter by 5 %",
+                SkillText.LeaderSentence(Bonus("{ 'triggers': [ { 'when': 'attack_hits', 'who': { 'trait': 'outlaw' }, 'pieces': [ { 'do': 'meter', 'target': 'self', 'percent': 5 } ] } ] }")));
             Assert.AreEqual("At the start of Hori's turn: Counter on Hori for 1 turn",
                 SkillText.PassiveSentence(Bonus("{ 'triggers': [ { 'when': 'turn_start', 'pieces': [ { 'do': 'effect', 'target': 'self', 'effect': 'counter', 'turns': 1 } ] } ] }"), "Hori"));
             Assert.AreEqual("When an ally falls below half Health: Taunt on Hori for 1 turn",
@@ -298,7 +314,7 @@ namespace HeroHQ.Tests
         [TestCase("thordis", "Outlaw allies get +20 % Damage", "Whenever Thordis's attack hits: Momentum on Thordis; at the start of the fight: Momentum on Thordis for each other Outlaw ally")]
         [TestCase("ibis", "Sworn allies get +20 % Armor; at the start of the fight, every Sworn ally: Ward on themselves for 2 turns", "+3 % Speed for each other Hero ally; at the start of the fight: Ward on Ibis for 2 turns, then Ward on the most hurt ally for 2 turns")]
         [TestCase("hori", "Egyptian allies get +20 % Damage", "+5 % Dodge Chance for each other Hero ally; at the start of Hori's turn: Counter on Hori for 1 turn")]
-        [TestCase("doc_nefer", "At the start of its turn, every ally: heal themselves for 3 % of max Health", "+20 % Healing when the target is an Outlaw")]
+        [TestCase("doc_nefer", "At the start of each ally's turn: heal that ally for 3 % of max Health", "+20 % Healing when the target is an Outlaw")]
         public void TheEightRealHeroes_LeaderSkillAndPassive_ReadAsTheirKitIdeaDoes(string hero, string leader, string passive)
         {
             var h = data.Heroes[hero];

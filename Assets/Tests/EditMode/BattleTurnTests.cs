@@ -552,6 +552,28 @@ namespace HeroHQ.Tests
         // ---- P2b-02: the symbols and the target mark on a button (02 GDD 17.5) -------------------------------------
 
         [Test]
+        public void ThreeOrMoreKinds_ShowTheFirst_ThenHowManyMore_ThenTheDots()   // UI Kit 93.11
+        {
+            var fight = AtP0((id, h) =>
+            {
+                if (id != "p0") return;
+                Pieces(h, "ultimate", "{ do: 'damage', target: 'all_enemies', power: 100 }",
+                                      "{ do: 'effect', target: 'all_enemies', effect: 'offense_down', turns: 2 }",
+                                      "{ do: 'meter', target: 'self', percent: 10 }",
+                                      "{ do: 'effect', target: 'all_allies', effect: 'ward', turns: 2 }");
+            });
+            screen.BeginYourTurn(fight);
+            var row = View.Buttons[2].SymbolRow;
+            CollectionAssert.AreEqual(new[] { "Damage", "More", "Target mark" }, row.Cast<Transform>().Select(t => t.name));
+            var count = row.Find("More").GetComponentInChildren<UnityEngine.UI.Text>();
+            Assert.AreEqual("+3", count.text);
+            Assert.AreEqual(32, count.fontSize);
+            Assert.LessOrEqual(count.preferredWidth, BattleView.BadgeSize, "the words fit the badge");
+            var ends = new[] { "Damage", "Target mark" }.Select(n => (RectTransform)row.Find(n)).ToArray();
+            Assert.AreEqual(0, ends[0].anchoredPosition.x - ends[0].sizeDelta.x / 2 + ends[1].anchoredPosition.x + ends[1].sizeDelta.x / 2, 0.01f, "centred on the button");
+        }
+
+        [Test]
         public void Buttons_ShowASymbolPerKindOfPiece_AndTheTargetMark_OneDotThreeDotsAllDots()
         {
             var fight = AtP0((id, h) =>
@@ -590,6 +612,12 @@ namespace HeroHQ.Tests
             foreach (var dots in new[] { 1, 3, 5 })
                 for (var n = 2; n <= 4; n++)
                 {
+                    // 93.11: shifted, the row (first badge to the chip's right edge) is centred on the button
+                    var shift = BattleView.RowShift(n, BattleView.MarkWidth(dots));
+                    var left = BattleView.BadgeAt(0, n, BattleView.UltimateD).x - BattleView.BadgeSize / 2 - shift;
+                    var right = BattleView.MarkAt(n, BattleView.MarkWidth(dots), BattleView.UltimateD).x + BattleView.MarkWidth(dots) / 2 - shift;
+                    Assert.AreEqual(0, left + right, 0.01f, $"{n} slots, {dots} dots: centred");
+                    if (n <= 3) Assert.LessOrEqual(right - left, 180.01f, "93.11: the widest row");
                     var at = BattleView.MarkAt(n, BattleView.MarkWidth(dots), BattleView.UltimateD);
                     var before = BattleView.BadgeAt(n - 2, n, BattleView.UltimateD);
                     Assert.GreaterOrEqual(at.x - BattleView.MarkWidth(dots) / 2 - (before.x + BattleView.BadgeSize / 2), 2 - 0.01f, $"{dots} dots, {n} slots: no overlap");

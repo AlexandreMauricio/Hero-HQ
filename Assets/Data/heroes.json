@@ -123,7 +123,7 @@
                   "place": { "scale": 0.64, "hips": [840, 570], "hips_in_file": [387, 428] } }
   },
   {
-    "id": "doc_nefer", "name": "Doc Nefer", "leader_short": "Every ally heals 3 % of max Health at the start of its turn", "class": "mender", "traits": ["outlaw", "egyptian", "relic"],
+    "id": "doc_nefer", "name": "Doc Nefer", "leader_short": "Every ally heals 3 % of max Health at the start of their turn", "class": "mender", "traits": ["outlaw", "egyptian", "relic"],
     "stats": { "health": 3200, "armor": 200, "damage": 270, "speed": 95, "accuracy": 0, "dodge_chance": 5,
                "block_chance": 0, "block_amount": 0, "crit_chance": 5, "crit_damage": 150, "will": 0, "grit": 0 },
     "basic":    { "name": "Prod", "pieces": [ { "do": "damage", "target": "enemy", "power": 100 } ] },

@@ -562,7 +562,7 @@ namespace HeroHQ.Screens
         public IReadOnlyList<SkillButton> Buttons => buttons;
 
         /// <summary>17.5's hint on the rail while your hero chooses and nothing is armed.</summary>
-        public const string StartHint = "Tap a skill, then a glowing enemy.";
+        public const string StartHint = "Tap a skill, then a target.";
 
         /// <summary>B4 (Hero HQ — UI Kit *Option B iterations*, OWNER 2026-12-08; make_hud_b_iter.py): round diameters, the
         /// sprite's shadow pad, centre y in the band (952 on screen), centre gaps (Basic–Special 198, Special–Ultimate 220), the
@@ -899,6 +899,11 @@ namespace HeroHQ.Screens
             return at;
         }
 
+        /// <summary>UI Kit 93.11: how far the whole row moves left, so a wide chip doesn't hang out on the right: 10 px for three
+        /// dots, 19 for five.</summary>
+        public static float RowShift(int n, float width) =>
+            n > 1 && width > BadgeSize ? (width - BadgeSize + MarkGap - (BadgeStep - BadgeSize)) / 2 : 0;
+
         /// <summary>The target mark's chip width for a number of dots (the self ring sits on the one-dot chip).</summary>
         public static float MarkWidth(int dots) => dots <= 1 ? 46 : dots == 3 ? 62 : 80;
 
@@ -926,7 +931,7 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// 17.5's small symbols and the target mark as B4 badges over the rim: the symbols, then the target mark (one dot,
-        /// three dots, all five dots, or a ring for self). Drawn again only when the button's skill changes. A null skill
+        /// three dots, all five dots, or a ring for self), centred on the button by its real width. Drawn again only when the button's skill changes. A null skill
         /// (the buttons are locked) clears the row.
         /// </summary>
         void ShowSymbols(SkillButton b, SkillDef skill)
@@ -960,13 +965,25 @@ namespace HeroHQ.Screens
             var reach = EffectLook.ReachOf(skill);
             b.Reach = reach;
             var count = EffectLook.Dots(reach);
-            var n = b.Symbols.Count + (count > 0 ? 1 : 0);
-            for (int i = 0; i < b.Symbols.Count; i++)
+            var self = reach == EffectLook.Reach.Self;
+            var width = MarkWidth(self ? 1 : count);
+            // UI Kit 93.11 (OWNER 2026-12-19): at most two symbols and the dots. Three or more kinds: the first, then "+N".
+            var more = b.Symbols.Count > 2 ? b.Symbols.Count - 1 : 0;
+            var badges = Mathf.Min(b.Symbols.Count, 2);
+            var n = badges + (count > 0 ? 1 : 0);
+            var shift = new Vector2(-RowShift(n, width), 0);
+            for (int i = 0; i < badges; i++)
             {
                 var symbol = b.Symbols[i];
-                var slot = At(symbol.ToString(), b.SymbolRow, BadgeAt(i, n, UltimateD), BadgeSize, BadgeSize);
+                var plus = more > 0 && i == 1;
+                var slot = At(plus ? "More" : symbol.ToString(), b.SymbolRow, BadgeAt(i, n, UltimateD) + shift, BadgeSize, BadgeSize);
                 var glass = Ui("badge");
                 Panel("Badge", slot, glass != null ? Color.white : BadgeGlass, glass ?? Rounded).preserveAspect = true;
+                if (plus)
+                {
+                    Label("Count", slot, $"+{more}", 32, Color.white, TextAnchor.MiddleCenter);
+                    continue;
+                }
                 if (symbol == EffectLook.Symbol.Damage)
                 {
                     Picture("Picture", slot, BadgeDamage, Color.white, Ui("sym_damage") ?? Spiked);
@@ -981,9 +998,7 @@ namespace HeroHQ.Screens
             if (count == 0) return;
 
             // The target mark: its own chip, last.
-            var self = reach == EffectLook.Reach.Self;
-            var width = MarkWidth(self ? 1 : count);
-            var mark = At("Target mark", b.SymbolRow, MarkAt(n, width, UltimateD), width, MarkHeight);
+            var mark = At("Target mark", b.SymbolRow, MarkAt(n, width, UltimateD) + shift, width, MarkHeight);
             Kit("Chip", mark, "chip", 4, BadgeGlass);
             for (int i = 0; i < count; i++)
             {
