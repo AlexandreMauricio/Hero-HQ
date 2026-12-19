@@ -430,6 +430,7 @@ namespace HeroHQ.Tests
             // B115: white words carry the title's pale blue shade, the chosen one stays gold.
             Assert.IsTrue(panel.Title.GetComponent<TitleFill>().enabled);
             Assert.IsTrue(panel.QuitText.GetComponent<TitleFill>().enabled, "QUIT FIGHT, as its still");
+            foreach (var ink in panel.QuitText.GetComponents<UnityEngine.UI.Outline>()) Assert.AreEqual((Color)HeroFigure.EdgeNavy, ink.effectColor, "its ink edge is solid navy, as the still's");
             foreach (CutInSetting setting in System.Enum.GetValues(typeof(CutInSetting)))
             {
                 panel.ShowChoice(setting);

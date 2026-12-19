@@ -598,7 +598,7 @@ namespace HeroHQ.Tests
             var more = figure.Icons[HeroFigure.MaxIcons - 1];
             Assert.IsTrue(more.IsMore, "the third slot is the +N slot");
             Assert.AreEqual(24, more.Mark.fontSize, "+N at 24 px (OWNER 2026-12-04 Q1)");
-            Assert.AreEqual(FontStyle.Bold, more.Mark.fontStyle);
+            Assert.AreEqual(FontStyle.Normal, more.Mark.fontStyle, "Barlow ExtraBold itself: no made-up bold on top");
             Assert.AreEqual("+" + (effects - (HeroFigure.MaxIcons - 1)), more.Mark.text, "N = the effects not shown");
             Assert.AreEqual(effects, figure.Icons.Count(i => !i.IsMore) + int.Parse(more.Mark.text.Substring(1)), "icons + N = all of them");
         }

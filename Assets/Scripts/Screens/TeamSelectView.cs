@@ -537,10 +537,11 @@ namespace HeroHQ.Screens
             }
             else BattleView.Panel("Face", rect, BattleView.Body).rectTransform.Inset(6);
             StartTitle = BattleView.Label("Title", rect, "Start fight", StartSize, BattleView.MissGrey, TextAnchor.MiddleCenter);
-            BattleView.Lettering(StartTitle);
+            Heading(StartTitle, 3);   // only shows while the button is off: the still's pale blue shade and ink edge
             StartTitle.rectTransform.Band(17, 97, 6, 6);
             StartText = BattleView.Label("Label", rect, "", StartSize, Color.white, TextAnchor.MiddleCenter);
             BattleView.Lettering(StartText);
+            BattleView.InkEdge(StartText, 2);   // round "Pick n more"; off on the gold button (Refresh)
         }
 
         // ---- showing ------------------------------------------------------------------------------------------------
@@ -808,6 +809,7 @@ namespace HeroHQ.Screens
             RosterCount.text = Picker.Count + " / " + (Picker.Count + Picker.Missing);
             StartText.text = Picker.StartLabel;
             StartTitle.gameObject.SetActive(!Picker.CanStart);
+            foreach (var ink in StartText.GetComponents<Outline>()) ink.enabled = !Picker.CanStart;
             StartText.fontSize = Picker.CanStart ? StartSize : LineSize;
             // B49: "Pick 2 more" in the label font as the still has it; Bangers (all capitals) only for START FIGHT.
             if (Picker.CanStart) BattleView.Lettering(StartText);
@@ -822,7 +824,7 @@ namespace HeroHQ.Screens
                 // L2 look (g2): off is the dim steel button tinted blue, white words; on is the gold one with navy words.
                 StartFrame.color = Picker.CanStart ? Color.white : new Color(0.55f, 0.72f, 1f);
                 StartButton.interactable = Picker.CanStart;
-                StartText.color = StartTitle.color = Picker.CanStart ? Navy : Color.white;
+                StartText.color = Picker.CanStart ? Navy : Color.white;
             }
         }
 

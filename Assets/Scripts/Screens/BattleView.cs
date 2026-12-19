@@ -624,7 +624,6 @@ namespace HeroHQ.Screens
             inside.rectTransform.Inset((FaceRing - FacePicture) / 2);
             inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             railInitials = Label("Initials", inside.rectTransform, "", 52, Color.white, TextAnchor.MiddleCenter);
-            railInitials.fontStyle = FontStyle.Bold;
             RailFacePicture = Panel("Face picture", inside.rectTransform, Color.white);
             var ring = Panel("Ring", RailFace, SkillGold, Ui("frame_round") ?? SoftRing(8f / 148f, 0));
             ring.rectTransform.Inset(-(FaceRing * 156f / 144f - FaceRing) / 2);
@@ -636,7 +635,6 @@ namespace HeroHQ.Screens
             stroke.effectColor = Body;
             stroke.effectDistance = new Vector2(3, -3);
             SkillName = Label("Skill name", railBox, "", 32, SkillGold, TextAnchor.MiddleLeft);
-            SkillName.fontStyle = FontStyle.Bold;
             InfoStrip = Label("Info strip", railBox, "", HintMax, RailWords, TextAnchor.MiddleLeft);
             if (SentenceFont != null) InfoStrip.font = SentenceFont;   // B20: the plain sans, as the still
             InfoStrip.horizontalOverflow = HorizontalWrapMode.Wrap;   // HintSize picks the size; two lines only past 32 px
@@ -802,7 +800,6 @@ namespace HeroHQ.Screens
             emblem.gameObject.SetActive(emblemSprite != null);
             // 7 the big number (the Special's turns left), centred 2 px low; no emblem while it shows.
             var state = Label("State", lift, "", 88, SkillPale, TextAnchor.MiddleCenter);
-            state.fontStyle = FontStyle.Bold;
             state.rectTransform.anchorMin = state.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             state.rectTransform.sizeDelta = new Vector2(d, 100);
             state.rectTransform.anchoredPosition = new Vector2(0, -2);
@@ -998,7 +995,7 @@ namespace HeroHQ.Screens
                 Picture("Frame", slot, BadgeFrame, bad ? BadTint : BuffTint, Ui(bad ? "fx_frame_bad" : "fx_frame_buff") ?? (bad ? Spiked : Rounded));
                 var icon = Ui(SymbolIcon(symbol, skill));
                 if (icon != null) Picture("Picture", slot, BadgeIcon, Color.white, icon);
-                else Label("Mark", slot, EffectLook.Mark(symbol), 24, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+                else Label("Mark", slot, EffectLook.Mark(symbol), 24, Color.white, TextAnchor.MiddleCenter);
             }
             if (count == 0) return;
 
@@ -1546,7 +1543,6 @@ namespace HeroHQ.Screens
             Clear(Banner);
             var box = Panel("Banner box", Banner, new Color(0, 0, 0, 0.75f));
             BannerText = Label("Text", box.rectTransform, text, 48, Color.white, TextAnchor.MiddleCenter);
-            BannerText.fontStyle = FontStyle.Bold;
             var floater = box.gameObject.AddComponent<Floater>();
             floater.seconds = BannerSeconds;
             floater.fade = false;
@@ -1589,7 +1585,6 @@ namespace HeroHQ.Screens
             rect.sizeDelta = new Vector2(0, 220);
             rect.anchoredPosition = Vector2.zero;
             var text = Label("Shout", rect, shout, 110, Color.white, TextAnchor.MiddleCenter);
-            text.fontStyle = FontStyle.Bold;
             var life = band.gameObject.AddComponent<Floater>();
             life.seconds = OffLookSeconds;
             life.fade = false;
@@ -1734,7 +1729,6 @@ namespace HeroHQ.Screens
             }
             var initials = Label("Initials", inside, Initials(who.Hero.Name),
                                  now ? 56 : 48, Color.white, TextAnchor.MiddleCenter);
-            initials.fontStyle = FontStyle.Bold;
             initials.gameObject.SetActive(face == null);
             if (now)
             {
@@ -1755,7 +1749,6 @@ namespace HeroHQ.Screens
             {
                 // B9: NOW on the entry's bottom edge, over the frame (D1e had put it inside the inset, where the mask cut it).
                 var tag = Label("NOW", rect, "NOW", 32, Gold, TextAnchor.MiddleCenter);
-                tag.fontStyle = FontStyle.Bold;
                 tag.rectTransform.Band(size - 40, size, left: 16, right: 16);
                 if (Ui("tag_now") != null)   // the kit's NOW tag behind the word
                 {
@@ -1996,7 +1989,7 @@ namespace HeroHQ.Screens
             return image;
         }
 
-        /// <summary>A text filling its parent, in the label font (<see cref="LabelFont"/>, Barlow; D1b).</summary>
+        /// <summary>A text filling its parent, in the label font (<see cref="LabelFont"/>, Barlow; D1b). It is already extra bold: never add FontStyle.Bold, Unity's made-up bold smears it (B118).</summary>
         internal static Text Label(string name, Transform parent, string text, int size, Color color, TextAnchor anchor)
         {
             var rect = NewRect(name, parent);

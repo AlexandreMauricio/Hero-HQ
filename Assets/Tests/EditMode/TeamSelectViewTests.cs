@@ -1054,6 +1054,18 @@ namespace HeroHQ.Tests
                 AssertCentred(slot.Count, (RectTransform)slot.Count.transform.parent, 1.5f);
         }
 
+        [Test]
+        public void StartFight_HasItsShadeAndInk_OnlyWhileTheButtonIsOff()
+        {
+            Assert.IsTrue(View.StartTitle.gameObject.activeSelf);
+            Assert.IsTrue(View.StartTitle.GetComponent<TitleFill>().enabled);
+            Assert.AreEqual(2, View.StartTitle.GetComponents<Outline>().Length);
+            Assert.IsTrue(View.StartText.GetComponents<Outline>().All(o => o.enabled), "Pick 5 more");
+            PlaceGreekStrike();
+            Assert.IsFalse(View.StartTitle.gameObject.activeSelf);
+            Assert.IsFalse(View.StartText.GetComponents<Outline>().Any(o => o.enabled), "navy on gold: no edge");
+        }
+
         // B118: the label font is already extra bold; Unity's made-up bold on top smears it.
         [Test]
         public void NoWordOnTeamSelect_IsThickenedByCode()

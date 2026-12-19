@@ -303,7 +303,6 @@ namespace HeroHQ.Screens
             PortraitFace = BattleView.Panel("Face", inside, Color.white);
             PortraitFace.gameObject.SetActive(false);
             PortraitLetters = BattleView.Label("Letters", inside, "", 120, Color.white, TextAnchor.MiddleCenter);
-            PortraitLetters.fontStyle = FontStyle.Bold;
             if (BattleView.Ui("v3_card") != null) BattleView.Kit("Portrait frame", Portrait, "v3_card", 8, Color.clear);
 
             // The Effects well: a tab, then "None" or the list.

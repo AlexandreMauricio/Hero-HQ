@@ -949,6 +949,18 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void NoWordInTheBattle_IsThickenedByCode()   // card 106: the label font is already extra bold; Unity's made-up bold smears it (the cut-in lettering's bold italic is only its fallback without Bangers)
+        {
+            var fight = AtP0();
+            screen.BeginYourTurn(fight);
+            screen.TapButton(Button.Basic);
+            View.ShowBanner("Strix uses Mark");
+            View.ShowCard(HeroCard.Of(fight.Data, fight.Players[0], true));
+            foreach (var text in View.Canvas.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+                Assert.That(text.fontStyle, Is.Not.EqualTo(FontStyle.Bold), text.name + ": " + text.text);
+        }
+
+        [Test]
         public void ButtonBadges_B4_SitOverTheRim_ClearOfTheNumber_AndInsideTheScreen()
         {
             var fight = AtP0();

@@ -212,7 +212,6 @@ namespace HeroHQ.Screens
             // B8: the kit chip has a navy face, so its words are white (the v2 still); the no-kit amber chip keeps navy words.
             var kitChip = BattleView.Ui("chip_gold_graphite") != null;
             HitText = BattleView.Label("Text", chip.rectTransform, "", 32, kitChip ? Color.white : BattleView.Body, TextAnchor.MiddleCenter);
-            HitText.fontStyle = FontStyle.Bold;
             HitChip = chip.gameObject;
             HitChip.SetActive(false);
 
@@ -389,7 +388,6 @@ namespace HeroHQ.Screens
             var size = Mathf.Max(28, Mathf.RoundToInt(0.12f * Height));
             Initial = BattleView.Label("Initial", box, who.Hero.Name.Substring(0, 1), size, Color.white, TextAnchor.MiddleCenter);
             At(Initial.rectTransform, new Vector2(0, 0.67f * Height), new Vector2(0.3f * Height, size + 8), new Vector2(0.5f, 0.5f));
-            Initial.fontStyle = FontStyle.Bold;
             Initial.gameObject.AddComponent<Outline>().effectDistance = new Vector2(2, -2);
         }
 
@@ -574,7 +572,6 @@ namespace HeroHQ.Screens
                 inside.rectTransform.Inset(look.Bad ? 7 : 3);
                 if (!look.Bad) inside.type = Image.Type.Sliced;
                 mark = BattleView.Label("Mark", rect, look.Mark, MarkSize, Color.white, TextAnchor.MiddleCenter);
-                mark.fontStyle = FontStyle.Bold;
             }
 
             // The turns left, 32 px white with a 3 px ink edge, its right at the slot's x + 51, its foot on the disc's bottom.
@@ -619,7 +616,6 @@ namespace HeroHQ.Screens
             var frame = BattleView.Panel("Frame", rect, BattleView.Body, BattleView.Rounded);   // a dark chip
             frame.type = Image.Type.Sliced;
             var mark = BattleView.Label("Mark", rect, "+" + more, MoreSize, Color.white, TextAnchor.MiddleCenter);
-            mark.fontStyle = FontStyle.Bold;
             mark.horizontalOverflow = HorizontalWrapMode.Overflow;
             return new Icon { Rect = rect, Frame = frame, Mark = mark };
         }

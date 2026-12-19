@@ -152,7 +152,7 @@ namespace HeroHQ.Screens
             drawn.raycastTarget = false;
             drawn.rectTransform.Inset((CloseTouch - 84) / 2 - 10);   // 84 px drawn + the piece's 10 px pad
             if (BattleView.Ui("v3_close") == null)
-                BattleView.Label("X", close, "X", 48, Color.white, TextAnchor.MiddleCenter).fontStyle = FontStyle.Bold;
+                BattleView.Label("X", close, "X", 48, Color.white, TextAnchor.MiddleCenter);
             close.gameObject.AddComponent<PressShrink>();
 
             // CUT-INS: the tab and a bronze hairline to the right edge.
@@ -197,7 +197,7 @@ namespace HeroHQ.Screens
 
             var (quit, _, quitText) = Choice(Box, "Quit fight", actionWidth, ActionHeight, 56, "v3_btn_red", BattleView.Red);
             quitText.gameObject.AddComponent<TitleFill>();   // the still's pale blue shade; before the outline, which keeps its own colour
-            quitText.gameObject.AddComponent<Outline>().effectDistance = new Vector2(3, -3);
+            BattleView.InkEdge(quitText, 3);
             quit.onClick.AddListener(() => QuitTapped?.Invoke());
             QuitButton = quit;
             QuitText = quitText;
