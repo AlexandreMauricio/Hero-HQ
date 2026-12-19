@@ -544,13 +544,13 @@ namespace HeroHQ.Tests
             try
             {
                 screen.BuildView();
-                foreach (var (over, team, height) in new[] { (false, false, 970f), (true, false, 970f), (false, true, 910f) })
+                foreach (var (team, height) in new[] { (false, 970f), (true, 910f) })   // in a fight; on team select and over the result (17.16)
                 {
-                    Panel.Show(CutInSetting.AlwaysFull, 100, 0, over, team);
+                    Panel.Show(CutInSetting.AlwaysFull, 100, 0, team);
                     var box = Panel.Box;
                     Assert.AreEqual(new Vector2(1140, height), box.sizeDelta);
                     Assert.LessOrEqual(height, 1080 - 2 * 24, "inside the safe height");
-                    Assert.AreEqual(!over && !team, Panel.PausedNote.gameObject.activeSelf);
+                    Assert.AreEqual(!team, Panel.PausedNote.gameObject.activeSelf);
 
                     (float top, float bottom, float left, float right) Edges(RectTransform r)
                     {

@@ -36,6 +36,37 @@ namespace HeroHQ.Tests
         }
 
         [Test]
+        public void TheBonusNumber_IsTheActiveRowsThatGiveThatHeroSomething_UnderAllEightLeaders()   // 02 GDD 17.16
+        {
+            foreach (var team in Real().Teams.Values)
+                foreach (var leader in Real().Heroes.Keys)
+                {
+                    var p = new TeamPicker(Real());
+                    foreach (var pair in team.Placed) p.Drop(pair.Value, pair.Key);
+                    if (!p.IsPlaced(leader)) p.Drop(leader, team.Placed.Keys.First());
+                    p.MakeLeader(leader);
+                    var rows = Synergies.Of(p, Real()).Where(r => r.State == SynergyState.Active).ToList();
+                    foreach (var b in p.Bonuses)
+                    {
+                        // The leader's row lights the leader too, so ask the list itself whether they get anything.
+                        var led = rows.Any(r => r.Title.StartsWith("Leader ·") && r.Heroes.Contains(b.Hero.Id))
+                                  && (b.Lines.Any(l => l.On && l.Source == BonusSource.Leader) || b.Triggers.Any(t => t.Source == BonusSource.Leader));
+                        var own = rows.Count(r => !r.Title.StartsWith("Leader ·") && (r.Title == b.Hero.Name || r.Title.EndsWith("· " + b.Hero.Name)));
+                        Assert.AreEqual((led ? 1 : 0) + own, b.Badge, $"{team.Id} led by {leader}: {b.Hero.Id}");
+                    }
+                }
+        }
+
+        [Test]
+        public void HalvardAlone_SaysOne_AsHisOneRow()   // 17.16: Health and Armor, one row
+        {
+            var p = new TeamPicker(Real());
+            p.Drop("halvard", "F2");
+            Assert.AreEqual(1, Synergies.Of(p, Real()).Count(r => r.State == SynergyState.Active));
+            Assert.AreEqual(1, p.Bonuses.Single().Badge);
+        }
+
+        [Test]
         public void TheGreekStrike_Is17Point2sWorkedExample()
         {
             // Halvard F2, Hori F4, Skipjack B1, Strix B3, Kal B5; leader Skipjack.

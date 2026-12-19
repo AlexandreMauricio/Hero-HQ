@@ -561,8 +561,8 @@ namespace HeroHQ.Tests
                                       "02 GDD 17.2's worked example, with " + "Kits grill round 4 Q1 (OWNER 2026-11-27): Hori's Dodge per Hero ally and Strix's Crit per Outlaw ally are ON here; 02 GDD 17.2's example predates them");
 
             p.MakeLeader("halvard");
-            CollectionAssert.AreEqual(new[] { 2, 3, 3, 1, 0 }, p.Bonuses.Select(b => b.Badge).ToArray(),
-                                      "Halvard leads: Health and Armor +15 % are two lines for each Hero (Halvard, Hori, Skipjack; Hori's and Skipjack's Dodge passives are a third); Strix's Outlaw line (Kal); Kal none");
+            CollectionAssert.AreEqual(new[] { 1, 2, 2, 1, 0 }, p.Bonuses.Select(b => b.Badge).ToArray(),
+                                      "Halvard leads: his row (Health and Armor) counts once for each Hero (Halvard, Hori, Skipjack; Hori's and Skipjack's Dodge rows are a second; 17.16); Strix's Outlaw line (Kal); Kal none");
         }
 
         // ---- the picker has no Unity in it ----------------------------------------------------------------------------------

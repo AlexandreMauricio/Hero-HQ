@@ -402,7 +402,7 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// Every standing hero's touch shape (17.3.1): the body (0.38 x height wide, feet to head, where the figure stands
-        /// now, a step included) and the plate, with their places in the drawing order. Field points: x from the middle
+        /// now, a step included) and the plate (your acting hero's stays behind, 17.16), with their places in the drawing order. Field points: x from the middle
         /// (yours negative), y down from the screen's top.
         /// </summary>
         public List<FieldTap.Shape> Shapes()
@@ -413,13 +413,14 @@ namespace HeroHQ.Screens
                 if (figure.KnockedOut) continue;
                 var at = figure.Root.anchoredPosition;
                 var feet = new Vector2(at.x, FieldTop - at.y);
+                var plate = figure.PlateRoot.anchoredPosition;
                 var h = figure.Height;
                 var w = HeroFigure.BodyShare * h;
                 shapes.Add(new FieldTap.Shape
                 {
                     Who = figure.Who,
                     Body = new Rect(feet.x - w / 2, feet.y - h, w, h),
-                    Plate = new Rect(feet.x - HeroFigure.PlateWidth / 2, feet.y - h - HeroFigure.PlateGap - HeroFigure.PlateHeight,
+                    Plate = new Rect(plate.x - HeroFigure.PlateWidth / 2, FieldTop - plate.y - h - HeroFigure.PlateGap - HeroFigure.PlateHeight,
                                      HeroFigure.PlateWidth, HeroFigure.PlateHeight),
                     BodyOrder = figure.Root.GetSiblingIndex(),
                     PlateOrder = figure.PlateRoot.GetSiblingIndex(),

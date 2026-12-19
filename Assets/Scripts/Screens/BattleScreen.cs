@@ -665,8 +665,8 @@ namespace HeroHQ.Screens
             View.HideHold();
             View.SettleBar();   // B88: a bar slide frozen by the pause left the old NOW entry on screen beside the new one
             Time.timeScale = 0;
-            View.Settings.Show(CutInSetting, SavedVolume(MusicVolumeKey, "start_music"), SavedVolume(EffectsVolumeKey, "start_effects"), fightOver: View.Result.gameObject.activeSelf,
-                               teamSelect: TeamSelect != null && TeamSelect.Visible);
+            View.Settings.Show(CutInSetting, SavedVolume(MusicVolumeKey, "start_music"), SavedVolume(EffectsVolumeKey, "start_effects"), 
+                               noFight: View.Result.gameObject.activeSelf || (TeamSelect != null && TeamSelect.Visible));
         }
 
         /// <summary>Resume: the panel closes and the game runs again. Nothing else moves (the buttons are not slid again).</summary>

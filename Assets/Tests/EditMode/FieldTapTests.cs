@@ -264,9 +264,12 @@ namespace HeroHQ.Tests
             var fight = AtP0();
             var acting = fight.Players[0];
             var before = BodyOf(acting);
+            var plate = View.Shapes().Single(s => s.Who == acting).Plate;
             View.ShowActing(acting);
             foreach (var mover in View.Field.GetComponentsInChildren<Mover>()) mover.Advance(1);
-            Assert.AreEqual(before.x + HeroFigure.StepPixels, BodyOf(acting).x, 1e-3, "the acting hero's shape steps with it");
+            Assert.AreEqual(before.y + HeroFigure.StepDown, BodyOf(acting).y, 1e-3, "the acting hero's shape steps with it, down (17.16)");
+            Assert.AreEqual(before.x, BodyOf(acting).x, 1e-3);
+            Assert.AreEqual(plate, View.Shapes().Single(s => s.Who == acting).Plate, "the plate stays, and so does its touch box");
 
             View.Figures[fight.Enemies[0]].ShowKnockedOut();
             Assert.IsFalse(View.Shapes().Any(s => s.Who == fight.Enemies[0]), "a fallen hero can't be tapped or held");

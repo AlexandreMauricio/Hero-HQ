@@ -50,8 +50,6 @@ namespace HeroHQ.Screens
         public Text ResumeText { get; private set; }
         public Text QuitText { get; private set; }
 
-        Image pausedLine;   // with the result showing: the bronze line alone, full width
-
         readonly Image[] optionFrames = new Image[3];
         readonly GameObject[] ticks = new GameObject[3];
         CutInSetting shown;
@@ -189,7 +187,6 @@ namespace HeroHQ.Screens
             var noteHalf = PausedNote.preferredWidth / 2 + 28;
             Hairline(PausedNote.rectTransform, Margin, PausedHeight / 2 - 1, BoxWidth / 2 - noteHalf - Margin);
             Hairline(PausedNote.rectTransform, BoxWidth / 2 + noteHalf, PausedHeight / 2 - 1, BoxWidth / 2 - noteHalf - Margin);
-            pausedLine = Hairline(Box, Margin, PausedY + PausedHeight / 2 - 1, BoxWidth - 2 * Margin);
 
             var actionWidth = (BoxWidth - 2 * Margin - 24) / 2;
             var (resume, _, resumeText) = Choice(Box, "Resume", actionWidth, ActionHeight, 56, "v3_btn_gold", BattleView.Blue);
@@ -281,29 +278,28 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// Opens the panel. <paramref name="fightOver"/> (the result is showing) leaves out "The fight is paused." (R43 h).
-        /// <paramref name="teamSelect"/> (P2b-11, 03 8.10): Cut-ins only, as there is no fight to resume or quit; the Resume button
-        /// reads "Close", fills the width, and Quit fight is hidden (reading R49 c). The panel is 970 tall in battle, 910 on team select.
+        /// Opens the panel. <paramref name="noFight"/> (team select, P2b-11; over the result, 02 GDD 17.16): there is no fight to
+        /// resume or quit, so the Resume button reads "Close" and fills the width, and Quit fight and "The fight is paused." are
+        /// hidden (reading R49 c). The panel is 970 tall in a fight, 910 without one.
         /// <paramref name="music"/> and <paramref name="effects"/>: where the two sliders stand, 0–100.
         /// </summary>
-        public void Show(CutInSetting current, int music, int effects, bool fightOver = false, bool teamSelect = false)
+        public void Show(CutInSetting current, int music, int effects, bool noFight = false)
         {
             ShowChoice(current);
             Music.Show(music);
             Effects.Show(effects);
-            var height = teamSelect ? TeamSelectHeight : BattleHeight;
+            var height = noFight ? TeamSelectHeight : BattleHeight;
             Box.sizeDelta = new Vector2(BoxWidth, height);
-            PausedNote.gameObject.SetActive(!fightOver && !teamSelect);
-            pausedLine.gameObject.SetActive(fightOver);
-            QuitButton.gameObject.SetActive(!teamSelect);
-            ResumeText.text = (teamSelect ? CloseWords : "Resume").ToUpperInvariant();
+            PausedNote.gameObject.SetActive(!noFight);
+            QuitButton.gameObject.SetActive(!noFight);
+            ResumeText.text = (noFight ? CloseWords : "Resume").ToUpperInvariant();
             var actionWidth = (BoxWidth - 2 * Margin - 24) / 2;
-            Place((RectTransform)ResumeButton.transform, Margin, height - ActionsUp, teamSelect ? BoxWidth - 2 * Margin : actionWidth, ActionHeight);
+            Place((RectTransform)ResumeButton.transform, Margin, height - ActionsUp, noFight ? BoxWidth - 2 * Margin : actionWidth, ActionHeight);
             Place(Credits.rectTransform, Margin, height - CreditsUp, BoxWidth - 2 * Margin, CreditsHeight);
             Panel.SetActive(true);
         }
 
-        /// <summary>What the Resume button reads on team select, where it only closes the panel.</summary>
+        /// <summary>What the Resume button reads with no fight to resume, where it only closes the panel.</summary>
         public const string CloseWords = "Close";
 
         public void Hide() => Panel.SetActive(false);

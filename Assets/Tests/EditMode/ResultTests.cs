@@ -403,7 +403,7 @@ namespace HeroHQ.Tests
         // ---- the gear on the result screen (R43 g) ------------------------------------------------------------------------
 
         [Test]
-        public void TheGearsPanel_SaysTheFightIsPaused_MidFight_AndLeavesTheLineOut_OnTheResultScreen()
+        public void TheGearsPanel_MidFight_ResumeAndQuit_OverTheResult_OneWideClose_BackToTheResult()   // 02 GDD 17.16
         {
             var fight = AtP0();
             try
@@ -413,17 +413,30 @@ namespace HeroHQ.Tests
                 Assert.AreEqual("The fight is paused.", View.Settings.PausedNote.text);
                 screen.Resume();
 
-                Decide(fight, Outcome.Won);
-                screen.ShowResult();
-                screen.OpenSettings();
-                Assert.IsTrue(View.Settings.IsOpen);
-                Assert.IsFalse(View.Settings.PausedNote.gameObject.activeSelf, "the fight is over: no \"paused\" line");
-                Assert.IsTrue(View.Settings.ResumeButton.gameObject.activeSelf, "Resume and Quit are still there (R43 f)");
-                screen.Resume();
+                foreach (var outcome in new[] { Outcome.Won, Outcome.Lost })
+                {
+                    Decide(fight, outcome);
+                    screen.ShowResult();
+                    foreach (var close in new[] { View.Settings.ResumeButton, View.Settings.CloseButton })
+                    {
+                        screen.OpenSettings();
+                        Assert.IsTrue(View.Settings.IsOpen);
+                        Assert.AreEqual(SettingsPanel.TeamSelectHeight, View.Settings.Box.sizeDelta.y);
+                        Assert.IsFalse(View.Settings.PausedNote.gameObject.activeSelf, "the fight is over: no \"paused\" line");
+                        Assert.IsFalse(View.Settings.QuitButton.gameObject.activeSelf, "nor a fight to quit");
+                        Assert.AreEqual("CLOSE", View.Settings.ResumeText.text);
+                        Assert.Greater(((RectTransform)View.Settings.ResumeButton.transform).sizeDelta.x, 1000, "the one wide button");
+                        close.onClick.Invoke();
+                        Assert.IsFalse(View.Settings.IsOpen);
+                        Assert.IsTrue(View.End.activeSelf, "back on the result");
+                    }
+                }
 
                 View.Result.Hide();      // a new fight starts: the line is back
                 screen.OpenSettings();
                 Assert.IsTrue(View.Settings.PausedNote.gameObject.activeSelf, "a new fight: paused again");
+                Assert.IsTrue(View.Settings.QuitButton.gameObject.activeSelf);
+                Assert.AreEqual("RESUME", View.Settings.ResumeText.text);
             }
             finally { screen.Resume(); }
         }

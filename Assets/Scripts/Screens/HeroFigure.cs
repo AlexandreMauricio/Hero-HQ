@@ -645,8 +645,8 @@ namespace HeroHQ.Screens
 
         // ---- the movements (P2b-04; 02 GDD 17.6) -----------------------------------------------------------------------------
 
-        /// <summary>How far the acting hero steps toward the middle, and how long that takes; the shake's size and length; the knocked-out figure's slide (its own beat).</summary>
-        public const float StepPixels = 30, StepSeconds = 0.15f, ShakePixels = 14, ShakeSeconds = 0.3f, FallPixels = 180, FallSeconds = 0.4f;
+        /// <summary>How far the acting rival steps toward the middle, and yours toward you (down; 17.16), and how long that takes; the shake's size and length; the knocked-out figure's slide (its own beat).</summary>
+        public const float StepPixels = 30, StepDown = 40, StepSeconds = 0.15f, ShakePixels = 14, ShakeSeconds = 0.3f, FallPixels = 180, FallSeconds = 0.4f;
 
         /// <summary>Where the figure stands (its square's feet); a step goes out from here and comes back to it.</summary>
         public Vector2 Rest { get; }
@@ -659,7 +659,9 @@ namespace HeroHQ.Screens
         static Mover MoverOf(RectTransform part) =>
             part.TryGetComponent<Mover>(out var mover) ? mover : part.gameObject.AddComponent<Mover>();
 
-        /// <summary>The acting hero: a gold outline and a step 30 px toward the middle while it acts. Its plate keeps its place in the drawing order (17.3.1).</summary>
+        /// <summary>The acting hero: a gold outline and a step while it acts. Yours steps 40 px down, toward you, and its plate and
+        /// pointer stay, so no Health bar covers its face (17.16); the rival steps 30 px toward the middle, plate too. The plate keeps
+        /// its place in the drawing order (17.3.1).</summary>
         public void ShowActing(bool acting)
         {
             var on = acting && !KnockedOut;
@@ -672,8 +674,10 @@ namespace HeroHQ.Screens
             Acting = on;
             if (on == stepped) return;
             stepped = on;
-            var forward = new Vector2(Who.Side == Side.Player ? StepPixels : -StepPixels, 0);   // yours stand left of the middle
-            foreach (var part in Parts) MoverOf(part).MoveTo(on ? Rest + forward : Rest, StepSeconds);
+            var mine = Who.Side == Side.Player;
+            var step = mine ? new Vector2(0, -StepDown) : new Vector2(-StepPixels, 0);
+            foreach (var part in Parts)
+                if (!mine || part != PlateRoot) MoverOf(part).MoveTo(on ? Rest + step : Rest, StepSeconds);
         }
 
         /// <summary>The breathe, flash and wind-up of this hero (01 Vision <i>Battle animation</i>).</summary>

@@ -110,11 +110,14 @@ namespace HeroHQ.Rules
         public IReadOnlyList<TriggerLine> Triggers { get; }
 
         /// <summary>
-        /// The number badge of team select (02 GDD 17.2, the Strike Force green count): the leader's lines for this hero (a stat
-        /// bonus that is ON, or a trigger) plus the counted passives that are ON. A passive that waits for a moment, or a
-        /// trigger of the hero's own passive, never counts.
+        /// The number badge of team select (02 GDD 17.2, 17.16: it counts Team Synergies rows): how many ACTIVE rows give this
+        /// hero something. The leader's row counts once, however many parts it has (a stat bonus that is ON, or a trigger); then
+        /// each counted passive that is ON. A passive that waits for a moment, or a trigger of the hero's own passive, never counts.
         /// </summary>
-        public int Badge => Lines.Count(l => l.On) + Triggers.Count(t => t.Source == BonusSource.Leader);
+        public int Badge => (FromLeader ? 1 : 0) + Lines.Count(l => l.On && l.Source == BonusSource.Passive);
+
+        /// <summary>The leader's skill gives this hero something.</summary>
+        public bool FromLeader => Lines.Any(l => l.On && l.Source == BonusSource.Leader) || Triggers.Any(t => t.Source == BonusSource.Leader);
 
         /// <summary>The sum of the fixed lines that are ON for one stat (bonuses add, 02 GDD 8).</summary>
         public double Total(string stat) => Lines.Where(l => l.On && l.Stat == stat).Sum(l => l.Percent);

@@ -239,7 +239,7 @@ namespace HeroHQ.Tests
         static Rect IconRow(Rect plate) => new Rect(plate.x + HeroFigure.IconRowLeft, plate.y - HeroFigure.IconRise - HeroFigure.IconSize,
                                                      (HeroFigure.MaxIcons - 1) * HeroFigure.IconPitch + HeroFigure.TurnsRight, HeroFigure.IconSize + 2);
 
-        // withIcons false: while a hero steps 30 px in (0.15 s), its icon row may brush a neighbour's bar (B22's row is
+        // withIcons false: while a rival steps 30 px in (0.15 s), its icon row may brush a neighbour's bar (B22's row is
         // above-right, so the rival's step left can reach the hero beside it); the strip and crown still never do.
         static float HealthVisible(Rect plate, IEnumerable<(Rect rect, bool mine)> drawnAfter, bool withIcons = true)
         {
@@ -260,7 +260,7 @@ namespace HeroHQ.Tests
         {
             // Plates far to near by the feet, as BattleView orders them (17.3.1): a plate is drawn after every plate whose feet
             // are higher on the screen, whoever is acting. Checked with nobody acting (-1), then with each hero in turn acting,
-            // its plate stepped 30 px toward the middle.
+            // the rival's plate stepped 30 px toward the middle; yours stays (17.16).
             // B7 option A (OWNER 2026-12-04): every Health bar whole in every placement, five in a line included, at 1920,
             // 2340, 2400 and 21:9 (2520); B15 closed by the diagonal board (17.14.1), every square filled included.
             var data = Real();
@@ -274,7 +274,7 @@ namespace HeroHQ.Tests
                     var (feet, h) = Expected(data.Board[square], team.side, spread);
                     var y = FieldTop - feet.y;                                // feet, down from the screen's top
                     return (what: $"{team.side} {square}", feet: y, mine: team.side == Side.Player,
-                            step: team.side == Side.Player ? HeroFigure.StepPixels : -HeroFigure.StepPixels,
+                            step: team.side == Side.Player ? 0 : -HeroFigure.StepPixels,
                             rect: Rect.MinMaxRect(feet.x - 66, y - h - HeroFigure.PlateGap - HeroFigure.PlateHeight, feet.x + 66, y - h - HeroFigure.PlateGap));
                 }))
                 .OrderBy(p => p.feet).ToList();
@@ -1561,19 +1561,33 @@ namespace HeroHQ.Tests
         // ---- the acting hero steps forward (17.6) ----
 
         [Test]
-        public void TheActingHero_StepsThirtyPixelsTowardTheMiddle_WithTheRing_AndBackAfter_EitherSide()
+        public void TheActingHero_Yours40Down_PlateAndPointerStay_TheRival30TowardTheMiddle_WithItsPlate_AndBackAfter()
         {
             var fight = TestFight();
             Show(fight);
-            foreach (var (hero, toward) in new[] { (fight.Players[0], +1f), (fight.Enemies[0], -1f) })
+            foreach (var (hero, step) in new[] { (fight.Players[0], new Vector2(0, -40)), (fight.Enemies[0], new Vector2(-30, 0)) })
             {
                 var figure = view.Figures[hero];
                 var rest = figure.Root.anchoredPosition;
+                var plates = view.Figures.Values.Select(f => f.PlateRoot.GetSiblingIndex()).ToArray();
                 view.ShowActing(hero);
                 Assert.IsTrue(figure.Ring.activeSelf);
                 Assert.AreEqual(rest, figure.Root.anchoredPosition, "the step takes time; the ring is on at once");
                 Finish(view.Field);
-                Assert.AreEqual(rest + new Vector2(30 * toward, 0), figure.Root.anchoredPosition, $"{hero}: 30 px toward the middle");
+                foreach (var part in new[] { figure.Root, figure.Ground, figure.Marks }) Assert.AreEqual(rest + step, part.anchoredPosition, $"{hero}: {part.parent.name}");
+                Assert.AreEqual(hero.Side == Side.Player ? rest : rest + step, figure.PlateRoot.anchoredPosition, $"{hero}: the plate (and the pointer on it)");
+                Assert.AreSame(figure.PlateRoot, figure.Pointer.transform.parent);
+                CollectionAssert.AreEqual(plates, view.Figures.Values.Select(f => f.PlateRoot.GetSiblingIndex()), "no plate jumps to the front");
+
+                // From the step, the lunge still takes every part, and brings each back to where it was.
+                var out0 = new[] { figure.Root, figure.Ground, figure.Marks, figure.PlateRoot }.Select(p => (p, at: p.anchoredPosition)).ToArray();
+                figure.Lunge();
+                foreach (var (p, _) in out0) p.GetComponent<Mover>().Advance(FigureMotion.Tune.LungeSeconds * FigureMotion.Tune.LungeOutShare);
+                var lunged = figure.Root.anchoredPosition - out0[0].at;
+                Assert.Greater(Mathf.Abs(lunged.x), 20);
+                foreach (var (p, at) in out0) Assert.AreEqual(0, Vector2.Distance(at + lunged, p.anchoredPosition), 0.01f, "moves together");
+                Finish(view.Field);
+                foreach (var (p, at) in out0) Assert.AreEqual(at, p.anchoredPosition);
 
                 view.ShowActing(null);
                 Finish(view.Field);

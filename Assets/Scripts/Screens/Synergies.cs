@@ -57,9 +57,7 @@ namespace HeroHQ.Screens
 
             // The leader's own row.
             var leader = data.Heroes[picker.Leader];
-            var gets = bonuses.Where(b => b.Lines.Any(l => l.Source == BonusSource.Leader && l.On)
-                                          || b.Triggers.Any(t => t.Source == BonusSource.Leader))
-                              .Select(b => b.Hero.Id).ToList();
+            var gets = bonuses.Where(b => b.FromLeader).Select(b => b.Hero.Id).ToList();
             rows.Add(new SynergyRow
             {
                 Title = $"Leader · {leader.Name}",
