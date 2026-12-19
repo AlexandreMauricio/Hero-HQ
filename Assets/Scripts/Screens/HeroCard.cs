@@ -105,7 +105,8 @@ namespace HeroHQ.Screens
         public static (string Kind, bool Bad, string Name, string Count) EffectChip(Effect effect, int turnsStarted)
         {
             var count = effect.Kind == "momentum" ? effect.Amount.ToString() : effect.Kind == "stun" ? "1"   // one turn skipped
-                      : effect.EndsAfterTurn == Effects.NoEnd ? "" : (effect.EndsAfterTurn - turnsStarted).ToString();
+                      : effect.EndsAfterTurn == Effects.NoEnd || effect.EndsAfterTurn <= turnsStarted ? ""   // B43, B111: in its last turn, no "0"
+                      : (effect.EndsAfterTurn - turnsStarted).ToString();
             return (effect.Kind, Effects.IsBad(effect.Kind), SkillText.Words(effect.Kind), count);
         }
 
@@ -121,7 +122,10 @@ namespace HeroHQ.Screens
             // B103: a slanted number leans over the space after it, so more space gives the word its normal gap: a second
             // space after a digit, half of one after "%", which leans less.
             bold = Regex.Replace(bold, @"(\d</i></b>)(?=[ \u00A0](<[^>]+>)*\w)", "$1\u00A0");
-            return Regex.Replace(bold, @"(%</i></b>)(?= (<[^>]+>)*\w)", "$1<size=18>\u00A0</size>");
+            bold = Regex.Replace(bold, @"(%</i></b>)(?= (<[^>]+>)*\w)", "$1<size=18>\u00A0</size>");
+            // B110: the sentence font pulls an opening bracket against its space; half a space more, before the space, so it
+            // never starts a wrapped line.
+            return Regex.Replace(bold, @"(?<=\S)(?= \()", "<size=18>\u00A0</size>");
         }
 
         public static string EffectWords(Effect effect, int turnsStarted)
@@ -135,6 +139,7 @@ namespace HeroHQ.Screens
             }
             if (effect.EndsAfterTurn == Effects.NoEnd) return name;
             var left = effect.EndsAfterTurn - turnsStarted;
+            if (left <= 0) return name + ": last turn";
             return $"{name}: {left} turn{(left == 1 ? "" : "s")} left";
         }
 
@@ -323,9 +328,9 @@ namespace HeroHQ.Screens
                 var tile = BattleView.Kit("Tile", content, "v3_well", 4, BattleView.Background).rectTransform;
                 Place(tile, RightX + (i % 4) * (tileWidth + TileGap), TilesTop + (i / 4) * (tileHeight + TileGap), tileWidth, tileHeight);
                 var label = BattleView.Label("Label", tile, "", 32, Muted, TextAnchor.MiddleCenter);
-                                Place(label.rectTransform, 4, tileHeight * 0.30f - 20, tileWidth - 8, 40);
+                Place(label.rectTransform, 4, tileHeight * 0.30f - 24, tileWidth - 8, 40);
                 var value = BattleView.Label("Value", tile, "", 48, Color.white, TextAnchor.MiddleCenter);
-                Place(value.rectTransform, 4, tileHeight * 0.68f - 28, tileWidth - 8, 56);
+                Place(value.rectTransform, 4, tileHeight * 0.68f - 32, tileWidth - 8, 56);
                 tiles.Add(new StatTile { Box = tile, Label = label, Value = value });
             }
 

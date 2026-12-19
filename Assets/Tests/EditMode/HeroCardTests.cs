@@ -174,6 +174,7 @@ namespace HeroHQ.Tests
             StringAssert.Contains("2</i></b>\u00A0\u00A0turns", HeroCard.Sentence("Defense Down for 2 turns"));
             StringAssert.Contains("380\u00A0%", HeroCard.Sentence("380 % damage"));
             StringAssert.Contains("1</i></b>\u00A0 bad effect", HeroCard.Sentence("remove 1 bad effect"));   // B103: a normal gap
+            StringAssert.Contains("enemy<size=18>\u00A0</size> (always", HeroCard.Sentence("one enemy (always crits)"));   // B110
             StringAssert.Contains("60\u00A0%</i></b><size=18>\u00A0</size> damage", HeroCard.Sentence("60 % damage"));
         }
 
@@ -340,8 +341,9 @@ namespace HeroHQ.Tests
             who.TurnsStarted = 1;   // one of the holder's own turns has started: one fewer turn left, as the icon's number says
 
             Assert.AreEqual("Offense Up: 1 turn left", HeroCard.Of(fight.Data, who, false).ActiveEffects[0]);
-
-
+            // B111: in its last turn an effect shows no "0".
+            Assert.AreEqual("Defense Down: last turn", HeroCard.Of(fight.Data, who, false).ActiveEffects[1]);
+            Assert.AreEqual("", HeroCard.Of(fight.Data, who, false).Chips[1].Count);
 
             // the same on the other side
 

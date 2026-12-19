@@ -31,6 +31,9 @@ namespace HeroHQ.Screens
 
         void LateUpdate() => Advance(Time.deltaTime);   // late: the hero it goes with has already moved this frame
 
+        /// <summary>Ends within <paramref name="left"/> seconds from now, sooner if its life is nearly over (B109).</summary>
+        public void EndIn(float left) => seconds = Mathf.Min(seconds, age + left);
+
         /// <summary>Lets <paramref name="passed"/> seconds of game time pass.</summary>
         public void Advance(float passed)
         {

@@ -58,6 +58,11 @@ namespace HeroHQ.Screens
             }
         }
 
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+        /// <summary>The shot tool's debug starts only: their fights begin with charge that no event gave.</summary>
+        public void SetCharge(Fighter who, double to) => charge[who] = to;
+#endif
+
         /// <summary>Applies a whole batch of events in order, with no waiting (for a screen that jumps to the end of an action).</summary>
         public void Apply(IEnumerable<FightEvent> batch)
         {

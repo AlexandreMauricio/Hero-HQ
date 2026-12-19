@@ -65,6 +65,24 @@ namespace HeroHQ.Tests.EditMode
         }
 
         [Test]
+        public void Charging_PutsEveryHeroAtTheNumber_WithOrWithoutAHero()
+        {
+            var data = Data();
+            Assert.AreEqual(DebugStart.State.Charging, DebugStart.Parse("charging:95:strix"));
+            Assert.AreEqual("strix", DebugStart.Hero);
+            var fight = Fight.Create(data, DebugStart.TeamFor(data), BattleScreen.CrewFor(data, 1), 1);
+            DebugStart.Prepare(fight, DebugStart.State.Charging);
+            Assert.That(fight.Players.Concat(fight.Enemies).All(h => h.Charge == 95));
+            fight.AdvanceToChoice();
+            Assert.AreEqual("strix", fight.Acting.Hero.Id);
+            Assert.AreEqual(DebugStart.State.Charging, DebugStart.Parse("charging:62"));
+            Assert.AreEqual(62, DebugStart.Number);
+            Assert.IsNull(DebugStart.Hero);
+            DebugStart.Parse("ultimate");
+            Assert.AreEqual(100, DebugStart.Number);
+        }
+
+        [Test]
         public void OnlyTheFloatsFreeze()
         {
             Assert.Greater(DebugStart.FreezeAfter(DebugStart.State.Miss), 0);
@@ -78,6 +96,7 @@ namespace HeroHQ.Tests.EditMode
         [TestCase(DebugStart.State.Windup)]
         [TestCase(DebugStart.State.Lunge)]
         [TestCase(DebugStart.State.Hit)]
+        [TestCase(DebugStart.State.Knockout)]
         public void TheSeedShowsTheState(DebugStart.State state)
         {
             var data = Data();

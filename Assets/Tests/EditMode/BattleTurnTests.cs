@@ -523,7 +523,7 @@ namespace HeroHQ.Tests
             Assert.AreEqual(Look.Ready, LookOf(Button.Basic));
             Assert.AreEqual(Look.Ready, LookOf(Button.Special));
             Assert.AreEqual(Look.Charging, LookOf(Button.Ultimate));
-            Assert.AreEqual("0", View.Buttons[2].ChargeText.text, "B4: the charge on the chip");
+            Assert.AreEqual("ULTIMATE <color=#FFD23F>0</color>", View.Buttons[2].TagText.text, "UI Kit 93.4: the charge in the tag, its number gold");
 
             fight.Players[0].Cooldown = 2;
             fight.Players[0].Charge = 62.7;
@@ -531,14 +531,14 @@ namespace HeroHQ.Tests
             Assert.AreEqual(Look.Waiting, LookOf(Button.Special));
             Assert.AreEqual("2", View.Buttons[1].State.text, "the turns left");
             Assert.AreEqual(Look.Charging, LookOf(Button.Ultimate));
-            Assert.AreEqual("62", View.Buttons[2].ChargeText.text, "the charge, rounded down");
+            Assert.AreEqual("ULTIMATE <color=#FFD23F>62</color>", View.Buttons[2].TagText.text, "the charge, rounded down");
             Assert.AreEqual(0.627f, View.Buttons[2].Fill.fillAmount, 0.001f, "B4: gold fills the glass that far");
 
             fight.Players[0].Charge = 100;
             screen.BeginYourTurn(fight);
             Assert.AreEqual(Look.UltimateReady, LookOf(Button.Ultimate));
-            Assert.AreEqual("", View.Buttons[2].State.text, "B11: no word; the gold round and the shine say ready");
-            Assert.IsFalse(View.Buttons[2].ChargeChip.activeSelf);
+            Assert.AreEqual("", View.Buttons[2].State.text, "no number");
+            Assert.AreEqual("ULTIMATE", View.Buttons[2].TagText.text);
 
             screen.TapButton(Button.Basic);
             Assert.AreEqual(Look.Armed, LookOf(Button.Basic));
@@ -603,7 +603,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void ChargingUltimate_B4_IsTheLiveRound_GoldRisingInside_ChargeOnAChip_PaleFlameLifted()
+        public void ChargingUltimate_B4_IsTheLiveRound_GoldRisingInside_ChargeInTheTag_PaleFlameLifted()
         {
             var fight = AtP0();
             fight.Players[0].Charge = 0;
@@ -612,25 +612,122 @@ namespace HeroHQ.Tests
             Assert.AreEqual(Look.Charging, ultimate.Look);
             Assert.AreEqual("btn_skill", BattleView.SkillSprite(Look.Charging, Button.Ultimate), "the live round, not the grey one");
             Assert.AreEqual("", ultimate.State.text, "no big number");
-            Assert.IsTrue(ultimate.ChargeChip.activeSelf);
-            Assert.AreEqual("0", ultimate.ChargeText.text);
-            Assert.AreEqual(BattleView.SkillGold, ultimate.ChargeText.color);
             Assert.IsTrue(ultimate.Fill.gameObject.activeSelf);
             Assert.AreEqual(0, ultimate.Fill.fillAmount, 0.001f);
             Assert.AreEqual(0.70f * BattleView.UltimateD, ultimate.Fill.rectTransform.sizeDelta.x, 0.01f, "the glass face");
             Assert.IsTrue(ultimate.ChargeTrack.gameObject.activeSelf, "the track shows at 0");
             Assert.AreEqual(0.45f, ultimate.ChargeTrack.color.a, 0.01f);
             Assert.AreEqual(BattleView.ChargingEmblem, ultimate.Emblem.color, "pale steel flame");
-            Assert.AreEqual(10, ultimate.Emblem.rectTransform.anchoredPosition.y, 0.01f, "lifted 10 px over the chip");
+            Assert.AreEqual(10, ultimate.Emblem.rectTransform.anchoredPosition.y, 0.01f, "lifted 10 px over the tag");
             Assert.AreEqual(0.50f * BattleView.UltimateD, ultimate.Emblem.rectTransform.sizeDelta.x, 0.01f);
-            // Ready again: the gold, the chip and the track go; the flame is white and full size.
+            // Ready again: the gold fill and the track go; the round itself is gold.
             fight.Players[0].Charge = 100;
             screen.BeginYourTurn(fight);
             Assert.IsFalse(ultimate.ChargeTrack.gameObject.activeSelf);
             Assert.IsFalse(ultimate.Fill.gameObject.activeSelf);
-            Assert.IsFalse(ultimate.ChargeChip.activeSelf);
             Assert.AreEqual(Color.white, ultimate.Emblem.color);
-            Assert.AreEqual(0.58f * BattleView.UltimateD, ultimate.Emblem.rectTransform.sizeDelta.x, 0.01f);
+            Assert.AreEqual(BattleView.UltFlame * BattleView.UltimateD, ultimate.Emblem.rectTransform.sizeDelta.x, 0.01f);
+        }
+
+        // UI Kit 93.4 and 93.8 (OWNER 2026-12-19): gold when ready and when armed, the tag always there and never lifting.
+        [Test]
+        public void TheUltimate_IsGoldReadyAndArmed_ItsTagStaysPut_DisarmingAndUsingGoBack()
+        {
+            DestroyScreen();   // built again with the kit loaded
+            BuildScreen();
+            screen.uiArt = HeroHQ.Screens.Editor.BattleSceneBuilder.UiArt();
+            screen.BuildView();
+            try
+            {
+                var fight = AtP0();
+                fight.Players[0].Charge = 100;
+                screen.BeginYourTurn(fight);
+                var b = View.Buttons[2];
+                void Looks(string round, string flame, string tag, string words, bool pulses)
+                {
+                    Assert.AreEqual(round, b.Frame.sprite.name);
+                    Assert.AreEqual(flame, b.Emblem.sprite.name);
+                    Assert.AreEqual(tag, b.Tag.sprite.name);
+                    Assert.AreEqual(words, b.TagText.text);
+                    Assert.AreEqual(pulses, b.Glow.GetComponent<Pulse>().enabled);
+                    Assert.AreEqual(-70, b.Tag.rectTransform.anchoredPosition.y, 0.01f, "level with NEXT TURN");
+                    Assert.AreSame(b.Ui.transform, b.Tag.transform.parent, "outside the lift");
+                    Assert.LessOrEqual(b.TagText.preferredWidth, b.Tag.rectTransform.sizeDelta.x - 2 * 8, "the words fit");
+                    Assert.Less(b.Tag.rectTransform.sizeDelta.x / 2 + 20, BattleView.GapSpecialUltimate / 2 + 60, "clear of NEXT TURN");
+                }
+                Looks("btn_ult_ready", "emblem_flame_navy", "tag_ult_gold", "ULTIMATE", true);
+                screen.TapButton(Button.Ultimate);
+                Assert.AreEqual(Look.Armed, LookOf(Button.Ultimate));
+                Looks("btn_ult_armed", "emblem_flame_navy", "tag_ult_gold", "ULTIMATE", false);
+                Assert.IsTrue(b.Glow.gameObject.activeSelf, "armed stays gold");
+                Assert.AreEqual(BattleView.ArmedLift, b.Lift.anchoredPosition.y, 0.01f);
+                screen.TapEmpty();
+                Looks("btn_ult_ready", "emblem_flame_navy", "tag_ult_gold", "ULTIMATE", true);
+                fight.Players[0].Charge = 0;
+                screen.BeginYourTurn(fight);
+                Looks("btn_skill", "emblem_flame", "tag_dark", "ULTIMATE <color=#FFD23F>0</color>", true);
+                Assert.IsFalse(b.Glow.gameObject.activeSelf);
+                Assert.IsNull(View.Buttons[0].Tag);
+                Assert.IsNull(View.Buttons[1].Tag, "the Ultimate only");
+            }
+            finally { BattleView.SetUiArt(null); }
+        }
+
+        // UI Kit 93.5 (OWNER 2026-12-19): the button fills, flashes and settles, once per fill.
+        [Test]
+        public void TheFillBurst_PlaysOncePerFill_OnYourTurnOnly_AndATapEndsIt()
+        {
+            var fight = AtP0();
+            var burst = View.Buttons[2].Burst;
+            var p0 = fight.Players[0];
+            void Turn(double charge)
+            {
+                p0.Charge = charge;
+                View.ShowActing(p0);
+                screen.BeginYourTurn(fight);
+            }
+            Turn(62);
+            Assert.IsFalse(burst.Playing, "not full yet");
+            View.HideButtons();
+            View.ShowActing(fight.Enemies[0]);
+            View.ShowEvent(Charged(p0, 100), new Playback(fight), 0.4f);
+            Assert.IsFalse(burst.Playing, "never on an enemy's turn");
+
+            Turn(100);
+            Assert.IsTrue(burst.Playing, "filled since it was last shown");
+            Assert.AreEqual(0.62f, View.Buttons[2].Fill.fillAmount, 0.001f, "it starts at the charge last shown");
+            Assert.AreEqual(Look.UltimateReady, LookOf(Button.Ultimate), "and takes taps as ready");
+            burst.Advance(BattleView.RailSlideSeconds + UltBurst.FillSeconds / 2);
+            Assert.AreEqual(0.81f, View.Buttons[2].Fill.fillAmount, 0.001f, "half-way");
+            burst.Advance(UltBurst.FillSeconds / 2 + 0.001f);
+            Assert.AreEqual("ULTIMATE", View.Buttons[2].TagText.text, "full");
+            Assert.IsTrue(burst.Flash.gameObject.activeSelf && burst.Ring.gameObject.activeSelf);
+            burst.Advance(UltBurst.Seconds - UltBurst.FillSeconds);
+            Assert.IsFalse(burst.Playing || burst.Flash.gameObject.activeSelf || burst.Ring.gameObject.activeSelf, "0.5 s in all");
+            Assert.AreEqual(Vector3.one, burst.Tag.localScale);
+            Assert.LessOrEqual(BattleView.SkillCentreY + 800 + UltBurst.RingTo / 2, 1080, "the ring stays on the screen");
+
+            View.HideButtons();
+            Turn(100);
+            Assert.IsFalse(burst.Playing, "still full, not used: once per fill");
+
+            // Used and filled again before the rail came back: a new fill, from where the use left it.
+            View.HideButtons();
+            View.ShowEvent(Charged(p0, 0), new Playback(fight), 0.4f);
+            Turn(100);
+            Assert.IsTrue(burst.Playing, "a new fill");
+            Assert.AreEqual(0, View.Buttons[2].Fill.fillAmount, 0.001f);
+            screen.TapButton(Button.Ultimate);
+            Assert.IsFalse(burst.Playing, "a tap ends it");
+            Assert.AreEqual(Look.Armed, LookOf(Button.Ultimate), "and arms at once");
+            Assert.IsFalse(View.Buttons[2].Fill.gameObject.activeSelf);
+        }
+
+        static FightEvent Charged(Fighter who, double charge)
+        {
+            var e = new FightEvent(FightEventKind.ChargeChanged, who);
+            typeof(FightEvent).GetProperty(nameof(FightEvent.Charge)).SetValue(e, charge);
+            return e;
         }
 
         [Test]
@@ -857,8 +954,8 @@ namespace HeroHQ.Tests
             Assert.AreEqual(220, roots[2].anchoredPosition.x - roots[1].anchoredPosition.x, 0.01f, "Special to Ultimate 220");
             Assert.AreEqual(-124, roots[2].anchoredPosition.x, 0.01f, "the Ultimate's centre 214 in from the screen's right");
             Assert.IsTrue(roots.All(r => Mathf.Approximately(r.anchoredPosition.y, -152)), "one centre line at y 952");
-            foreach (var root in roots)
-                Assert.IsEmpty(root.GetComponentsInChildren<UnityEngine.UI.Text>(true).Where(t => t.text.Length > 3), "no names on the buttons");
+            foreach (var root in roots)   // the Ultimate's tag says its kind, not its name (OWNER 2026-12-19)
+                Assert.IsEmpty(root.GetComponentsInChildren<UnityEngine.UI.Text>(true).Where(t => t.text.Length > 3 && !t.text.StartsWith("ULTIMATE")), "no names on the buttons");
             var basic = View.Buttons[0];
             screen.TapButton(Button.Basic);
             Assert.AreEqual(12, basic.Rect.anchoredPosition.y, 0.01f, "armed lifts 12 px");

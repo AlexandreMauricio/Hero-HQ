@@ -226,6 +226,13 @@ namespace HeroHQ.Screens
                 View.ShowLeaders(PlayerLeaderId, EnemyLeaderId);
                 View.ShowSeed(seed);
                 yield return StartCoroutine(Play(fight.StartEvents));   // the fight-start leader skills and passives
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+                if (debugState != null)   // the plates' charge lines show what Prepare gave
+                {
+                    foreach (var h in fight.Players.Concat(fight.Enemies)) playback.SetCharge(h, h.Charge);
+                    View.SyncAfterAction(fight, playback);
+                }
+#endif
 
                 while (fight.Outcome == Outcome.Going)
                 {
@@ -239,7 +246,8 @@ namespace HeroHQ.Screens
                     {
                         BeginYourTurn(fight);                           // P2a-09: your side waits for your taps
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                        if (debugState == DebugStart.State.Ultimate || debugState == DebugStart.State.Waiting) DebugStart.SayReady(debugState.Value);
+                        if (debugState == DebugStart.State.Burst) yield return Freeze(BattleView.RailSlideSeconds + DebugStart.Number / 1000f);
+                        if (debugState != null && !DebugStart.PlaysYourSide(debugState.Value)) DebugStart.SayReady(debugState.Value);
 #endif
                         yield return new WaitUntil(() => Committed.HasValue);
                         choice = Committed.Value;

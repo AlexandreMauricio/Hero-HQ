@@ -247,6 +247,7 @@ namespace HeroHQ.Screens
             // The lists go first: a box destroyed while held calls HoldEnded, which walks them (P2b-03).
             figures.Clear();
             floats.Clear();
+            shownCharge.Clear();
             bar.Clear();
             Clear(Field);
             Clear(BarRow);
@@ -513,15 +514,18 @@ namespace HeroHQ.Screens
             public Image EmblemShadow;
             /// <summary>D1e: the skill's emblem on top (fist, burst, flame).</summary>
             public Image Emblem;
-            /// <summary>D1e: a second btn_skill_ready that pulses and turns while the Ultimate is ready.</summary>
-            public GameObject ReadyShine;
+            /// <summary>UI Kit 93.4: the smooth gold glow behind a ready (pulsing) or armed (steady) Ultimate.</summary>
+            public Image Glow;
             /// <summary>B11: the part that lifts 12 px when armed (pieces 1–7); the name plate stays.</summary>
             public RectTransform Lift;
             /// <summary>B4: the charging Ultimate's gold glass face, filled from the bottom by the charge, and its lighter surface line.</summary>
             public Image Fill, Surface;
-            /// <summary>B4: the charge on a small chip at the round's foot (gold 32 px), while the Ultimate charges.</summary>
-            public GameObject ChargeChip;
-            public Text ChargeText;
+            /// <summary>UI Kit 93.4 (OWNER 2026-12-19): the Ultimate's tag at the round's foot: gold "ULTIMATE" ready or armed,
+            /// dark "ULTIMATE 62" while it charges. It doesn't lift. Null on the other two buttons.</summary>
+            public Image Tag;
+            public Text TagText;
+            /// <summary>UI Kit 93.5: the Ultimate's fill burst. Null on the other two buttons.</summary>
+            public UltBurst Burst;
             /// <summary>17.15: the dark pill under a waiting Special, "NEXT TURN" or "N TURNS".</summary>
             public GameObject WaitPill;
             public Text WaitText;
@@ -758,15 +762,15 @@ namespace HeroHQ.Screens
                 return image;
             }
 
+            // 0 the Ultimate's smooth gold glow, behind everything (UI Kit 93.4).
+            var glow = Centred("Glow", UltGlowSize, UltGlowGold, UltGlow());
+            glow.gameObject.AddComponent<Pulse>();
+            glow.gameObject.SetActive(false);
             // 1 the armed light: a soft white ring just outside the round.
             var light = Centred("Armed light", d + 8, new Color(1, 1, 1, 0.9f), SoftRing(5 / (d + 8), 9 / (d + 8)));
             light.gameObject.SetActive(false);
             // 2 the round, its sprite set by state; Simple, never sliced. A plain circle without the kit (tests).
             var round = Centred("Round", side, Blue, Rounded);
-            // 3 the ready shine: a second btn_skill_ready, pulsed and turned.
-            var shine = Centred("Ready shine", side, Color.white, Ui("btn_skill_ready"));
-            shine.gameObject.AddComponent<Pulse>().Turn = true;
-            shine.gameObject.SetActive(false);
             // 4 B4: the charging Ultimate's gold glass face (0.70 D), filled from the bottom, with a lighter surface line.
             var fill = Centred("Gold fill", 0.70f * d, Ui("ult_fill") != null ? Color.white : SkillGold, Ui("ult_fill") ?? Rounded);
             fill.type = Image.Type.Filled;
@@ -800,26 +804,13 @@ namespace HeroHQ.Screens
             state.rectTransform.anchoredPosition = new Vector2(0, -2);
             state.horizontalOverflow = HorizontalWrapMode.Overflow;
             state.verticalOverflow = VerticalWrapMode.Overflow;
-            // 8 B4: the charge chip at the round's foot, inside the rim (its centre 28 px above the bottom), gold 32 px.
-            var chip = NewRect("Charge chip", lift);
-            chip.anchorMin = chip.anchorMax = new Vector2(0.5f, 0.5f);
-            chip.anchoredPosition = new Vector2(0, -(d / 2 - ChipAboveFoot));
-            chip.sizeDelta = new Vector2(60, ChipHeight);
-            Kit("Back", chip, "chip", 4, Body);   // the kit chip's 4 px shadow pad sits outside the 40 px chip
-            var chargeText = Label("Charge", chip, "", 32, SkillGold, TextAnchor.MiddleCenter);
-            chargeText.fontStyle = FontStyle.Bold;
-            chip.gameObject.SetActive(false);
-            // 10 17.15: the waiting pill under the round, over its foot: a gold edge, dark inside, the words in the label font.
+            // 10 17.15: the waiting pill under the round, over its foot: the charging ULTIMATE tag's steel edge (UI Kit 93.9:
+            // gold is kept for what you can use), dark inside, the words in the label font.
             var pill = NewRect("Wait pill", lift);
             pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 0.5f);
             pill.anchoredPosition = new Vector2(0, -(d / 2 + PillDrop));
             pill.sizeDelta = new Vector2(PillMinWidth, PillHeight);
-            var pillEdge = Panel("Edge", pill, SkillGold, Rounded);
-            pillEdge.type = Image.Type.Sliced;
-            pillEdge.rectTransform.Inset(0);
-            var pillBack = Panel("Back", pill, PillBack, Rounded);
-            pillBack.type = Image.Type.Sliced;
-            pillBack.rectTransform.Inset(PillEdge);
+            Kit("Back", pill, "tag_dark", 0, PillBack);
             var waitText = Label("Words", pill, "", 32, Color.white, TextAnchor.MiddleCenter);
             waitText.horizontalOverflow = HorizontalWrapMode.Overflow;
             pill.gameObject.AddComponent<CanvasGroup>();   // hidden while a hero card is open (B99)
@@ -837,26 +828,62 @@ namespace HeroHQ.Screens
             hold.Started = () => ButtonHeld?.Invoke(kind);
             hold.Ended = () => HoldEnded?.Invoke();
 
+            // 8 The Ultimate only: its fill burst and its tag.
+            UltBurst burst = null;
+            Image tag = null;
+            Text tagText = null;
+            if (kind == HeroHQ.Rules.Button.Ultimate)
+            {
+                // The burst's flash over the glass and its ring (UI Kit 93.5), under the tag and the badges.
+                var flash = Centred("Burst flash", 0.86f * d, Color.white, FaceDisc);
+                var ring = Centred("Burst ring", UltBurst.RingFrom, Color.white, SoftRing(0.012f, 0.03f));
+                flash.gameObject.SetActive(false);
+                ring.gameObject.SetActive(false);
+                burst = rect.gameObject.AddComponent<UltBurst>();
+                burst.enabled = false;
+                burst.Flash = flash;
+                burst.Ring = ring;
+
+                // The tag (UI Kit 93.4), level with the waiting pill, outside the lift so it stays put when armed.
+                tag = Panel("Ultimate tag", rect, Color.white, Rounded);
+                tag.type = Image.Type.Sliced;
+                tag.rectTransform.anchorMin = tag.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                tag.rectTransform.anchoredPosition = new Vector2(0, -UltTagDrop);
+                tagText = Label("Words", tag.transform, "", 32, TagNavy, TextAnchor.MiddleCenter);
+                tag.gameObject.AddComponent<CanvasGroup>();   // hidden while a hero card is open (B99)
+                burst.Tag = tag.rectTransform;
+            }
+
             // 9 B4: the symbol badges over the rim, centred on the round. Owner look note (2026-12-08, "not aligned"): all
             // three rows at one height, the Ultimate's (its rim being the tallest), and they do not lift when armed.
             var symbolRow = NewRect("Symbols", rect);
             symbolRow.anchorMin = symbolRow.anchorMax = new Vector2(0.5f, 0.5f);
             symbolRow.sizeDelta = Vector2.zero;
 
-            return new SkillButton
+            var made = new SkillButton
             {
                 Kind = kind, Ui = ui, Rect = lift, Frame = round, State = state, ChargeArc = arc, ChargeTrack = track, Emblem = emblem, EmblemShadow = shadow,
-                ReadyShine = shine.gameObject, Outline = light.gameObject, Group = group, RestY = 0, SymbolRow = symbolRow,
-                Hold = hold, Lift = lift, Fill = fill, Surface = surface, ChargeChip = chip.gameObject, ChargeText = chargeText, Diameter = d,
-                WaitPill = pill.gameObject, WaitText = waitText,
+                Glow = glow, Outline = light.gameObject, Group = group, RestY = 0, SymbolRow = symbolRow,
+                Hold = hold, Lift = lift, Fill = fill, Surface = surface, Tag = tag, TagText = tagText, Diameter = d,
+                WaitPill = pill.gameObject, WaitText = waitText, Burst = burst,
             };
+            if (burst != null)
+            {
+                burst.DrawReady = () => Draw(made, ButtonLook.UltimateReady, "", 1);
+                burst.DrawCharge = charge =>
+                {
+                    Draw(made, ButtonLook.Charging, Mathf.Min(99, Mathf.FloorToInt(charge * 100)).ToString(), charge);
+                    made.Look = ButtonLook.UltimateReady;   // it is ready; only the picture is catching up
+                };
+            }
+            return made;
         }
 
         /// <summary>B4 badges (B1 in make_hud_b_iter.py): one 46 px badge per symbol, 48 apart, the middle one's centre 5 px
         /// under the rim's top and each step out 10 px lower; sym_damage 34 px, a framed effect 42 px with a 28 px icon; the
         /// target mark last on a chip 42 tall (46 / 62 / 80 wide for 1 / 3 / 5 dots), dots 10 px, 13 apart, or a 20 px self ring.</summary>
         public const float BadgeSize = 46, BadgeStep = 48, BadgeBelowRim = 5, BadgeArc = 10, BadgeDamage = 34, BadgeFrame = 42, BadgeIcon = 28,
-                           MarkHeight = 42, DotSize = 10, DotStep = 13, SelfRing = 20, ChipAboveFoot = 28, ChipHeight = 40, ChipPad = 30, ChipMinWidth = 64;
+                           MarkHeight = 42, DotSize = 10, DotStep = 13, SelfRing = 20;
         public static readonly Color BuffTint = new Color32(90, 220, 120, 255), BadTint = new Color32(255, 84, 84, 255);
         /// <summary>The badge's dark glass without the kit (tests).</summary>
         static readonly Color BadgeGlass = new Color32(14, 18, 30, 255);
@@ -977,9 +1004,15 @@ namespace HeroHQ.Screens
         /// </summary>
         public void ShowButtons(IReadOnlyList<ButtonOption> options, HeroHQ.Rules.Button? armed, int cooldown, double charge)
         {
+            // 93.5: this hero's charge got to 100 since their button was last shown, and the rail is only now coming in.
+            var burstFrom = 0.0;
+            var bursts = !ButtonsShown && actingNow != null && charge >= 100
+                         && (burstFrom = shownCharge.TryGetValue(actingNow, out var shown) ? shown : 0) < 100;
+            if (actingNow != null) shownCharge[actingNow] = charge;
             ShowButtonsPanel();
             foreach (var b in buttons)
             {
+                if (b.Burst != null) b.Burst.Stop();   // a tap on the rail: show what is so now
                 var option = options[(int)b.Kind];
                 ShowSymbols(b, option.Skill);
                 var look = !option.Usable
@@ -989,19 +1022,76 @@ namespace HeroHQ.Screens
                 // 17.15: a waiting Special keeps its icon, dimmed, unless 2 or more turns are left (the number stays big).
                 var state = look == ButtonLook.Waiting ? (cooldown >= 2 ? cooldown.ToString() : "")
                           : look == ButtonLook.Charging ? Mathf.FloorToInt((float)charge).ToString()
-                          : "";   // B11: no word on a ready Ultimate; its gold and shine say it
+                          : "";
                 Draw(b, look, state, Mathf.Clamp01((float)(charge / 100)), look == ButtonLook.Waiting ? WaitWords(cooldown) : "");
+                if (bursts && look == ButtonLook.UltimateReady) b.Burst.Play((float)(burstFrom / 100), RailSlideSeconds);
             }
         }
+
+        // UI Kit 93.5: the charge each hero's button last showed; back down to what is left when the Ultimate is spent unseen.
+        readonly Dictionary<Fighter, double> shownCharge = new Dictionary<Fighter, double>();
 
         /// <summary>17.15: the waiting pill's words: "NEXT TURN" for one turn left, else "N TURNS".</summary>
         public static string WaitWords(int turnsLeft) => turnsLeft <= 1 ? "NEXT TURN" : $"{turnsLeft} TURNS";
         /// <summary>17.15: the rail's hint after a tap on a waiting Special.</summary>
         public static string ReadyWhen(string skillName, int turnsLeft) =>
             $"{skillName}: ready {(turnsLeft <= 1 ? "next turn" : $"in {turnsLeft} turns")}.";
-        /// <summary>17.15: the pill's height, its sides past the words, its narrowest, its gold edge, and how far its centre sits under the round's foot.</summary>
+        /// <summary>17.15: the pill's height, its sides past the words, its narrowest, its steel edge, and how far its centre sits under the round's foot.</summary>
         public const float PillHeight = 44, PillPad = 36, PillMinWidth = 120, PillEdge = 2, PillDrop = -6;
         static readonly Color PillBack = new Color32(0x10, 0x13, 0x1C, 0xFF);
+        /// <summary>UI Kit 93.4: the Ultimate's glow (its box), its tag's centre under the round's (the waiting pill's height), and the
+        /// flame on the gold glass: a share of D, up from the round's centre when ready and when armed.</summary>
+        public const float UltGlowSize = 240, UltTagDrop = SkillD / 2 + PillDrop, UltFlame = 0.52f, UltFlameUp = 6, UltFlameUpArmed = 1;
+        static readonly Color UltGlowGold = new Color32(0xFF, 0xBE, 0x28, 0xFF);
+
+        static Sprite ultGlow;
+        // Drawn by code, not a kit picture: the phone's texture compression left steps in so soft a fade. Solid under the
+        // round (to 86 px), gone about 26 px outside its rim.
+        static Sprite UltGlow()
+        {
+            if (ultGlow != null) return ultGlow;
+            const int n = 240;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Ultimate glow (made by code)", hideFlags = HideFlags.DontSave };
+            var px = new Color32[n * n];
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    var out1 = Mathf.Max(0, new Vector2(x + 0.5f - n / 2f, y + 0.5f - n / 2f).magnitude - 86) / (n / 2f - 86);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(0.85f * 255 * Mathf.Pow(Mathf.Clamp01(1 - out1), 3)));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            ultGlow = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect);
+            ultGlow.hideFlags = HideFlags.DontSave;
+            return ultGlow;
+        }
+
+        /// <summary>The tag's word on gold.</summary>
+        public static readonly Color TagNavy = new Color32(0x10, 0x18, 0x30, 0xFF);
+
+        // UI Kit 93.4: the Ultimate's own looks. Ready and armed are gold, with a navy flame and the gold tag; charging is the
+        // live round with the number in a dark tag.
+        void DrawUltimate(SkillButton b, ButtonLook look, string charge)
+        {
+            var armed = look == ButtonLook.Armed;
+            var gold = armed || look == ButtonLook.UltimateReady;
+            b.Glow.gameObject.SetActive(gold);
+            b.Glow.GetComponent<Pulse>().enabled = !armed;
+            b.Glow.color = UltGlowGold;   // full where the pulse left it part-way
+            b.Emblem.sprite = (gold ? Ui("emblem_flame_navy") : null) ?? Ui("emblem_flame");
+            if (gold)
+            {
+                b.EmblemShadow.gameObject.SetActive(false);   // a navy flame needs none
+                b.Emblem.rectTransform.sizeDelta = Vector2.one * UltFlame * b.Diameter;
+                b.Emblem.rectTransform.anchoredPosition = new Vector2(0, armed ? UltFlameUpArmed : UltFlameUp);
+            }
+            b.Tag.sprite = Ui(gold ? "tag_ult_gold" : "tag_dark") ?? Rounded;
+            if (b.Tag.sprite == Rounded) b.Tag.color = gold ? SkillGold : PillBack;   // without the kit (tests)
+            b.TagText.color = gold ? TagNavy : SkillPale;
+            b.TagText.text = gold ? "ULTIMATE" : $"ULTIMATE <color=#{ColorUtility.ToHtmlStringRGB(SkillGold)}>{charge}</color>";
+            b.Tag.rectTransform.sizeDelta = new Vector2(b.TagText.preferredWidth + PillPad, PillHeight);
+        }
+
         /// <summary>17.15: a waiting Special's icon at about 40 % brightness.</summary>
         public static readonly Color WaitingEmblem = new Color(0.4f, 0.4f, 0.4f, 1);
 
@@ -1051,7 +1141,15 @@ namespace HeroHQ.Screens
             var away = new Vector2(0, -RailDrop);
             if (slide) railMover.MoveTo(away, RailSlideSeconds);
             else railMover.SnapTo(away);
-            foreach (var b in buttons) b.Look = ButtonLook.Hidden;
+            foreach (var b in buttons)
+            {
+                if (b.Burst != null && b.Burst.Playing)   // leaves as it would have ended
+                {
+                    b.Burst.Stop();
+                    b.Burst.DrawReady();
+                }
+                b.Look = ButtonLook.Hidden;
+            }
             infoText = "";
             infoName = null;
             ShowRailState();
@@ -1090,7 +1188,7 @@ namespace HeroHQ.Screens
         {
             b.Look = look;
             var charging = look == ButtonLook.Charging;
-            // B4: a charging Ultimate is the live round with gold rising inside; its number sits on the chip at its foot.
+            // B4: a charging Ultimate is the live round with gold rising inside; its number sits on its tag.
             b.State.text = charging ? "" : state;
             b.State.fontSize = state.Length >= 2 ? 72 : 88;
             var number = b.State.text.Length > 0;
@@ -1124,9 +1222,6 @@ namespace HeroHQ.Screens
             b.Surface.gameObject.SetActive(charging && charge > 0 && charge < 1);
             b.Surface.rectTransform.sizeDelta = new Vector2(2 * Mathf.Sqrt(Mathf.Max(0, r * r - level * level)), 4);
             b.Surface.rectTransform.anchoredPosition = new Vector2(0, level);
-            b.ChargeChip.SetActive(charging);
-            b.ChargeText.text = charging ? state : "";
-            ((RectTransform)b.ChargeChip.transform).sizeDelta = new Vector2(Mathf.Max(b.ChargeText.preferredWidth + ChipPad, ChipMinWidth), ChipHeight);   // one digit still a pill, as the still's
             // The kit's round for this state (B11 mapping), Simple, never sliced.
             var sprite = Ui(SkillSprite(look, b.Kind));
             if (sprite != null)
@@ -1135,22 +1230,22 @@ namespace HeroHQ.Screens
                 b.Frame.type = Image.Type.Simple;
                 b.Frame.color = Color.white;
             }
-            b.ReadyShine.SetActive(look == ButtonLook.UltimateReady && Ui("btn_skill_ready") != null);
+            if (b.Tag != null) DrawUltimate(b, look, state);
         }
 
         /// <summary>
         /// The kit sprite for a skill button's state (03 Architecture 11.1 D1e): btn_skill at rest and while the Ultimate
         /// charges, btn_skill_armed when tapped and waiting for a target, btn_skill_cool while the Special cools down,
-        /// btn_skill_ready when the Ultimate is ready.
+        /// and the Ultimate's own gold rounds when it is ready (btn_ult_ready) or armed (btn_ult_armed; UI Kit 93.4).
         /// </summary>
         public static string SkillSprite(ButtonLook look, HeroHQ.Rules.Button kind)
         {
             switch (look)
             {
-                case ButtonLook.Armed: return "btn_skill_armed";
+                case ButtonLook.Armed: return kind == HeroHQ.Rules.Button.Ultimate ? "btn_ult_armed" : "btn_skill_armed";
                 case ButtonLook.Waiting: return "btn_skill_cool";
                 case ButtonLook.Charging: return "btn_skill";   // B4: the live round, gold rising inside
-                case ButtonLook.UltimateReady: return "btn_skill_ready";
+                case ButtonLook.UltimateReady: return "btn_ult_ready";
                 default: return "btn_skill";   // Ready, Hidden
             }
         }
@@ -1311,6 +1406,7 @@ namespace HeroHQ.Screens
                     return BannerSeconds;
                 case FightEventKind.ChargeChanged:
                     figure?.ShowCharge(playback.Charge(e.Who));
+                    if (shownCharge.TryGetValue(e.Who, out var last) && e.Charge < last) shownCharge[e.Who] = e.Charge;   // 93.5: spent
                     break;
                 case FightEventKind.Damaged:
                 case FightEventKind.Healed:
@@ -1319,6 +1415,9 @@ namespace HeroHQ.Screens
                     break;
                 case FightEventKind.KnockedOut:
                     figure?.ShowKnockedOut();
+                    // B109: the killing number leaves with the hero, gone when the slide ends.
+                    if (figure != null && floats.TryGetValue(figure, out var killing) && killing != null)
+                        killing.GetComponent<Floater>().EndIn(HeroFigure.FallSeconds);
                     break;
             }
 
@@ -1410,7 +1509,7 @@ namespace HeroHQ.Screens
             floater.seconds = NumberSeconds;
             floater.rise = NumberRise;
             floater.shrink = true;   // B93: never half see-through (the ink copies smear)
-            floater.Carry = () => figure.KnockedOut ? Vector2.zero : figure.Root.anchoredPosition - figure.Rest;   // B100
+            floater.Carry = () => figure.Root.anchoredPosition - figure.Rest + figure.Fallen;   // B100, B109
             LastNumber = label;
         }
 
@@ -1706,7 +1805,11 @@ namespace HeroHQ.Screens
         void ShowPromptWords(bool on)
         {
             foreach (var t in new[] { TurnLine, SkillName, InfoStrip }) if (t != null) t.enabled = on;
-            foreach (var b in buttons) b.WaitPill.GetComponent<CanvasGroup>().alpha = on ? 1 : 0;
+            foreach (var b in buttons)
+            {
+                b.WaitPill.GetComponent<CanvasGroup>().alpha = on ? 1 : 0;
+                if (b.Tag != null) b.Tag.GetComponent<CanvasGroup>().alpha = on ? 1 : 0;
+            }
         }
 
         /// <summary>

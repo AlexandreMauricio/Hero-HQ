@@ -13,6 +13,10 @@ namespace HeroHQ.Screens
     // HEROHQ_DEBUG_START); a normal build has none of this. Asked for by the Android intent extra "debug_start"
     // (tools/shot.sh --state) or, in the editor, the environment variable HEROHQ_DEBUG_START.
     //   ultimate  every hero of yours has a full Ultimate; the fight waits on your first turn
+    //             (the rival's too, so both sides' gold charge lines show)
+    //   charging  charging:<0-99>[:<hero id>]: as ultimate, every hero's charge at that number (card 95)
+    //   burst     burst:<milliseconds>[:<hero id>]: as ultimate, frozen that long into the Ultimate button's fill burst (UI Kit 93.5)
+    //   knockout  the computer plays both sides, every enemy on 1 Health; frozen half-way through the first knockout's slide (B109)
     //   waiting   as ultimate, and every Special of yours waits one turn (02 GDD 17.15's NEXT TURN pill, card 83)
     //   miss      the computer plays both sides until the first MISS; the game freezes 0.3 s after it shows
     //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
@@ -27,7 +31,7 @@ namespace HeroHQ.Screens
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -56,9 +60,18 @@ namespace HeroHQ.Screens
         /// <summary>"lunge:&lt;hero id&gt;:enemy": only that side's hero of the id (both sides may field the same hero).</summary>
         public static Side? OnSide { get; private set; }
 
+        /// <summary>The number in "charging:62" (every hero's charge) or "burst:150" (milliseconds); 100 without one.</summary>
+        public static int Number { get; private set; }
+
         public static State? Parse(string word)
         {
             var parts = (word ?? "").Trim().Split(':');
+            Number = 100;
+            if (parts.Length > 1 && int.TryParse(parts[1], out var number))
+            {
+                Number = number;
+                parts = parts.Where((_, i) => i != 1).ToArray();   // the rest reads as without the number
+            }
             Hero = parts.Length > 1 ? parts[1] : null;
             OnSide = parts.Length > 2 && Enum.TryParse(parts[2], true, out Side side) ? side : (Side?)null;
             return !int.TryParse(parts[0], out _) && Enum.TryParse(parts[0], true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
@@ -76,7 +89,11 @@ namespace HeroHQ.Screens
                 case State.Ultimate:
                 case State.Waiting:
                 case State.Windup:
-                    foreach (var h in fight.Players) h.Charge = 100;
+                case State.Charging:
+                case State.Burst:
+                    var charge = state == State.Charging ? Mathf.Clamp(Number, 0, 99) : 100;
+                    foreach (var h in fight.Players) h.Charge = charge;
+                    if (state == State.Ultimate || state == State.Charging) foreach (var h in fight.Enemies) h.Charge = charge;
                     if (state == State.Waiting) foreach (var h in fight.Players) h.Cooldown = 1;
                     if (Hero != null) fight.Players.Single(h => h.Hero.Id == Hero).Meter = 1000000;   // first to act
                     break;
@@ -84,6 +101,7 @@ namespace HeroHQ.Screens
                     foreach (var h in fight.Players) Effects.Apply(h, "barrier", 2, h.MaxHealth / 2);
                     break;
                 case State.Result:
+                case State.Knockout:
                     foreach (var h in fight.Enemies) h.Health = 1;
                     break;
                 case State.Defeat:
@@ -93,7 +111,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>True while the computer should also choose for your side.</summary>
-        public static bool PlaysYourSide(State state) => state != State.Ultimate && state != State.Waiting;
+        public static bool PlaysYourSide(State state) => state != State.Ultimate && state != State.Waiting && state != State.Charging && state != State.Burst;
 
         /// <summary>This event shows the state: from here the fight goes back to your taps.</summary>
         public static bool Shows(State state, FightEvent e)
@@ -103,6 +121,7 @@ namespace HeroHQ.Screens
                 case State.Miss: return e.Kind == FightEventKind.Missed;
                 case State.Windup: return e.Kind == FightEventKind.SkillUsed && e.Button == HeroHQ.Rules.Button.Ultimate;
                 case State.Lunge: return e.Kind == FightEventKind.SkillUsed && (Hero == null || (e.Who?.Hero.Id == Hero && (OnSide == null || e.Who.Side == OnSide)));
+                case State.Knockout: return e.Kind == FightEventKind.KnockedOut;
                 case State.Hit: return e.Kind == FightEventKind.Damaged;
                 case State.Barrier: return e.Kind == FightEventKind.Damaged && !e.Crit && e.Soaked >= e.Amount;   // soaked whole: the light-blue number
                 case State.Result:
@@ -113,17 +132,25 @@ namespace HeroHQ.Screens
 
         public static bool Reached(State state, IReadOnlyList<FightEvent> batch) => batch.Any(e => Shows(state, e));
 
-        /// <summary>The line tools/shot.sh waits for in the device log before it shoots.</summary>
+        /// <summary>The line in the device log when the state is on screen.</summary>
         public const string ReadyLine = "DebugStart: ready";
-        public static void SayReady(State state) => Debug.Log($"{ReadyLine} ({state})");
+        /// <summary>The file it waits for: reading BlueStacks' log is not reliable (it can return an old run's lines for minutes).</summary>
+        public const string ReadyFile = "debug_ready";
+        public static void SayReady(State state)
+        {
+            Debug.Log($"{ReadyLine} ({state})");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath, ReadyFile), state.ToString());
+#endif
+        }
 
         /// <summary>A MISS or a soaked hit is frozen this long after it shows (Time.timeScale 0), its float mid-rise, for the shot.</summary>
-        public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier ? 0.3f : state == State.Hit ? 0.08f : -1;
+        public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier ? 0.3f : state == State.Hit ? 0.08f : state == State.Knockout ? HeroFigure.FallSeconds / 2 : -1;
 
         /// <summary>The first seed whose fight shows the state within a few actions, the computer choosing for both sides.</summary>
         public static int SeedFor(GameData data, State state)
         {
-            if (state == State.Ultimate || state == State.Waiting) return 1;
+            if (!PlaysYourSide(state)) return 1;
             for (var seed = 1; seed <= 5000; seed++)
             {
                 var fight = Fight.Create(data, data.Teams[Team], BattleScreen.CrewFor(data, seed), seed);

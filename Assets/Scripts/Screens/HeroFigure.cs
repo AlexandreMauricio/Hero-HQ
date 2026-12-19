@@ -227,12 +227,18 @@ namespace HeroHQ.Screens
             Pointer = pointer.gameObject;
             Pointer.SetActive(false);
 
-            // The Health bar: the trough (lost Health shows dark), then ten cells in the side colour. The cells sit in a box
-            // that spans 0 → Health and clips them, so the last cell drains part-way (exact, not stepped).
+            // B108: a ready Ultimate's glow lies behind the plate, round its charge line, so only a soft edge shows outside it.
+            var glow = BattleView.Panel("Ready glow", plate, BattleView.Gold, SoftBox());
+            glow.type = Image.Type.Sliced;
+            glow.rectTransform.Band(ChargeTop - ReadyGlowReach, ChargeBottom + ReadyGlowReach, left: -ReadyGlowReach, right: -ReadyGlowReach);
+            readyGlow = glow.gameObject.AddComponent<Pulse>();
+            glow.gameObject.SetActive(false);
             var backing = BattleView.Panel("Backing", plate, new Color32(0x04, 0x08, 0x14, 214), BattleView.Rounded);
             backing.type = Image.Type.Sliced;
             backing.pixelsPerUnitMultiplier = 15f / BackingRadius;   // B35: a framed box with 5 px corners, not a pill
             backing.rectTransform.Inset(-BackingPad);
+            // The Health bar: the trough (lost Health shows dark), then ten cells in the side colour. The cells sit in a box
+            // that spans 0 → Health and clips them, so the last cell drains part-way (exact, not stepped).
             var health = BattleView.Kit("Health bar", plate, "bar_trough", 0, BattleView.Track).rectTransform;
             health.Band(HealthTop, HealthBottom, left: 0, right: 0);
             var cellArea = BattleView.NewRect("Cells", health);   // B35: inside the rim
@@ -253,12 +259,7 @@ namespace HeroHQ.Screens
             // The charge line under it: light blue, solid gold with a pulsing glow at 100 (no ULT word, OWNER 2026-12-04).
             var charge = BattleView.Kit("Charge line", plate, "bar_trough", 0, BattleView.Track).rectTransform;   // B35: framed like Health
             charge.Band(ChargeTop, ChargeBottom, left: 0, right: 0);
-            var glow = BattleView.Panel("Ready glow", charge, BattleView.Gold);
-            glow.rectTransform.Inset(-4);
-            readyGlow = glow.gameObject.AddComponent<Pulse>();
-            glow.gameObject.SetActive(false);
             chargeLine = BattleView.Panel("Charge", charge, ChargeCyan, BattleView.Ui("bar_fill"));   // B35: the kit's fill, tinted
-            if (chargeLine.sprite != null) chargeLine.type = Image.Type.Sliced;
             ChargeFill = chargeLine.rectTransform;
 
             // The leader's crown: 24 px gold, above the Health bar's inner end (right on yours, left on the rival's), in the
@@ -511,6 +512,10 @@ namespace HeroHQ.Screens
         {
             ChargeFill.Span(0, Mathf.Clamp01((float)(charge / 100)));
             var ready = charge >= 100;
+            // B108: full, it is a flat gold line with round ends; the kit's shaded tube turns olive under gold at 6 px.
+            chargeLine.sprite = ready ? BattleView.Rounded : BattleView.Ui("bar_fill");
+            chargeLine.type = chargeLine.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            chargeLine.pixelsPerUnitMultiplier = ready ? 15f / ((ChargeBottom - ChargeTop) / 2) : 1;
             chargeLine.color = ready ? BattleView.Gold : ChargeCyan;
             ReadyGlow.SetActive(ready);
         }
@@ -575,7 +580,7 @@ namespace HeroHQ.Screens
             // The turns left, 32 px white with a 3 px ink edge, its right at the slot's x + 51, its foot on the disc's bottom.
             var turns = HeroCard.EffectChip(effect, turnsStarted).Count;
             Text number = null;
-            if (turns.Length > 0 && turns != "0")   // B43: at 0 the effect is in its last turn (it ends when that turn ends, Effects.EndTurn): icon, no count
+            if (turns.Length > 0)
             {
                 number = BattleView.Label("Turns", rect, turns, TextSize, Color.white, TextAnchor.LowerRight);
                 number.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -713,6 +718,32 @@ namespace HeroHQ.Screens
         /// the pointer's size and its gap over the plate (room for the effect icons).</summary>
         public const float FloorRingGrow = 1.4f, FloorGlowGrow = 1.75f, FloorPulseLow = 0.85f, PointerRise = 62;
         public static readonly Vector2 PointerSize = new Vector2(60, 38);
+
+        /// <summary>B108: how far the ready glow reaches past the charge line.</summary>
+        public const float ReadyGlowReach = 12;
+
+        static Sprite softBox;
+        // B108: a soft-edged box, drawn once: full in the middle, fading to nothing at the edge; sliced, so any length keeps the fade.
+        static Sprite SoftBox()
+        {
+            if (softBox != null) return softBox;
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Soft box (made by code)", hideFlags = HideFlags.DontSave };
+            var px = new Color32[n * n];
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    var d = new Vector2(x + 0.5f - n / 2f, y + 0.5f - n / 2f).magnitude / (n / 2f);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(1.2f * (1 - d))));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            // Its corners drawn 15 px: half the glow's 30 px height.
+            softBox = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100 * (n / 2f - 1) / (ReadyGlowReach + (ChargeBottom - ChargeTop) / 2),
+                                    0, SpriteMeshType.FullRect, Vector4.one * (n / 2f - 1));
+            softBox.hideFlags = HideFlags.DontSave;
+            return softBox;
+        }
 
         static Sprite floorGlow, pointerArrow;
         static readonly Color32 GlowGold = new Color32(0xF5, 0xA8, 0x14, 0xFF), GlowCore = new Color32(0xFF, 0xF2, 0xB8, 0xFF),
@@ -898,6 +929,11 @@ namespace HeroHQ.Screens
             Shield.SetActive(false);
         }
 
+        RectTransform falling;
+        Vector2 fallenFrom, fallen;
+        /// <summary>B109: how far the fallen figure has slid from its place; it keeps its last value once the figure is gone.</summary>
+        public Vector2 Fallen => falling != null ? fallen = falling.anchoredPosition - fallenFrom : fallen;
+
         // The figure leaves the way a fallen hero should (17.6): a grey copy of it slides out toward its own edge and fades in
         // the knockout's own beat, while the real figure is switched off at once (so everything that asks "is it on?" keeps
         // its meaning).
@@ -915,6 +951,8 @@ namespace HeroHQ.Screens
             }
             var outward = new Vector2(Who.Side == Side.Player ? -FallPixels : FallPixels, 0);
             var rect = (RectTransform)copy.transform;
+            falling = rect;
+            fallenFrom = rect.anchoredPosition;
             copy.AddComponent<Mover>().MoveTo(rect.anchoredPosition + outward, FallSeconds, vanish: true);
         }
     }

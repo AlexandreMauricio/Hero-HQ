@@ -417,6 +417,10 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(BattleView.Gold, figure.ChargeColour, "solid gold at charge 100");
                 Assert.IsTrue(figure.ReadyGlow.activeSelf, "with a gold glow");
                 Assert.IsNotNull(figure.ReadyGlow.GetComponent<Pulse>(), "that pulses (motion: the non-colour cue)");
+                // B108: the glow lies behind the plate's backing and the line has no square corners.
+                Assert.Less(figure.ReadyGlow.transform.GetSiblingIndex(), figure.Plate.transform.Find("Backing").GetSiblingIndex());
+                Assert.AreEqual(UnityEngine.UI.Image.Type.Sliced, figure.ReadyGlow.GetComponent<UnityEngine.UI.Image>().type);
+                StringAssert.StartsWith("Rounded", figure.ChargeFill.GetComponent<UnityEngine.UI.Image>().sprite.texture.name);
                 figure.ShowCharge(99);
                 Assert.AreEqual(HeroFigure.ChargeCyan, figure.ChargeColour);
                 Assert.IsFalse(figure.ReadyGlow.activeSelf);
@@ -1103,6 +1107,26 @@ namespace HeroHQ.Tests
             floater.Advance(0.15f);
             Assert.Greater(figure.Root.anchoredPosition.x, figure.Rest.x + 20, "set-up: the hero is out on the lunge");
             Assert.AreEqual(figure.Root.anchoredPosition.x, view.LastNumber.rectTransform.anchoredPosition.x, 0.01f);
+        }
+
+        // B109: the killing number slides off with its hero and is gone when the slide ends.
+        [Test]
+        public void TheKillingNumber_LeavesWithTheHero()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var hero = fight.Enemies[0];
+            var figure = view.Figures[hero];
+            var playback = new Playback(fight);
+            view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: 40), playback, Beat);
+            var floater = view.LastNumber.GetComponent<Floater>();
+            foreach (var mover in view.Field.GetComponentsInChildren<Mover>()) mover.Advance(0.4f);
+            floater.Advance(0.4f);   // the hit's beat
+            view.ShowEvent(Event(FightEventKind.KnockedOut, hero), playback, Beat);
+            foreach (var mover in view.Field.GetComponentsInChildren<Mover>()) mover.Advance(HeroFigure.FallSeconds / 2);
+            floater.Advance(HeroFigure.FallSeconds / 2);
+            Assert.AreEqual(figure.Rest.x + HeroFigure.FallPixels / 2, view.LastNumber.rectTransform.anchoredPosition.x, 1f, "half-way out, with the hero");
+            Assert.LessOrEqual(floater.seconds, 0.4f + HeroFigure.FallSeconds + 0.001f, "it ends with the slide");
         }
 
         // B42: two floats on one hero never stack into one smudge: the new one ends the last.

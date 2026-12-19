@@ -5,9 +5,9 @@
 # Usage: tools/shot.sh [--width 1920|2340] [--state S] [--tap P]... [--hold P] [--after s] <folder> [name] [wait-seconds]
 #   e.g. tools/shot.sh Shots/b4 teamselect          tools/shot.sh --state miss --after 0 Shots/b42 miss 9
 #   --width W   shoot only this width (default both)
-#   --state S   start straight into a battle state: ultimate | ultimate:<hero id> (that hero acts first) | waiting[:<hero id>] (as ultimate, Specials cooling) | miss | barrier | result | defeat | windup | lunge | hit (needs an APK made with
+#   --state S   start straight into a battle state: ultimate | ultimate:<hero id> (that hero acts first) | waiting[:<hero id>] (as ultimate, Specials cooling) | charging:<0-99>[:<hero id>] (every charge at that number) | burst:<ms>[:<hero id>] (frozen in the fill burst) | knockout | miss | barrier | result | defeat | windup | lunge | hit (needs an APK made with
 #               tools/build-android.sh --debug-start; see Assets/Scripts/Screens/DebugStart.cs for what each one is);
-#               the shot waits until the game logs that the state is on screen
+#               the shot waits until the game says that the state is on screen
 #   --tap P     taps there after the wait, in the order given (2 s between taps), e.g. FIGHT then a skill
 #   --hold P    then holds a finger there and takes the shot while it is still held (hero card)
 #   --after s   seconds from the last tap to the shot (default 2; e.g. 0.3 to catch an ultimate's cut-in)
@@ -33,7 +33,7 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || { sed -n 5p "$0" | cut -c3-; exit 2; }
 for w in $WIDTHS; do case "$w" in 1920|2340) ;; *) echo "--width is 1920 or 2340, not $w"; exit 2 ;; esac; done
-case "$STATE" in ""|ultimate|ultimate:*|waiting|waiting:*|miss|barrier|result|defeat|windup|lunge|lunge:*|hit) ;; *) echo "--state is ultimate, waiting, miss, barrier, result, defeat, windup, lunge or hit, not $STATE"; exit 2 ;; esac
+case "$STATE" in ""|ultimate|ultimate:*|waiting|waiting:*|charging:*|burst:*|knockout|miss|barrier|result|defeat|windup|lunge|lunge:*|hit) ;; *) echo "--state is ultimate, waiting, charging:<0-99>, burst:<ms>, knockout, miss, barrier, result, defeat, windup, lunge or hit, not $STATE"; exit 2 ;; esac
 OUT="$1"; NAME="${2:-shot}"; SETTLE="${3:-6}"
 ADB="${ADB:-/c/Program Files/Unity/Hub/Editor/6000.3.28f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe}"
 PLAYER="${BLUESTACKS:-/c/Program Files/BlueStacks_nxt/HD-Player.exe}"
@@ -60,9 +60,16 @@ up
 A shell pm path "$PKG" >/dev/null 2>&1 || { echo "HeroHQ ($PKG) isn't installed in BlueStacks."; exit 1; }
 ACTIVITY="$(A shell cmd package resolve-activity --brief "$PKG" | tr -d '\r' | tail -1)"
 
+# The game writes this file when a --state is on screen (DebugStart.ReadyFile). It was a log line, but BlueStacks' logcat
+# sometimes returns an old run's lines for minutes, so good shots were given up (card 95).
+FILES="/sdcard/Android/data/$PKG/files"
+READY="$FILES/debug_ready"
+# Did the game crash since it was launched? BlueStacks runs the phone's ARM code through a translator that now and then breaks
+# the game as it starts (card 95: 2 of 30 launches of a clean 61b0e80 too): it closes, or hangs on a dark screen. Either way it leaves a tombstone.
+crashed() { [ -n "$(A shell "find $FILES -name 'tombstone_*' -newer $FILES/launched" 2>/dev/null)" ] || [ -z "$(A shell pidof "$PKG")" ]; }
 launch() { # [state]
   A shell am force-stop "$PKG"
-  A logcat -c
+  A shell "rm -f $READY; touch $FILES/launched"
   if [ -n "${1:-}" ]; then A shell am start -n "$ACTIVITY" --es debug_start "$1" >/dev/null
   else A shell am start -n "$ACTIVITY" >/dev/null; fi
   for i in $(seq 1 30); do   # up = its window has focus (up to 30 s)
@@ -88,10 +95,11 @@ fi
 shoot() { # <width>
   A shell wm size "$1"x1080 >/dev/null
   launch "$STATE"
-  if [ -n "$STATE" ]; then   # the game says when the state is on screen (DebugStart.ReadyLine), up to 90 s
+  if [ -n "$STATE" ]; then   # up to 90 s
     for i in $(seq 1 90); do
-      A logcat -d -s Unity | grep -q "DebugStart: ready" && break
-      [ "$i" = 90 ] && { echo "No 'DebugStart: ready' within 90 s: is the APK built with --debug-start?"; A shell wm size reset; exit 1; }
+      [ -n "$(A shell ls "$READY" 2>/dev/null)" ] && break
+      crashed && { echo "The game crashed while starting (adb logcat -b crash says where)."; exit 5; }
+      [ "$i" = 90 ] && { echo "The state didn't show within 90 s: is the APK built with --debug-start?"; A shell wm size reset; exit 1; }
       sleep 1
     done
   fi
@@ -112,7 +120,7 @@ shoot() { # <width>
 # B86: when BlueStacks drops mid-shot, say which shot was lost and why, bring it back and retry that shot once.
 for w in $WIDTHS; do
   rm -f "$OUT/$NAME-$w.png"
-  ( shoot "$w" ); rc=$?
+  for try in 1 2 3 4 5; do ( shoot "$w" ); rc=$?; [ $rc = 5 ] || break; done   # crashed while starting: launch again
   [ $rc = 0 ] && [ -s "$OUT/$NAME-$w.png" ] && continue
   if running; then why="BlueStacks is running, adb or the app failed"; else why="BlueStacks closed"; fi
   echo "Lost shot $NAME-$w (exit $rc): $why. Retrying it once..."
