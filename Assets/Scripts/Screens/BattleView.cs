@@ -1458,7 +1458,7 @@ namespace HeroHQ.Screens
 
         (float y, float scale) NumberPlace(HeroFigure figure, float width, float height)
         {
-            var feet = figure.Rest;
+            var feet = figure.Stands;
             var floor = feet.y;
             var ceiling = Mathf.Min(feet.y + figure.Height + HeroFigure.PlateGap - NumberClear, -NumberClear);
             var blocked = new List<(float lo, float hi)>();
@@ -1516,7 +1516,7 @@ namespace HeroHQ.Screens
             rect.sizeDelta = new Vector2(NumberWidth, 220);
             // B42 (UI Kit *B42 float rule*): on the hit hero's body, a 20 px rise, never into the turn track (the field's
             // top is y 0). One float per hero: a new one ends the last, so two never stack into one smudge.
-            var feet = figure.Rest;   // B93: placed from the hero's own square; Floater.Carry adds where a step or lunge has taken them
+            var feet = figure.Stands;   // B93: placed from where the hero stands, its step included (17.16: so it clears the bars there); Floater.Carry adds the lunge
             var (start, scale) = NumberPlace(figure, label.preferredWidth, label.preferredHeight);
             rect.anchoredPosition = new Vector2(feet.x, start);
             rect.localScale = new Vector3(scale, scale, 1);
@@ -1526,7 +1526,7 @@ namespace HeroHQ.Screens
             floater.seconds = NumberSeconds;
             floater.rise = NumberRise;
             floater.shrink = true;   // B93: never half see-through (the ink copies smear)
-            floater.Carry = () => figure.Root.anchoredPosition - figure.Rest + figure.Fallen;   // B100, B109
+            floater.Carry = () => figure.Root.anchoredPosition - feet + figure.Fallen;   // B100, B109
             LastNumber = label;
         }
 

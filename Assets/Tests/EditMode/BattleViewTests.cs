@@ -1026,9 +1026,12 @@ namespace HeroHQ.Tests
             var track = view.BarRow.Cast<RectTransform>().Append(view.BarTrack).Select(World).ToList();
             var bars = view.Figures.SelectMany(f => f.Value.Icons.Select(i => (f.Key, i.Rect)).Append((f.Key, f.Value.HealthRow))).ToList();
             var misses = new List<string>();
-            foreach (var hero in view.Figures.Keys.ToList())
+            foreach (var (hero, acting) in view.Figures.Keys.ToList().SelectMany(h => new[] { (h, false), (h, true) }))
                 foreach (var e in new[] { Event(FightEventKind.Damaged, hero, amount: 1240), Event(FightEventKind.Damaged, hero, amount: 1240, crit: true) })
                 {
+                    if (acting && hero.Side != Side.Player) continue;
+                    view.ShowActing(acting ? hero : null);   // yours stands 40 px lower while it acts (17.16)
+                    Finish(view.Field);
                     view.ShowEvent(e, playback, Beat);
                     var label = view.LastNumber;
                     var rect = label.rectTransform;
@@ -1040,7 +1043,7 @@ namespace HeroHQ.Tests
                     var top = Text(label.GetComponent<Floater>().rise * scale);
                     if (track.Any(t => top.Overlaps(t))) misses.Add($"{hero.Side} {hero.Square} over the turn track");
                     foreach (var (who, bar) in bars)
-                        if (top.Overlaps(World(bar)) || start.Overlaps(World(bar))) misses.Add($"{hero.Side} {hero.Square} over {who.Side} {who.Square}'s {bar.name}");
+                        if (top.Overlaps(World(bar)) || start.Overlaps(World(bar))) misses.Add($"{hero.Side} {hero.Square}{(acting ? " acting" : "")} over {who.Side} {who.Square}'s {bar.name}");
                     var body = World(view.Figures[hero].Root);
                     if (!body.Contains(start.center)) misses.Add($"{hero.Side} {hero.Square} not on its body");
                     // A float shrinks only where no gap holds it (crits, two lines); it stays taller than a full-size hit.

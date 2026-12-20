@@ -649,6 +649,10 @@ namespace HeroHQ.Screens
 
         bool stepped;
 
+        Vector2 Step => Who.Side == Side.Player ? new Vector2(0, -StepDown) : new Vector2(-StepPixels, 0);
+        /// <summary>Where the figure stands once any step has settled: its square, or one step from it while it acts.</summary>
+        public Vector2 Stands => stepped ? Rest + Step : Rest;
+
         // Every part moves together (figure, ring, marks, plate), each by its own Mover on the same time, so they stay together.
         IEnumerable<RectTransform> Parts => new[] { Root, Ground, Marks, PlateRoot };
 
@@ -670,10 +674,8 @@ namespace HeroHQ.Screens
             Acting = on;
             if (on == stepped) return;
             stepped = on;
-            var mine = Who.Side == Side.Player;
-            var step = mine ? new Vector2(0, -StepDown) : new Vector2(-StepPixels, 0);
             foreach (var part in Parts)
-                if (!mine || part != PlateRoot) MoverOf(part).MoveTo(on ? Rest + step : Rest, StepSeconds);
+                if (Who.Side != Side.Player || part != PlateRoot) MoverOf(part).MoveTo(Stands, StepSeconds);
         }
 
         /// <summary>The breathe, flash and wind-up of this hero (01 Vision <i>Battle animation</i>).</summary>
