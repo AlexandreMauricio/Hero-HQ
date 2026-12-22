@@ -687,6 +687,131 @@ namespace HeroHQ.Tests
             Assert.AreEqual("F1", View.Picker.SquareOf(card.Hero));
         }
 
+        // ---- search and tags (card 137; the rule itself: RosterFilterTests) --------------------------------------------------
+
+        string Shown => string.Join(" ", View.Cards.Where(c => c.Rect.gameObject.activeSelf).Select(c => c.Hero));
+
+        void AssertTouchBoxes(params RectTransform[] boxes)
+        {
+            foreach (var box in boxes)
+            {
+                Assert.GreaterOrEqual(OnScreen(box, 1920).height, 119.9f, box.name + ": 17.1");
+                foreach (var other in boxes.Where(b => b != box))
+                {
+                    Rect a = OnScreen(box, 1920), b = OnScreen(other, 1920);
+                    Assert.IsTrue(Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin) < 0.1f || Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin) < 0.1f, $"{box.name} and {other.name}");
+                }
+            }
+        }
+
+        [Test]
+        public void Typing_ShowsTheHeroesFound_AndOffersTheTag_WhichATapAdds()
+        {
+            ScreenWidth(1920);
+            Assert.IsFalse(View.ChipRow.gameObject.activeSelf);
+            Assert.IsFalse(View.ClearSearch.gameObject.activeSelf);
+            View.Search.text = "nor";
+            Assert.AreEqual("halvard thordis", Shown);
+            Assert.AreEqual(new Vector2(TeamSelectView.CellX, -TeamSelectView.CellY), View.Cards.First(c => c.Hero == "halvard").Rect.anchoredPosition, "they close up");
+            Assert.AreEqual("+ Norse", View.Chips.Single().Words.text);
+            Assert.AreEqual(420, OnScreen(View.RosterBox, 1920).yMin, 0.1f, "the faces start under the chips");
+            AssertEveryWordFits(1920, "nor");
+            AssertTouchBoxes((RectTransform)View.Search.transform, (RectTransform)View.TagsButton.transform, View.Chips[0].Rect, View.RosterBox);
+            View.Chips[0].Button.onClick.Invoke();
+            Assert.AreEqual("", View.Search.text);
+            Assert.AreEqual("halvard thordis", Shown);
+            Assert.AreEqual("Norse", View.Chips.Single().Words.text);
+            Assert.AreEqual("TAGS 1", View.TagsText.text);
+            View.Chips[0].Button.onClick.Invoke();
+            Assert.AreEqual(8, Shown.Split(' ').Length, "the chosen tag's chip takes it away");
+            Assert.AreEqual("TAGS", View.TagsText.text);
+            Assert.AreEqual(310, OnScreen(View.RosterBox, 1920).yMin, 0.1f);
+        }
+
+        [Test]
+        public void NothingFound_SaysSo_AndTheSmallCrossClears()
+        {
+            View.Search.text = "zeus";
+            Assert.AreEqual("", Shown);
+            Assert.IsTrue(View.NoHero.gameObject.activeInHierarchy);
+            AssertEveryWordFits(1920, "zeus");
+            View.ClearSearch.onClick.Invoke();
+            Assert.AreEqual(8, Shown.Split(' ').Length);
+            Assert.IsFalse(View.NoHero.gameObject.activeSelf);
+        }
+
+        [Test]
+        public void AFoundHero_CanBePlaced_AndTheSearchStays_UntilTheNextVisit()
+        {
+            View.Search.text = "thor";
+            View.TapRoster("thordis");
+            View.TapSlot("F1");
+            Assert.AreEqual("F1", Picker.SquareOf("thordis"));
+            Assert.AreEqual("thordis", Shown);
+            screen.ShowTeamSelect();
+            Assert.AreEqual("", View.Search.text);
+            Assert.AreEqual(8, Shown.Split(' ').Length);
+        }
+
+        [Test]
+        public void TagsPanel_HasEveryTag_ChangesTheRosterAtOnce_AndCloses([Values(1920f, 2340f)] float width)
+        {
+            ScreenWidth(width);
+            View.TagsButton.onClick.Invoke();
+            Assert.IsTrue(View.TagsOpen);
+            Assert.AreEqual(Real().Classes.Count + Real().Traits.Count, View.Tags.Plates.Count);
+            Assert.IsFalse(View.Tags.Scroll.vertical, "they all fit");
+            var gear = screen.View.Settings.Gear.GetComponent<CanvasGroup>();
+            Assert.IsFalse(gear.blocksRaycasts, "the gear is under the shade");
+            AssertEveryWordFits(width, "tags");
+            AssertTouchBoxes(View.Tags.Plates.Select(p => p.Rect).Concat(new[] { View.Tags.Cross, View.Tags.ClearButton, View.Tags.ShowButton }.Select(b => (RectTransform)b.transform)).ToArray());
+            void Tap(string tag) => View.Tags.Plates.Single(p => p.Tag.Name == tag).Button.onClick.Invoke();
+            Tap("Outlaw");
+            Tap("Tech");
+            Assert.AreEqual("ink_team_tag_on", View.Tags.Plates.Single(p => p.Tag.Name == "Tech").Back.sprite.name);
+            Assert.AreEqual($"SHOW {Shown.Split(' ').Length} HEROES", View.Tags.ShowText.text);
+            Assert.AreEqual("kal thordis", Shown, "as the approved still has it");
+            Assert.AreEqual("TAGS 2", View.TagsText.text);
+            Tap("Bruiser");
+            Assert.AreEqual("SHOW 1 HERO", View.Tags.ShowText.text);
+            View.Tags.ClearButton.onClick.Invoke();
+            Assert.AreEqual("SHOW 8 HEROES", View.Tags.ShowText.text);
+            Assert.IsTrue(View.TagsOpen);
+            View.Tags.ShowButton.onClick.Invoke();
+            Assert.IsFalse(View.TagsOpen);
+            Assert.IsTrue(gear.blocksRaycasts);
+            foreach (var close in new[] { View.Tags.Cross, View.Tags.Shade })
+            {
+                View.OpenTags(true);
+                close.onClick.Invoke();
+                Assert.IsFalse(View.TagsOpen);
+            }
+            View.OpenTags(true);
+            screen.GoBack();
+            Assert.IsFalse(View.TagsOpen, "Android's back button");
+        }
+
+        // The approved "grown" still: more tags than fit. (A new kind of tag also needs its name in GameData's check.)
+        [Test]
+        public void MoreTags_AddPlates_WrapAndScroll_AndManyChipsSwipeSideways()
+        {
+            var traits = Read("traits.json").TrimEnd().TrimEnd(']') + string.Concat(Enumerable.Range(1, 8).Select(i => $", {{ \"id\": \"new{i}\", \"name\": \"New {i}\", \"kind\": \"{(i < 4 ? "origin" : "side")}\" }}")) + "]";
+            var data = GameData.Load(Read("heroes.json"), Read("classes.json"), traits, Read("tuning.json"), Read("teams.json"), Read("board.json"));
+            View.Show(new TeamPicker(data), data);
+            ScreenWidth(1920);
+            View.OpenTags(true);
+            Assert.AreEqual(4, View.Filter.Groups.Count);
+            Assert.IsTrue(View.Tags.Scroll.vertical);
+            foreach (var plate in View.Tags.Plates) Assert.LessOrEqual(plate.Name.preferredWidth, 220, plate.Tag.Name);
+            foreach (var plate in View.Tags.Plates.Take(9)) plate.Button.onClick.Invoke();
+            View.OpenTags(false);
+            Assert.AreEqual(9, View.Chips.Count);
+            var chips = View.ChipRow.GetComponent<ScrollRect>();
+            Assert.Greater(chips.content.rect.width, chips.viewport.rect.width);
+            Assert.AreEqual("TAGS 9", View.TagsText.text);
+            Assert.LessOrEqual(View.TagsText.preferredWidth, View.TagsText.rectTransform.rect.width);
+        }
+
         // ---- the synergies (Q4, Q6, Q12) ---------------------------------------------------------------------------------
 
         [Test]

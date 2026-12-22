@@ -35,6 +35,8 @@ namespace HeroHQ.Screens
         /// <summary>The roster's panel, the part its heroes stand in, one hero's cell and the face in it.</summary>
         public static readonly Rect RosterPanel = new Rect(1412, 166, 440, 718), RosterArea = new Rect(1412, 310, 440, 564);
         public const float CellWidth = 138, CellHeight = 186, CellX = 7, CellY = 14, Ring = 102;
+        /// <summary>The touch boxes of search and TAGS (their looks are 60 high in them), then the chips'.</summary>
+        public const float FindTop = 170, FindHeight = 130, SearchRight = 1706, ChipHeight = 120;
         /// <summary>The bottom band's top (its torn edge starts 30 px higher) and the synergy columns: their top, height and step.</summary>
         public const float BandTop = 836, ColumnX = 90, ColumnTop = 922, ColumnHeight = 142, ColumnStep = 392, FirstWider = 30;
         public const int ColumnsShown = 3;
@@ -42,7 +44,7 @@ namespace HeroHQ.Screens
         /// <summary>17.1: no word on the screen is smaller.</summary>
         public const int SmallestWords = 32;
 
-        static readonly Color Dim = new Color32(176, 176, 184, 255), Words = new Color32(206, 206, 212, 255), Gold = SettingsPanel.InkGold,
+        internal static readonly Color Dim = new Color32(176, 176, 184, 255), Words = new Color32(206, 206, 212, 255), Gold = SettingsPanel.InkGold,
                               Steel = new Color32(58, 92, 144, 255), Slate = new Color32(66, 71, 86, 255), Cloth = new Color32(33, 35, 45, 255),
                               Green = new Color32(24, 112, 56, 255), ClassWord = new Color32(214, 210, 204, 255), RingBlue = new Color32(94, 136, 194, 255), FaceBlue = new Color32(70, 90, 128, 255);
         /// <summary>A placed hero in the roster keeps this much of their colours; the hero in your fingers is this faint where they were.</summary>
@@ -154,6 +156,32 @@ namespace HeroHQ.Screens
         /// <summary>The gold brush behind the square a dragged hero would land on.</summary>
         public Image DropMark { get; private set; }
 
+        /// <summary>One chip under the search box: a chosen tag, or one that what you type could mean.</summary>
+        public sealed class Chip
+        {
+            public RosterFilter.Tag Tag;
+            public bool Chosen;
+            public RectTransform Rect;
+            public UnityEngine.UI.Button Button;
+            public Text Words;
+        }
+
+        /// <summary>Which heroes show, the box you type in and its small cross, TAGS and the panel it opens, the chips and "No hero found."</summary>
+        public RosterFilter Filter { get; private set; }
+        public InputField Search { get; private set; }
+        public UnityEngine.UI.Button ClearSearch { get; private set; }
+        public UnityEngine.UI.Button TagsButton { get; private set; }
+        public Text TagsText { get; private set; }
+        public TagsPanel Tags { get; private set; }
+        public bool TagsOpen => Tags != null && Tags.Root.gameObject.activeSelf;
+        public RectTransform ChipRow { get; private set; }
+        public IReadOnlyList<Chip> Chips => chips;
+        public Text NoHero { get; private set; }
+
+        readonly List<Chip> chips = new List<Chip>();
+        RectTransform chipBox;
+        CanvasGroup rosterGroup;
+        Image tagsStroke, chipFade;
         Image paint, crest, nameStroke, startStroke, rosterFade;
         RectTransform columns;
         PressShrink startPress;
@@ -177,6 +205,9 @@ namespace HeroHQ.Screens
         public Action HoldEnded;
         /// <summary>For the sounds: a hero landed on a square; any other tap that did something.</summary>
         public Action Placed, Tapped;
+
+        /// <summary>The panel of tags opened or closed: the gear is under its shade.</summary>
+        public Action<bool> TagsShown;
 
         /// <summary>The hero being dragged, or null.</summary>
         public string Dragging { get; private set; }
@@ -216,17 +247,17 @@ namespace HeroHQ.Screens
         }
 
         // An empty box at (x, y) from its parent's top left corner.
-        static RectTransform Box(string name, Transform parent, float x, float y, float width, float height)
+        internal static RectTransform Box(string name, Transform parent, float x, float y, float width, float height)
         {
             var rect = BattleView.NewRect(name, parent);
             SettingsPanel.Place(rect, x, y, width, height);
             return rect;
         }
 
-        static RectTransform Box(string name, Transform parent, Rect at) => Box(name, parent, at.x, at.y, at.width, at.height);
+        internal static RectTransform Box(string name, Transform parent, Rect at) => Box(name, parent, at.x, at.y, at.width, at.height);
 
         // An inked picture whose drawn part fills the box; its file has pad px of air all round. Without the file, a box of the plain colour.
-        static Image Art(string name, Transform parent, string piece, float x, float y, float width, float height, float pad, Color plain)
+        internal static Image Art(string name, Transform parent, string piece, float x, float y, float width, float height, float pad, Color plain)
         {
             var image = BattleView.Panel(name, parent, plain);
             BattleView.SetKit(image, piece);
@@ -235,7 +266,7 @@ namespace HeroHQ.Screens
         }
 
         // An inked picture at its drawn size, its middle at (x, y). Nothing without the file.
-        static Image Mark(string name, Transform parent, string piece, float x, float y, float grow = 1)
+        internal static Image Mark(string name, Transform parent, string piece, float x, float y, float grow = 1)
         {
             var image = SettingsPanel.Ink(name, parent, piece, x, y, 0, 0, Color.clear);
             image.rectTransform.sizeDelta *= grow;
@@ -243,7 +274,7 @@ namespace HeroHQ.Screens
         }
 
         // A white symbol of the given size in a colour, its middle at (x, y).
-        static Image Symbol(string name, Transform parent, string piece, float x, float y, float size, Color colour)
+        internal static Image Symbol(string name, Transform parent, string piece, float x, float y, float size, Color colour)
         {
             var image = Mark(name, parent, piece, x, y);
             if (image.sprite == null) return image;
@@ -253,14 +284,14 @@ namespace HeroHQ.Screens
         }
 
         // One line of words between two x's, its middle at y. The box is what the words must fit (tested).
-        static Text Line(string name, Transform parent, string words, int size, Color colour, TextAnchor anchor, float from, float to, float y)
+        internal static Text Line(string name, Transform parent, string words, int size, Color colour, TextAnchor anchor, float from, float to, float y)
         {
             var text = BattleView.Label(name, parent, words, size, colour, anchor);
             SettingsPanel.Place(text.rectTransform, from, y - size * 0.65f, to - from, size * 1.3f);
             return text;
         }
 
-        static Text Lettered(Text text, float edge)
+        internal static Text Lettered(Text text, float edge)
         {
             BattleView.Lettering(text);
             if (edge > 0) BattleView.InkEdge(text, edge);
@@ -271,14 +302,14 @@ namespace HeroHQ.Screens
         static void Pitch(Text text, float px) => text.lineSpacing = px * text.font.fontSize / (text.font.lineHeight * (float)text.fontSize);
 
         // A blue brush stroke with a title on it.
-        static void Label(Transform parent, float x, float y, float width, string words)
+        internal static void Label(Transform parent, float x, float y, float width, string words)
         {
             var box = Box(words, parent, x, y, width, 48);
             Art("Stroke", box, "ink_team_label", 0, 0, width, 48, 8, Steel);
             Lettered(Line("Words", box, words, 42, BattleView.InkBone, TextAnchor.MiddleLeft, 20, width - 8, 26), 2);
         }
 
-        static UnityEngine.UI.Button MakeButton(GameObject on, Image target)
+        internal static UnityEngine.UI.Button MakeButton(GameObject on, Image target)
         {
             var button = on.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic = target;
@@ -287,7 +318,7 @@ namespace HeroHQ.Screens
         }
 
         // A touch box; what is drawn in it lets taps through.
-        static UnityEngine.UI.Button Touch(RectTransform rect, Action tapped)
+        internal static UnityEngine.UI.Button Touch(RectTransform rect, Action tapped)
         {
             var hit = rect.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
@@ -296,7 +327,7 @@ namespace HeroHQ.Screens
             return button;
         }
 
-        static PressShrink Shrinks(Component button)
+        internal static PressShrink Shrinks(Component button)
         {
             var press = button.gameObject.AddComponent<PressShrink>();
             press.Darkens = true;
@@ -407,12 +438,15 @@ namespace HeroHQ.Screens
 
         void BuildRoster()
         {
-            var panel = Box("Roster panel", Frame, RosterPanel);
+            var roster = BattleView.NewRect("Your heroes", Frame);
+            roster.Inset(0);
+            rosterGroup = roster.gameObject.AddComponent<CanvasGroup>();
+            var panel = Box("Roster panel", roster, RosterPanel);
             var cloth = Art("Cloth", panel, "ink_team_roster", 0, 0, RosterPanel.width, RosterPanel.height, 24, Cloth);
             cloth.raycastTarget = true;   // a tap between two heroes does nothing
             Label(panel, 10, 8, 286, "YOUR HEROES");
             RosterCount = Line("Count", panel, "", 46, Gold, TextAnchor.MiddleRight, 300, RosterPanel.width - 22, 34);
-            RosterBox = Box("Roster", Frame, RosterArea);
+            RosterBox = Box("Roster", roster, RosterArea);
             RosterBox.gameObject.AddComponent<Image>().color = Color.clear;   // a swipe between two heroes scrolls too
             RosterBox.gameObject.AddComponent<RectMask2D>();
             RosterContent = Box("Heroes", RosterBox, 0, 0, RosterArea.width, 0);
@@ -421,14 +455,149 @@ namespace HeroHQ.Screens
             RosterScroll.content = RosterContent;
             RosterScroll.horizontal = false;
             RosterScroll.onValueChanged.AddListener(_ => ShowScroll());
-            rosterFade = Art("More below", Frame, "ink_team_fade", RosterArea.x + 6, RosterArea.yMax - 40, RosterArea.width - 12, 40, 0, Color.clear);
-            ScrollMark = Art("Scroll mark", Frame, "ink_team_scroll", RosterPanel.xMax - 13, RosterArea.y, 8, 100, 2, BattleView.InkBone);
+            rosterFade = Art("More below", roster, "ink_team_fade", RosterArea.x + 6, RosterArea.yMax - 40, RosterArea.width - 12, 40, 0, Color.clear);
+            ScrollMark = Art("Scroll mark", roster, "ink_team_scroll", RosterPanel.xMax - 13, RosterArea.y, 8, 100, 2, BattleView.InkBone);
+            BuildSearch(roster);
         }
 
-        // As high as its heroes; it scrolls only when they don't all fit.
-        void SizeRoster()
+        // The search box, TAGS and under them the row of chips: the tags you chose and the ones what you type could mean.
+        void BuildSearch(RectTransform roster)
         {
-            var rows = (cards.Count + 2) / 3;
+            var box = Box("Search", roster, RosterPanel.x, FindTop, SearchRight - RosterPanel.x, FindHeight);
+            const float middle = 268 - FindTop;
+            Art("Stroke", box, "ink_team_search", 14, middle - 30, 276, 60, 5, Slate);
+            Symbol("Lens", box, "ink_team_lens", 47, middle + 1, 52, BattleView.InkBone);
+            box.gameObject.AddComponent<Image>().color = Color.clear;
+            Search = box.gameObject.AddComponent<InputField>();
+            Search.transition = Selectable.Transition.None;
+            Search.placeholder = Line("Hint", box, "Search", 38, Dim, TextAnchor.MiddleLeft, 76, 240, middle + 2);
+            Search.textComponent = Line("Typed", box, "", 38, BattleView.InkBone, TextAnchor.MiddleLeft, 76, 230, middle + 2);
+            Search.textComponent.supportRichText = false;
+            Search.lineType = InputField.LineType.SingleLine;
+            Search.characterLimit = 20;
+            Search.shouldHideMobileInput = true;   // the words show in this box, not in a second one over the keyboard
+            Search.customCaretColor = true;
+            Search.caretColor = Gold;
+            Search.caretWidth = 4;
+            Search.selectionColor = new Color(Gold.r, Gold.g, Gold.b, 0.35f);
+            Search.onValueChanged.AddListener(words => { Filter.Query = words; Refilter(); });
+            var cross = Box("Clear search", roster, SearchRight - 72, FindTop, 72, FindHeight);
+            Symbol("Cross", cross, "ink_team_x", 40, middle, 22, BattleView.InkBone);
+            ClearSearch = Touch(cross, () => { Tapped?.Invoke(); Search.text = ""; });
+
+            var tags = Box("TAGS", roster, SearchRight, FindTop, RosterPanel.xMax - SearchRight, FindHeight);
+            tagsStroke = Art("Stroke", tags, "ink_team_tags", 6, middle - 31, 128, 62, 5, Slate);
+            TagsText = Lettered(Line("Words", tags, "TAGS", 38, BattleView.InkBone, TextAnchor.MiddleCenter, 10, 132, middle + 1), 0);
+            TagsButton = Touch(tags, () => OpenTags(true));
+            Shrinks(TagsButton);
+
+            ChipRow = Box("Chips", roster, RosterPanel.x, FindTop + FindHeight, RosterPanel.width - 12, ChipHeight);
+            ChipRow.gameObject.AddComponent<Image>().color = Color.clear;
+            ChipRow.gameObject.AddComponent<RectMask2D>();
+            chipBox = Box("All", ChipRow, 0, 0, 0, ChipHeight);
+            var swipe = ChipRow.gameObject.AddComponent<ScrollRect>();   // sideways, when they are longer than the panel
+            swipe.viewport = ChipRow;
+            swipe.content = chipBox;
+            swipe.vertical = false;
+            chipFade = Art("More chips", roster, "ink_team_fade", 0, 0, ChipHeight - 20, 60, 0, Color.clear);   // the fade on its side
+            chipFade.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            chipFade.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
+            chipFade.rectTransform.anchoredPosition = new Vector2(RosterPanel.xMax - 42, -(FindTop + FindHeight + ChipHeight / 2));
+            swipe.onValueChanged.AddListener(_ => ShowChipFade());
+
+            NoHero = Line("No hero", roster, "No hero found.", 38, BattleView.InkBone, TextAnchor.MiddleCenter, RosterPanel.x + 10, RosterPanel.xMax - 10, 491);
+            Line("Try", NoHero.transform, "Try another name or tag.", 36, Dim, TextAnchor.MiddleCenter, 0, RosterPanel.width - 20, 45 + 25);
+        }
+
+        // One chip: a chosen tag (gold edge, a tap takes it away) or a tag to add. The whole chip and half the gaps, 120 high, is its touch.
+        float MakeChip(RosterFilter.Tag tag, bool chosen, float x)
+        {
+            var box = Box(tag.Name, chipBox, x - 6, 0, 0, ChipHeight);
+            var stroke = Art("Stroke", box, chosen ? "ink_team_chip" : "ink_team_tags", 6, ChipHeight / 2 - 28, 100, 56, 4, Slate);
+            var words = Line("Words", box, chosen ? tag.Name : "+ " + tag.Name, 36, chosen ? Gold : BattleView.InkBone, TextAnchor.MiddleLeft, 26, 100, ChipHeight / 2 + 1);
+            var text = Mathf.Ceil(words.preferredWidth);
+            var width = text + (chosen ? 74 : 40);
+            words.rectTransform.sizeDelta = new Vector2(text + 1, words.rectTransform.sizeDelta.y);
+            stroke.rectTransform.sizeDelta = new Vector2(width + 8, stroke.rectTransform.sizeDelta.y);
+            box.sizeDelta = new Vector2(width + 12, ChipHeight);
+            if (chosen) Symbol("Cross", box, "ink_team_x", 6 + width - 27, ChipHeight / 2, 22, Gold);
+            chips.Add(new Chip { Tag = tag, Chosen = chosen, Rect = box, Words = words, Button = Touch(box, () => TapChip(tag)) });
+            return x + width + 12;
+        }
+
+        /// <summary>A chosen tag's chip takes it away; a suggested one adds it, and what you typed has done its work.</summary>
+        void TapChip(RosterFilter.Tag tag)
+        {
+            Tapped?.Invoke();
+            Filter.Toggle(tag);
+            if (Filter.Chosen.Contains(tag))
+            {
+                Search.SetTextWithoutNotify("");
+                Filter.Query = "";
+            }
+            Refilter();
+        }
+
+        /// <summary>The panel of tags, over everything but the roster, which shows at once what each tag leaves.</summary>
+        public void OpenTags(bool open)
+        {
+            if (open == TagsOpen) return;
+            Tapped?.Invoke();
+            ShowTags(open);
+        }
+
+        void ShowChipFade() => chipFade.enabled = chips.Count > 0 && chipBox.anchoredPosition.x + chipBox.sizeDelta.x > ChipRow.sizeDelta.x + 4;
+
+        void ShowTags(bool open)
+        {
+            Tags.Root.gameObject.SetActive(open);
+            if (open)
+            {
+                Tags.Root.SetAsLastSibling();
+                rosterGroup.transform.SetAsLastSibling();
+                Tags.Scroll.content.anchoredPosition = Vector2.zero;
+            }
+            rosterGroup.blocksRaycasts = !open;   // lit, but a tap there falls on the shade and closes the panel
+            TagsShown?.Invoke(open);
+        }
+
+        // Another search or other tags: the roster again from its top.
+        void Refilter()
+        {
+            chips.Clear();
+            BattleView.Clear(chipBox);
+            var x = 16f;
+            foreach (var tag in Filter.Suggestions) x = MakeChip(tag, false, x);
+            foreach (var tag in Filter.Chosen) x = MakeChip(tag, true, x);
+            chipBox.sizeDelta = new Vector2(Mathf.Max(x, ChipRow.sizeDelta.x), ChipHeight);
+            chipBox.anchoredPosition = Vector2.zero;
+            ChipRow.gameObject.SetActive(chips.Count > 0);
+            ShowChipFade();
+
+            var on = Filter.Chosen.Count > 0;
+            BattleView.SetKit(tagsStroke, on ? "ink_team_tags_on" : "ink_team_tags");
+            TagsText.text = on ? "TAGS " + Filter.Chosen.Count : "TAGS";
+            TagsText.color = on ? (Color)HeroFigure.Ink : BattleView.InkBone;
+            ClearSearch.gameObject.SetActive(Search.text != "");
+            foreach (var card in cards) card.Rect.gameObject.SetActive(Filter.Shows(data.Heroes[card.Hero]));
+            var shown = cards.Count(c => c.Rect.gameObject.activeSelf);
+            NoHero.gameObject.SetActive(shown == 0);
+            Tags.Redraw(shown);
+            SizeRoster(shown);
+        }
+
+        // As high as its heroes; it scrolls only when they don't all fit. The chips take its first 110 px.
+        void SizeRoster(int shown)
+        {
+            var place = 0;
+            foreach (var card in cards.Where(c => c.Rect.gameObject.activeSelf))
+            {
+                card.Rect.anchoredPosition = new Vector2(CellX + place % 3 * CellWidth, -CellY - place / 3 * CellHeight);
+                place++;
+            }
+            var top = chips.Count > 0 ? FindTop + FindHeight + ChipHeight : RosterArea.y;
+            SettingsPanel.Place(RosterBox, RosterArea.x, top, RosterArea.width, RosterArea.yMax - top);
+            var rows = (shown + 2) / 3;
             RosterContent.sizeDelta = new Vector2(RosterArea.width, CellY + rows * CellHeight - 10);
             RosterScroll.vertical = RosterContent.sizeDelta.y > RosterBox.sizeDelta.y;
             RosterScroll.StopMovement();
@@ -508,8 +677,12 @@ namespace HeroHQ.Screens
             Picker = picker;
             ClearLit();
             FirstRow = 0;
-            SizeRoster();
             Root.SetActive(true);
+            Filter.ClearTags();   // every visit starts with all your heroes
+            Filter.Query = "";
+            Search.SetTextWithoutNotify("");
+            ShowTags(false);
+            Refilter();
             Root.transform.SetAsLastSibling();
             if (cardRoot != null) cardRoot.SetAsLastSibling();   // the hold's sheet stays over team select
             Redraw();
@@ -518,11 +691,15 @@ namespace HeroHQ.Screens
         public void Hide()
         {
             if (Ghost != null) EndDrag();
+            if (Tags != null) ShowTags(false);
             if (Root != null) Root.SetActive(false);
         }
 
         void MakeCards(IReadOnlyList<string> roster)
         {
+            Filter = new RosterFilter(data);
+            if (Tags != null) UnityEngine.Object.DestroyImmediate(Tags.Root.gameObject);
+            Tags = new TagsPanel(Frame, Filter, () => { Tapped?.Invoke(); Refilter(); }, () => OpenTags(false));
             cards.Clear();
             BattleView.Clear(RosterContent);
             foreach (var id in roster)
@@ -583,10 +760,8 @@ namespace HeroHQ.Screens
         void DrawRoster()
         {
             RosterCount.text = Picker.Count + " / " + TeamPicker.TeamSize;
-            for (var i = 0; i < cards.Count; i++)
+            foreach (var card in cards)
             {
-                var card = cards[i];
-                card.Rect.anchoredPosition = new Vector2(CellX + i % 3 * CellWidth, -CellY - i / 3 * CellHeight);
                 card.Dimmed = Picker.IsPlaced(card.Hero);
                 var held = Picker.Held == card.Hero && !card.Dimmed;
                 foreach (var (part, colour) in card.Parts)

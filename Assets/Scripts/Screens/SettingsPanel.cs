@@ -79,9 +79,19 @@ namespace HeroHQ.Screens
             BuildPanel(canvas);
         }
 
+        Image gearIcon;
+
+        /// <summary>Under team select's panel of tags the gear is as dark as the rest, and no tap reaches it.</summary>
+        public void DimGear(bool dim)
+        {
+            Gear.GetComponent<CanvasGroup>().blocksRaycasts = !dim;
+            if (gearIcon != null) gearIcon.color = dim ? new Color32(74, 72, 68, 255) : BattleView.InkBone;
+        }
+
         void BuildGear(RectTransform topStrip)
         {
             Gear = BattleView.NewRect("Gear", topStrip);
+            Gear.gameObject.AddComponent<CanvasGroup>();
             Gear.anchorMin = Gear.anchorMax = new Vector2(1, 1);
             Gear.pivot = new Vector2(1, 1);
             Gear.sizeDelta = new Vector2(GearSize, GearSize);
@@ -100,7 +110,8 @@ namespace HeroHQ.Screens
                 // The torn ink plate (01 Vision *Ink look*); shrinks when pressed (Q2).
                 face.color = Color.clear;
                 BattleView.Inked("Plate", Gear, "ink_gear_plate");
-                BattleView.Panel("Icon", Gear, BattleView.InkBone, BattleView.Ui("ink_gear")).rectTransform.Inset(26);
+                gearIcon = BattleView.Panel("Icon", Gear, BattleView.InkBone, BattleView.Ui("ink_gear"));
+                gearIcon.rectTransform.Inset(26);
                 Gear.gameObject.AddComponent<PressShrink>();
             }
             else

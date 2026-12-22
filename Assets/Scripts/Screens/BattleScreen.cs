@@ -196,6 +196,7 @@ namespace HeroHQ.Screens
             TeamSelect.HoldEnded = EndHold;
             TeamSelect.Placed = () => SoundEffects?.Play(SoundData.PlaceHero);
             TeamSelect.Tapped = PlayTap;
+            TeamSelect.TagsShown = View.Settings.DimGear;
         }
 
         // ---- sound (01 Vision Sound and music; 03 Architecture 12) ---------------------------------------------------------
@@ -822,6 +823,7 @@ namespace HeroHQ.Screens
         public void GoBack()
         {
             if (SettingsOpen) Resume();
+            else if (TeamSelect.TagsOpen) TeamSelect.OpenTags(false);
             else if (CardOf != null) EndHold();
         }
 
