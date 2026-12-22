@@ -892,6 +892,31 @@ namespace HeroHQ.Tests
             }
         }
 
+        // B140: only an inked leader is cut off, behind the plate; the gold line stays off the plate's ragged edge.
+        [Test]
+        public void B140_AnInkedLeaderEndsBehindThePlate_AndTheGoldLineIsInsideIt()
+        {
+            foreach (var hero in Real().Heroes.Keys)
+            {
+                View.Show(new TeamPicker(Real()), Real());
+                View.TapRoster(hero);
+                View.TapSlot("F1");
+                Assert.AreEqual(BattleSceneBuilder.UiArt().Any(s => s.name == $"ink_{hero}_sheet"), View.LeaderCut.enabled, hero);
+                if (!View.LeaderHint.gameObject.activeSelf) continue;
+                var line = View.LeaderHint.rectTransform;
+                Assert.LessOrEqual(-line.anchoredPosition.y + View.LeaderHint.fontSize * 1.15f, TeamSelectView.WordsPlate.height - 16, hero + ": clear of the lower edge");
+            }
+        }
+
+        [Test]
+        public void B141_AListThatScrolls_HasRoomUnderItsLastRow_AndEightHeroesStillDontScroll()
+        {
+            Assert.IsFalse(View.RosterScroll.vertical);
+            Forty();
+            var last = View.Cards.Last().Rect;
+            Assert.GreaterOrEqual(View.RosterContent.sizeDelta.y - (last.sizeDelta.y - last.anchoredPosition.y), 14);
+        }
+
         [Test]
         public void ATapOnARow_LightsItsHeroes_UntilAnotherTap()
         {

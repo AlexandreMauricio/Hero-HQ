@@ -27,6 +27,8 @@ namespace HeroHQ.Screens
         public const float FrameWidth = 1920, FrameHeight = 1080;
         /// <summary>The leader spot, the plate with the leader's words and how wide its lines may be.</summary>
         public static readonly Rect Spot = new Rect(40, 152, 500, 664), WordsPlate = new Rect(40, 626, 500, 190);
+        /// <summary>An inked leader stands wide, past the plate's ragged end: drawn down to here, so no loose piece of a boot shows there (B140).</summary>
+        public const float InkedFoot = 660;
         public const float SkillX = 92, SkillWidth = 376;
         /// <summary>The ten squares: one's size, the first one's left edge, the steps, the rows' tops, the dark foot its name stands on.</summary>
         public const float SlotWidth = 158, SlotHeight = 256, SlotX = 548, SlotStep = 168, FrontTop = 222, BackTop = 548, Foot = 44;
@@ -34,6 +36,8 @@ namespace HeroHQ.Screens
         public const float Lift = 10, RemoveTouch = 120;
         /// <summary>The roster's panel, the part its heroes stand in, one hero's cell and the face in it.</summary>
         public static readonly Rect RosterPanel = new Rect(1412, 166, 440, 718), RosterArea = new Rect(1412, 310, 440, 564);
+        /// <summary>Free room under the last row of a list that scrolls, so the panel's torn edge never cuts it (B141).</summary>
+        public const float RowUnder = 24;
         public const float CellWidth = 138, CellHeight = 186, CellX = 7, CellY = 14, Ring = 102;
         /// <summary>The touch boxes of search and TAGS (their looks are 60 high in them), then the chips'.</summary>
         public const float FindTop = 170, FindHeight = 130, SearchRight = 1706, ChipHeight = 120;
@@ -127,6 +131,8 @@ namespace HeroHQ.Screens
         /// <summary>The leader spot: a drop target and a tap target (Q7).</summary>
         public RectTransform LeaderSpot { get; private set; }
         public Image LeaderFigure { get; private set; }
+        /// <summary>The window an inked leader is drawn in (<see cref="InkedFoot"/>).</summary>
+        public RectMask2D LeaderCut { get; private set; }
         public Text LeaderName { get; private set; }
         public RectTransform LeaderTag { get; private set; }
         public Text LeaderSkill { get; private set; }
@@ -338,7 +344,9 @@ namespace HeroHQ.Screens
         {
             paint = Art("Paint", Frame, "ink_team_paint", -400, 0, 1200, 864, 0, Color.clear);
             crest = Mark("Crest", Frame, "ink_team_crest", 276, 390);
-            LeaderFigure = BattleView.Panel("Leader", Frame, Color.white);
+            LeaderCut = Box("Leader cut", Frame, 0, 0, 1200, InkedFoot).gameObject.AddComponent<RectMask2D>();
+            LeaderCut.softness = new Vector2Int(0, 14);
+            LeaderFigure = BattleView.Panel("Leader", LeaderCut.transform, Color.white);
             LeaderSpot = Box("Leader spot", Frame, Spot);
             Touch(LeaderSpot, TapLeaderSpot);
         }
@@ -598,8 +606,9 @@ namespace HeroHQ.Screens
             var top = chips.Count > 0 ? FindTop + FindHeight + ChipHeight : RosterArea.y;
             SettingsPanel.Place(RosterBox, RosterArea.x, top, RosterArea.width, RosterArea.yMax - top);
             var rows = (shown + 2) / 3;
-            RosterContent.sizeDelta = new Vector2(RosterArea.width, CellY + rows * CellHeight - 10);
-            RosterScroll.vertical = RosterContent.sizeDelta.y > RosterBox.sizeDelta.y;
+            var high = CellY + rows * CellHeight - 10;
+            RosterScroll.vertical = high > RosterBox.sizeDelta.y;
+            RosterContent.sizeDelta = new Vector2(RosterArea.width, high + (RosterScroll.vertical ? RowUnder : 0));
             RosterScroll.StopMovement();
             RosterContent.anchoredPosition = Vector2.zero;
             ShowScroll();
@@ -868,7 +877,7 @@ namespace HeroHQ.Screens
                 lines = Wrap(LeaderSkill, SkillWidth);
             }
             var invite = def != null && !Picker.LeaderChosen && lines < 3;
-            float pitch = lines > 2 ? 38 : 40, first = (lines > 2 ? 703 : invite ? 708 : 722) - WordsPlate.y;
+            float pitch = lines > 2 ? 38 : 40, first = (lines > 2 ? 703 : invite ? 698 : 722) - WordsPlate.y;
             Pitch(LeaderSkill, pitch);
             SettingsPanel.Place(LeaderSkill.rectTransform, SkillX - WordsPlate.x, first - LeaderSkill.fontSize * 0.6f, LeaderSkill.rectTransform.sizeDelta.x, lines * pitch + 8);
             LeaderHint.gameObject.SetActive(invite);
@@ -882,6 +891,7 @@ namespace HeroHQ.Screens
             var picture = hero == null ? null : inked ?? FigureFor?.Invoke(hero);
             LeaderFigure.sprite = picture;
             LeaderFigure.enabled = picture != null;
+            LeaderCut.enabled = inked != null;
             if (picture == null) return;
             var body = Body(picture);   // the drawn part; the picture has empty edges
             var scale = Mathf.Min((inked != null ? 830 : 860) / body.height, (Spot.width - 4) / body.width);
