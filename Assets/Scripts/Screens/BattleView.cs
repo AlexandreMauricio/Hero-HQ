@@ -1757,7 +1757,7 @@ namespace HeroHQ.Screens
             if (Layers != null) foreach (var layer in new[] { Banner, Layers.Icons, Layers.Plates }) layer.gameObject.SetActive(false);
             BottomBand.gameObject.SetActive(false);   // B34: the rail hides, the field runs the full height (no black strip)
             var hero = ResultPanel.HeroPicture(outcome == Outcome.Won, leader);
-            if (hero == null) GroupForResult();
+            if (hero == null) GroupForResult(outcome == Outcome.Won);
             else foreach (var f in figures.Values) { f.Root.gameObject.SetActive(false); f.Ground.gameObject.SetActive(false); }   // the big hero stands for the team
             var faces = Fight?.Players.Select(h => (SmallFace(h.Hero), !h.KnockedOut)).ToList();
             Result.Show(outcome, turns, standing, of, onPlayAgain, hero, faces, rewards);
@@ -1765,7 +1765,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>Card 70 (UI Kit <i>Result screen</i>): each squad's x is pulled to this share of its width about its own middle, heroes this much bigger.</summary>
-        public const float ResultGroup = 0.72f, ResultGrow = 1.10f, ResultSpread = 128;
+        public const float ResultGroup = 0.72f, ResultGrow = 1.10f;
         /// <summary>B73/B75: every hero's half-width this far from the panel's rim and from the screen's edge.</summary>
         public const float ResultRimClear = 24, ResultEdgeClear = 24;
         /// <summary>A figure's half-width on screen, as a share of its height (the picture is 640/700 H wide; the body fills about 0.6 of it).</summary>
@@ -1773,16 +1773,15 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// Card 70's field on the result: only standing heroes show (the fallen go, B34); each squad is grouped towards its
-        /// own middle (0.72 of its width), 1.10x bigger, and pushed 128 px out from the centre (yours left, the rival right),
-        /// further if a hero would still touch the panel (≥ 24 px from its rim); if the squad then runs past the screen's
-        /// edge it is scaled down about the panel's side until it fits (B75). Feet stay on their rows. Works for any team and
+        /// own middle (0.72 of its width), 1.10x bigger, and stands in the middle of the room between the panel's rim and the
+        /// screen's edge (B136; yours left, the rival right), scaled down if that room is too narrow (B75). Feet stay on their rows. Works for any team and
         /// both screen widths, not only the still's. Moves the figures' boxes and ground rings (the plates are already away).
         /// </summary>
-        void GroupForResult()
+        void GroupForResult(bool won)
         {
             if (Fight == null) return;
             var half = ((RectTransform)Canvas.transform).rect.width / 2;
-            var rim = ResultPanel.PanelWidth / 2 + ResultRimClear;
+            var panel = ResultPanel.PanelX(won, half);
             foreach (var team in new[] { Fight.Players, Fight.Enemies })
             {
                 foreach (var h in team.Where(h => h.KnockedOut && figures.ContainsKey(h)))
@@ -1794,14 +1793,13 @@ namespace HeroHQ.Screens
                 if (up.Count == 0) continue;
                 var sign = up[0].Who.Side == Rules.Side.Player ? -1 : 1;
                 var mid = (up.Min(f => f.Rest.x) + up.Max(f => f.Rest.x)) / 2;
-                // distances from the centre, outward positive; each hero's inner and outer edge
-                var at = up.Select(f => (f, d: sign * (mid + (f.Rest.x - mid) * ResultGroup) + ResultSpread, w: ResultHalfWidth * f.Height * ResultGrow)).ToList();
-                var push = Mathf.Max(0, at.Max(a => rim - (a.d - a.w)));
-                var outer = at.Max(a => a.d + push + a.w);
-                var fit = outer > half - ResultEdgeClear ? (half - ResultEdgeClear - rim) / (outer - rim) : 1f;
+                float inner = sign * panel + ResultPanel.PanelWidth / 2 + ResultRimClear, outer = half - ResultEdgeClear;   // the room, outward from the centre
+                var at = up.Select(f => (f, d: sign * (f.Rest.x - mid) * ResultGroup, w: ResultHalfWidth * f.Height * ResultGrow)).ToList();
+                float near = at.Min(a => a.d - a.w), far = at.Max(a => a.d + a.w);
+                var fit = Mathf.Min(1, (outer - inner) / (far - near));
                 foreach (var (f, d, _) in at)
                 {
-                    var x = sign * (rim + (d + push - rim) * fit);
+                    var x = sign * ((inner + outer) / 2 + (d - (near + far) / 2) * fit);
                     var grow = ResultGrow * fit;
                     foreach (var part in new[] { f.Root, f.Ground })
                     {

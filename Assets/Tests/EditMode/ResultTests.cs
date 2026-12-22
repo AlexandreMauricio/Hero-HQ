@@ -174,6 +174,7 @@ namespace HeroHQ.Tests
             screen.Data = Real();
             screen.PlayerLeaderId = screen.EnemyLeaderId = leader;
             View.FitSafeArea(new Rect(0, 0, width, 1080), new Vector2(width, 1080));
+            View.Canvas.renderMode = RenderMode.WorldSpace;   // else Unity sets the size back to its own window, and 2340 is never tested
             ((RectTransform)View.Canvas.transform).sizeDelta = new Vector2(width, 1080);
             Canvas.ForceUpdateCanvases();
             Decide(fight, won ? Outcome.Won : Outcome.Lost);
@@ -204,7 +205,12 @@ namespace HeroHQ.Tests
                 Assert.IsTrue(won ? hero.xMax <= panel.xMin + 0.5f : hero.xMin >= panel.xMax - 0.5f, "beside the panel");
                 Assert.IsTrue(View.Figures.Values.All(f => !f.Root.gameObject.activeSelf), "the little ones are away");
             }
-            else Assert.AreEqual(width / 2f, panel.center.x, 0.5f, "in the middle");
+            else
+            {
+                var shift = (width == 1920 ? 140 : 200) * (won ? 1 : -1);   // away from the winners (B136), the word with it
+                Assert.AreEqual(width / 2f + shift, panel.center.x, 0.5f, "beside the winners");
+                Assert.AreEqual(panel.center.x, word.center.x, 0.5f, "the word over the panel");
+            }
 
             for (int i = 0; i < 2; i++)
             {
@@ -243,25 +249,31 @@ namespace HeroHQ.Tests
 
         // Card 70 / B73 / B75: on the result only standing heroes show, each clear of the panel's rim and inside the screen.
         [Test]
-        public void TheField_ShowsOnlyStandingHeroes_ClearOfThePanel_AndOnScreen([Values(1920, 2340)] int width)
+        public void TheField_ShowsOnlyStandingHeroes_ClearOfThePanel_InTheMiddleOfTheirRoom([Values(1920, 2340)] int width, [Values] bool won)
         {
             var canvas = (RectTransform)View.SafeArea.GetComponentInParent<Canvas>().transform;
             canvas.sizeDelta = new Vector2(width, 1080);
             var fight = AtP0();
-            fight.Enemies[0].KnockedOut = true;
-            Decide(fight, Outcome.Won);
+            foreach (var h in won ? fight.Enemies : fight.Players) h.KnockedOut = true;
+            Decide(fight, won ? Outcome.Won : Outcome.Lost);
             screen.ShowResult();
-            Assert.IsFalse(View.Figures[fight.Enemies[0]].Root.gameObject.activeSelf, "the fallen go");
+            Assert.IsTrue(View.Figures.All(p => p.Value.Root.gameObject.activeSelf != p.Key.KnockedOut), "the fallen go");
+            var sign = won ? -1 : 1;
+            float inner = ResultPanel.PanelWidth / 2 - Mathf.Abs(ResultPanel.PanelX(won, width / 2f)) + BattleView.ResultRimClear, outer = width / 2f - BattleView.ResultEdgeClear;
+            float near = 9999, far = -9999;
             foreach (var pair in View.Figures)
             {
                 if (pair.Key.KnockedOut) continue;
                 var f = pair.Value;
-                var x = Mathf.Abs(f.Root.anchoredPosition.x);
+                var x = sign * f.Root.anchoredPosition.x;
                 var w = BattleView.ResultHalfWidth * f.Height * f.Root.localScale.x;
-                Assert.GreaterOrEqual(x - w, ResultPanel.PanelWidth / 2 + BattleView.ResultRimClear - 0.01f, pair.Key.Hero.Name + ": clear of the panel");
-                Assert.LessOrEqual(x + w, width / 2f - BattleView.ResultEdgeClear + 0.01f, pair.Key.Hero.Name + ": on screen");
+                near = Mathf.Min(near, x - w);
+                far = Mathf.Max(far, x + w);
                 Assert.AreEqual(f.Rest.y, f.Root.anchoredPosition.y, 0.01f, "feet stay on their row");
             }
+            Assert.GreaterOrEqual(near, inner - 0.1f, "clear of the panel");
+            Assert.LessOrEqual(far, outer + 0.1f, "on screen");
+            Assert.AreEqual(inner + outer, near + far, 0.5f, "in the middle of the room beside the panel");
         }
 
         [Test]

@@ -12,7 +12,7 @@ namespace HeroHQ.Screens
     /// stroke of their side's paint, and the painted <b>VICTORY</b> or <b>DEFEAT</b> slams in (it starts big and faint and lands
     /// at its size in <see cref="SlamSeconds"/>). After <see cref="LetteringSeconds"/> the panel appears: fight length and
     /// heroes standing, your five faces (fallen ones greyed), on a Victory a row of reward tiles, and one gold <b>PLAY AGAIN</b>.
-    /// A leader without inked drawings leaves the winning team standing on the board, and the panel sits in the middle.
+    /// A leader without inked drawings leaves the winning team standing on the board, and the panel makes room for them (<see cref="PanelX"/>).
     /// The veil takes every tap, so before the panel and anywhere outside the button a tap does nothing (17.8: no tap-anywhere).
     ///
     /// It is a MonoBehaviour (a script Unity runs on an object each frame: see the Glossary) because something has to count
@@ -225,11 +225,17 @@ namespace HeroHQ.Screens
             Apply();
         }
 
-        // The word and the panel beside the big hero, or in the middle without one.
+        /// <summary>
+        /// How far the word and the panel stand from the screen's middle when the winners stand on the board (B136): away from
+        /// them, 140 px on a 1920 screen, 200 on a 2340 one, so team and panel share the width.
+        /// </summary>
+        public static float PanelX(bool won, float half) => (won ? 1 : -1) * Mathf.Clamp(140 + (half - 960) * 2 / 7, 140, 220);
+
+        // The word and the panel beside the big hero, or beside the winners on the board.
         void Arrange(Sprite hero, float top)
         {
             var half = ((RectTransform)transform).rect.width / 2;
-            var x = hero == null ? 0 : Won ? Mathf.Min(WonX, half - GearSide - 16 - Title.rectTransform.sizeDelta.x / 2) : LostX;
+            var x = hero == null ? PanelX(Won, half) : Won ? Mathf.Min(WonX, half - GearSide - 16 - Title.rectTransform.sizeDelta.x / 2) : LostX;
             Middle(Title.rectTransform, x, HeadlineY);
             Middle(Stroke.rectTransform, x + 20, HeadlineY + 10);
             BoxRect.anchoredPosition = new Vector2(x, -top);
