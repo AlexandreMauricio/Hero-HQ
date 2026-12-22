@@ -10,7 +10,7 @@ namespace HeroHQ.Tests
 {
     // Look pass D1d (03 Architecture 11.1; Hero HQ — UI Kit v2): every row of the art source's kit_manifest.md is in its
     // folder with its 9-slice border, PPU 200 and import settings; nothing the manifest lacks; none of the 12 old kit
-    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (100).
+    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (81).
     public class KitArtTests
     {
         const string Manifest = "../HeroHQ-ArtSource/ui/kit_manifest.md";
@@ -19,7 +19,7 @@ namespace HeroHQ.Tests
         static readonly string[] Shadowed = { "band", "btn_main", "btn_main_off", "btn_square", "card_empty", "header_tab", "panel",
                                               "plate", "plate_ready", "row_frame", "stat_tile", "tag_now" };
 
-        static readonly string[] Fine = { "header_tab", "v3_panel" };
+        static readonly string[] Fine = { "header_tab" };
 
         struct Row { public string Name, Folder; public Vector4 Border; }
 
@@ -40,12 +40,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has100Rows()
+        public void TheManifest_Has81Rows()
         {
             var rows = Rows();
-            Assert.AreEqual(37, rows.Count(r => r.Folder.EndsWith("Frames")));   // + the team-select fixes four (make_ts_fixes.py) + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py) + card 95's four, less btn_skill_ready (make_ult_button.py) + card 99's four slider pieces (make_sound_panel.py), less the twelve and the nine the ink look replaced (cards 119, 133)
-            Assert.AreEqual(23, rows.Count(r => r.Folder.EndsWith("Kit")));   // + B22's two discs + card 76's graded backing and ring
-            Assert.AreEqual(40, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols + card 76's three rewards + card 95's navy flame, less that flame (card 119) and the rewards (card 133)
+            Assert.AreEqual(31, rows.Count(r => r.Folder.EndsWith("Frames")));   // + the team-select fixes four (make_ts_fixes.py) + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py) + card 95's four, less btn_skill_ready (make_ult_button.py) + card 99's four slider pieces (make_sound_panel.py), less the twelve and the nine the ink look replaced (cards 119, 133), less the hero card's six (card 136)
+            Assert.AreEqual(20, rows.Count(r => r.Folder.EndsWith("Kit")));   // + B22's two discs + card 76's graded backing and ring, less the hero card's three frames (card 136)
+            Assert.AreEqual(30, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols + card 76's three rewards + card 95's navy flame, less that flame (card 119) and the rewards (card 133) and the hero card's ten coloured effects (card 136)
         }
 
         [Test]
@@ -66,8 +66,7 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(2048, importer.maxTextureSize, path);
                 var android = importer.GetPlatformTextureSettings("Android");
                 Assert.IsTrue(android.overridden, path);
-                // header_tab is stretched seven times its width: coarser blocks drew a dotted line along its edge (B105);
-                // v3_panel four times its height: they drew bands across the settings panel.
+                // header_tab is stretched seven times its width: coarser blocks drew a dotted line along its edge (B105).
                 Assert.AreEqual(row.Folder.EndsWith("Icons") || Fine.Contains(row.Name) ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6, android.format, path);
             }
         }
@@ -82,12 +81,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly100_FramesFirst()
+        public void TheBuildersList_HoldsExactly81_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt().Where(s => !s.name.StartsWith("ink_")).ToArray();
-            Assert.AreEqual(100, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four + card 76's five + card 95's four more + card 99's four, less card 119's thirteen and card 133's twelve)");
-            Assert.AreEqual(100, art.Select(s => s.name).Distinct().Count());
-            Assert.AreEqual("btn_main", art.Take(37).Single(s => s.name == "btn_main").name);
+            Assert.AreEqual(81, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four + card 76's five + card 95's four more + card 99's four, less card 119's thirteen card 133's twelve and card 136's nineteen)");
+            Assert.AreEqual(81, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual("btn_main", art.Take(31).Single(s => s.name == "btn_main").name);
         }
 
         // Card 119 (01 Vision *Ink look*): the inked battle pieces, saved by the art source's ink_look_v2/export_game.py.

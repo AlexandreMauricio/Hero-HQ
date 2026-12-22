@@ -130,10 +130,10 @@ namespace HeroHQ.Screens
         void Start()
         {
             Application.targetFrameRate = FramesPerSecond;
-            // Android's back button arrives as Escape: it does what the panel's cross does (card 133), and nothing without the panel.
+            // Android's back button arrives as Escape.
             // An action and not a look at the key each frame: that lost the first press, since the phone's keyboard only exists from then on.
             back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
-            back.performed += _ => Resume();
+            back.performed += _ => GoBack();
             back.Enable();
             var events = UnityEngine.EventSystems.EventSystem.current;
             if (events != null) events.pixelDragThreshold = DragThreshold(Screen.dpi);
@@ -281,7 +281,7 @@ namespace HeroHQ.Screens
         {
             // The phone turns between its two landscape sides, which moves the notch: keep the boxes clear of it.
             View?.FitSafeArea();
-            View?.ShowGearUnlessCutIn();
+            View?.ShowGearUnlessCovered();
             StepSound(Mathf.Min(Time.unscaledDeltaTime, 0.1f));   // the first frame after a pause would count the whole pause
         }
 
@@ -801,6 +801,13 @@ namespace HeroHQ.Screens
             if (!Choosing) return;
             var skill = fight.Options[(int)button].Skill;
             View.ShowInfo(BattleView.RailHintOf(skill), skill.Name);   // B4: the name leads the hint in gold
+        }
+
+        /// <summary>Android's back button: closes the settings panel as its cross does (card 133), else puts an open hero card away (card 136).</summary>
+        public void GoBack()
+        {
+            if (SettingsOpen) Resume();
+            else if (CardOf != null) EndHold();
         }
 
         /// <summary>The finger lifted: the card closes, the lights go out, and the info strip says what it said before.</summary>

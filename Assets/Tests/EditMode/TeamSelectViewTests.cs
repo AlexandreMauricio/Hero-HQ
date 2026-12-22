@@ -538,6 +538,19 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEquivalent(team.Placed, Picker.Placed, "nothing moved");
         }
 
+        // Android's back button (card 136): the card goes; pressed again with nothing open, team select stays as it is.
+        [Test]
+        public void TheBackButton_PutsAnOpenHeroCardAway()
+        {
+            screen.HoldTeamHero("ibis");
+            Assert.IsTrue(screen.View.Card.Visible);
+            screen.GoBack();
+            Assert.IsFalse(screen.View.Card.Visible);
+            Assert.IsNull(screen.CardOf);
+            screen.GoBack();
+            Assert.IsFalse(screen.SettingsOpen, "nothing to close");
+        }
+
         // ---- the synergy rows (Q4, Q6, Q12) ---------------------------------------------------------------------------------
 
         [Test]

@@ -353,7 +353,7 @@ namespace HeroHQ.Tests
             FakeCutout();
             var fight = AtP0();
             View.ShowCard(HeroCard.Of(fight.Data, fight.Players[0], true));
-            AssertCoversScreen(View.Card.Dim, "hero card");
+            AssertCoversScreen(View.Card.Shade, "hero card");
             Assert.IsTrue(View.Card.Root.transform.IsChildOf(View.SafeArea), "the card itself stays in the safe area");
         }
 

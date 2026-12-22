@@ -199,7 +199,7 @@ namespace HeroHQ.Screens
             Result = ResultPanel.Build(SafeArea);   // a plain child, no sorting of its own: the gear and panel (own Canvas) stay above it
             Result.CoverScreen(SafeArea.anchorMin, SafeArea.anchorMax);
             Card.Build(SafeArea);   // last, so it draws over everything in the safe area
-            CoverScreen(Card.Dim.rectTransform, SafeArea.anchorMin, SafeArea.anchorMax);
+            CoverScreen(Card.Shade.rectTransform, SafeArea.anchorMin, SafeArea.anchorMax);
             Settings.Build(TopStrip, Canvas.transform);   // P2b-05: both carry their own sorting, so they stay above a cut-in
         }
 
@@ -404,7 +404,7 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// Hero-card fast lane (OWNER 2026-11-20; <see cref="HeroFace"/>): a hero and the crop shape wanted to the hero's face
-        /// sprite, or null for the hero's letters. Set by BattleScreen; null = every hero shows letters. Used by the turn bar, the corner and the card.
+        /// sprite, or null for the hero's letters. Set by BattleScreen; null = every hero shows letters. Used by the turn bar, the corner and the result.
         /// </summary>
         public Func<HeroDef, HeroFace.Shape, Sprite> FaceFor;
 
@@ -1126,13 +1126,14 @@ namespace HeroHQ.Screens
         /// OWNER 2026-11-27 (S24 playtest finding P1; 02 GDD 17.8): the gear hides while a cut-in shows, so nothing sits
         /// on the ultimate's full screen; any tap skips a cut-in, so nothing needs the gear then. Called every frame by
         /// BattleScreen, so the gear comes back however the cut-in went (finished, skipped, Quit fight).
+        /// On a narrow screen it also hides while a hero card lies over its place (card 136).
         /// </summary>
-        public void ShowGearUnlessCutIn()
+        public void ShowGearUnlessCovered()
         {
             if (Settings.Gear == null) return;
             // A cut-in is the Canvas child named "Cut-in" (CutIn.Show); a finished or cleared one is unparented first (Mover.Remove).
-            bool cutInShowing = Canvas.transform.Find("Cut-in") != null;
-            if (Settings.Gear.gameObject.activeSelf == cutInShowing) Settings.Gear.gameObject.SetActive(!cutInShowing);
+            bool covered = Canvas.transform.Find("Cut-in") != null || (Card.Visible && Card.OverTheGear);
+            if (Settings.Gear.gameObject.activeSelf == covered) Settings.Gear.gameObject.SetActive(!covered);
         }
 
         /// <summary>
@@ -1671,34 +1672,13 @@ namespace HeroHQ.Screens
         /// <summary>The first two letters of a hero's name: the bar's picture of them (and the hero card's portrait, P2b-03b).</summary>
         public static string Initials(string name) => name.Substring(0, Math.Min(2, name.Length));
 
-        /// <summary>
-        /// The side's badge, centred <paramref name="at"/> from the top left corner of <paramref name="parent"/>: a circle for
-        /// yours, a square turned 45 degrees for the rival. Shared by the turn bar's entries and the hero card.
-        /// </summary>
-        internal static Image SideBadge(Transform parent, bool mine, float size, Vector2 at)
-        {
-            var badge = Panel("Badge", parent, Blue);
-            badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = new Vector2(0, 1);
-            badge.rectTransform.sizeDelta = new Vector2(size, size);
-            badge.rectTransform.anchoredPosition = at;
-            SetSideBadge(badge, mine);
-            return badge;
-        }
-
-        /// <summary>Turns a badge into yours (blue circle) or the rival's (red diamond).</summary>
-        internal static void SetSideBadge(Image badge, bool mine)
-        {
-            badge.color = mine ? Blue : Red;
-            badge.sprite = mine ? Rounded : null;
-            badge.rectTransform.localRotation = mine ? Quaternion.identity : Quaternion.Euler(0, 0, 45);
-        }
-
         // ---- holds: what a hold shows (P2b-03) -------------------------------------------------------------------------
 
         /// <summary>Opens the hero card with this content.</summary>
         public void ShowCard(HeroCard card)
         {
-            Card.Show(card, FaceOf(card.Hero, HeroFace.Shape.Tall));
+            Card.Show(card, ArtFor?.Invoke(card.Hero.Id)?.Sprite);
+            ShowGearUnlessCovered();
             ShowPromptWords(false);
         }
 
@@ -1728,7 +1708,7 @@ namespace HeroHQ.Screens
         /// <summary>The card closes and every hold light goes out.</summary>
         public void HideHold()
         {
-            Card.Hide();
+            Card.Hide();   // the gear comes back with the next frame (ShowGearUnlessCovered)
             ShowPromptWords(true);
             ShowSpot(null);
         }
@@ -1827,7 +1807,7 @@ namespace HeroHQ.Screens
             SafeArea.anchorMax = new Vector2(safe.xMax / screen.x, safe.yMax / screen.y);
             SafeArea.offsetMin = SafeArea.offsetMax = Vector2.zero;
             if (Result != null) Result.CoverScreen(SafeArea.anchorMin, SafeArea.anchorMax);
-            if (Card.Dim != null) CoverScreen(Card.Dim.rectTransform, SafeArea.anchorMin, SafeArea.anchorMax);
+            if (Card.Shade != null) CoverScreen(Card.Shade.rectTransform, SafeArea.anchorMin, SafeArea.anchorMax);
         }
 
         /// <summary>

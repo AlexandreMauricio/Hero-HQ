@@ -42,7 +42,6 @@ namespace HeroHQ.Tests
 
         static Fight RealFight() => Fight.Create(Real(), Real().Teams["greek_strike"], Real().Teams["enemy_crew"], 1);
 
-        static Fighter Kal(Fight f) => f.Players.Concat(f.Enemies).First(h => h.Hero.Id == "kal");
         static Fighter NotKal(Fight f) => f.Players.Concat(f.Enemies).First(h => h.Hero.Id != "kal");
 
         // ---- the crop: one place, the eight portraits (D1c) --------------------------------------------------------------
@@ -57,15 +56,12 @@ namespace HeroHQ.Tests
                 Assert.LessOrEqual(HeroFace.PictureHeight, picture.rect.height, picture.name);
             }
             var whole = new RectInt(0, 0, HeroFace.PictureWidth, HeroFace.PictureHeight);
-            foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Tall, HeroFace.Shape.Roster })
+            foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Roster })
             {
                 var box = HeroFace.Boxes.Of(shape);
                 Assert.IsTrue(whole.Contains(box.min) && box.xMax <= whole.xMax && box.yMax <= whole.yMax, $"{shape} inside the picture");
             }
             Assert.AreEqual(HeroFace.Boxes.Square.width, HeroFace.Boxes.Square.height);
-            var tall = HeroFace.Boxes.Tall;
-            Assert.LessOrEqual((float)tall.width / tall.height, (HeroCardView.PortraitWidth - 20) / (HeroCardView.PortraitHeight - 20),
-                               "v3: the tall face fills the card's portrait slot across and is clipped below, never leaving a gap");
         }
 
         [Test]
@@ -75,7 +71,7 @@ namespace HeroHQ.Tests
             foreach (var hero in Real().Heroes.Values)
             {
                 var picture = screen.portraitArt.Single(p => p.name == hero.Id);
-                foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Tall, HeroFace.Shape.Roster })
+                foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Roster })
                 {
                     var face = screen.FaceOf(hero, shape);
                     Assert.IsNotNull(face, $"{hero.Id} {shape}");
@@ -97,34 +93,6 @@ namespace HeroHQ.Tests
         }
 
         // ---- where faces are drawn, each inside its mask (the inset rule) -----------------------------------------------
-
-        [Test]
-        public void EveryCard_ShowsItsHerosTallCrop_InsideTheMask()
-        {
-            var fight = RealFight();
-            foreach (var who in fight.Players.Concat(fight.Enemies))
-            {
-                View.ShowCard(HeroCard.Of(Real(), who, false));
-                Assert.IsTrue(View.Card.PortraitFace.gameObject.activeSelf, who.Hero.Id);
-                Assert.AreSame(screen.FaceOf(who.Hero, HeroFace.Shape.Tall), View.Card.PortraitFace.sprite);
-                Assert.IsFalse(View.Card.PortraitLetters.gameObject.activeSelf);
-                Assert.IsNotNull(View.Card.SideBadge, "the side badge stays");
-                Canvas.ForceUpdateCanvases();
-                // v3: the tall face fills the slot across, top-aligned; its lower part runs below and the RectMask2D clips it.
-                var face = View.Card.PortraitFace.rectTransform;
-                var mask = face.GetComponentInParent<UnityEngine.UI.RectMask2D>(true).rectTransform;
-                Assert.AreEqual(mask.rect.width, face.rect.width, 0.01f, who.Hero.Id);
-                Assert.AreEqual(0f, face.anchoredPosition.y, 0.01f, who.Hero.Id + ": top-aligned");
-                Assert.GreaterOrEqual(face.rect.height, mask.rect.height - 0.01f, who.Hero.Id + ": no gap below");
-            }
-        }
-
-        [Test]
-        public void ThePortraitFace_TakesNoTaps()
-        {
-            View.ShowCard(HeroCard.Of(Real(), Kal(RealFight()), false));
-            Assert.IsFalse(View.Card.PortraitFace.raycastTarget);
-        }
 
         [Test]
         public void TheTurnBar_ShowsEveryHerosFace_InsideTheMask()
@@ -186,7 +154,7 @@ namespace HeroHQ.Tests
                 View.ShowCard(HeroCard.Of(Real(), fight.Players[0], leader));
                 Assert.AreEqual(5, View.Card.Rows.Count, "leader " + leader);
                 Assert.AreEqual(leader, View.Card.LeaderTag.activeSelf);
-                Assert.AreEqual("LEADER SKILL", View.Card.Rows.Last().Label.text);   // v3 tab; "WHEN LEADING" sits under it on a hero who is not leading
+                Assert.AreEqual(leader ? "LEADER SKILL" : "LEADER SKILL · WHEN LEADING", View.Card.Rows.Last().Label.text);
                 foreach (var row in View.Card.Rows)
                     Assert.IsTrue(row.Label.rectTransform.rect.height >= HeroCardView.HeightAt(row.Label, row.Label.fontSize) - 0.5f,
                                   row.Label.text + ": the label's lines fit their row");

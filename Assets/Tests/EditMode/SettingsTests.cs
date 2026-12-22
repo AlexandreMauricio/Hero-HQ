@@ -124,27 +124,27 @@ namespace HeroHQ.Tests
             var gear = screen.View.Settings.Gear.gameObject;
             var fight = RealFight();
             var playback = new Playback(fight);
-            screen.View.ShowGearUnlessCutIn();
+            screen.View.ShowGearUnlessCovered();
             Assert.IsTrue(gear.activeSelf, "no cut-in: the gear shows");
 
             screen.Show(fight, playback, UltimateUsed(Find(fight.Players, "kal")), out var full);
-            screen.View.ShowGearUnlessCutIn();
+            screen.View.ShowGearUnlessCovered();
             Assert.IsFalse(gear.activeSelf, "a cut-in is playing");
             full.Step(CutInTiming.FullSeconds + 1);
-            screen.View.ShowGearUnlessCutIn();
+            screen.View.ShowGearUnlessCovered();
             Assert.IsTrue(gear.activeSelf, "the cut-in finished");
 
             screen.Show(fight, playback, UltimateUsed(Find(fight.Players, "kal")), out var skipped);
-            screen.View.ShowGearUnlessCutIn();
+            screen.View.ShowGearUnlessCovered();
             Assert.IsFalse(gear.activeSelf, "the short one is playing");
             skipped.Tap();
             skipped.Step(1);
-            screen.View.ShowGearUnlessCutIn();
+            screen.View.ShowGearUnlessCovered();
             Assert.IsTrue(gear.activeSelf, "the cut-in was skipped");
 
             screen.Show(fight, playback, UltimateUsed(Find(fight.Players, "strix")), out _);
             screen.View.ClearShow();
-            screen.View.ShowGearUnlessCutIn();
+            screen.View.ShowGearUnlessCovered();
             Assert.IsTrue(gear.activeSelf, "Quit fight took the cut-in away");
         }
 
