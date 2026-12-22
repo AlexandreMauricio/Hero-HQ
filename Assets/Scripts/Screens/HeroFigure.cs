@@ -149,8 +149,8 @@ namespace HeroHQ.Screens
             Root = Part(who.Hero.Name, layers.Bodies, feet);
             Root.pivot = new Vector2(0.5f, 0);
             Root.sizeDelta = new Vector2(BodyShare * Height, Height);
-            // B41: each body its own nested canvas, so the bodies draw strictly in their order (acting last); in one canvas
-            // Unity's UI batching drew a nearer body over the acting one even with the acting body last.
+            // B41: each body its own nested canvas, so the bodies draw strictly in their order; in one canvas
+            // Unity's UI batching mixed them up.
             Root.gameObject.AddComponent<Canvas>();
 
             // The lights round the figure, behind it, so they show as outlines (17.5, 17.7, 17.4). On a placeholder they are

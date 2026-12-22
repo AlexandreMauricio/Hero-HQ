@@ -827,37 +827,20 @@ namespace HeroHQ.Tests
             Away("at the result");
         }
 
-        // B29 option 2 (OWNER 2026-12-10): the acting hero's body in front of every other body; the rest far to near; plates stay above all.
+        // B137 (OWNER 2026-12-22): while a hero waits for a choice nothing moves to the front; plates stay above every body.
         [Test]
-        public void TheActingHerosFigure_IsDrawnInFront_TheRestFarToNear()
-        {
-            var fight = AtP0();
-            foreach (var acting in new[] { fight.Players[0], fight.Enemies[0] })
-            {
-                View.ShowActing(acting);
-                var bodies = View.Figures.Values.OrderBy(f => f.Root.GetSiblingIndex()).ToList();
-                Assert.IsTrue(bodies.SkipWhile(f => f.Who != acting).Skip(1).All(f => f.Who.Side != acting.Side), "no teammate over the acting hero");
-                bodies.Remove(View.Figures[acting]);
-                for (int i = 1; i < bodies.Count; i++)
-                    Assert.GreaterOrEqual(bodies[i - 1].Rest.y, bodies[i].Rest.y, "the others far to near");
-                Assert.AreSame(View.Figures[acting].Root.parent, bodies[0].Root.parent);
-                Assert.Greater(View.Figures[acting].PlateRoot.parent.GetSiblingIndex(), View.Figures[acting].Root.parent.GetSiblingIndex(), "plates above figures");
-                // B41: in one canvas Unity's batching drew a nearer body over the acting one; a nested canvas per body
-                // (no sorting override) makes the bodies draw in exactly this order.
-                foreach (var body in bodies)
-                    Assert.IsFalse(body.Root.GetComponent<Canvas>().overrideSorting, "each body its own canvas, in the hierarchy's order");
-            }
-        }
-
-        // B54 (QA 2026-12-14): while your hero waits for a skill choice its body is still the last drawn.
-        [Test]
-        public void B54_WhileChoosing_TheActingBodyIsLast()
+        public void WhileChoosing_TheBodiesStayFarToNear_EachOnItsOwnCanvas()
         {
             var fight = AtP0();
             View.ShowActing(fight.Acting);
             screen.BeginYourTurn(fight);
             var bodies = View.Figures.Values.OrderBy(f => f.Root.GetSiblingIndex()).ToList();
-            Assert.AreSame(View.Figures[fight.Acting], bodies.Last(), "the acting hero last while choosing");
+            CollectionAssert.AreEqual(bodies.OrderByDescending(f => f.Rest.y), bodies);
+            Assert.Greater(bodies[0].PlateRoot.parent.GetSiblingIndex(), bodies[0].Root.parent.GetSiblingIndex(), "plates above figures");
+            // B41: in one canvas Unity's batching mixed the bodies up; a nested canvas per body (no sorting override) makes
+            // them draw in exactly this order.
+            foreach (var body in bodies)
+                Assert.IsFalse(body.Root.GetComponent<Canvas>().overrideSorting, "each body its own canvas, in the hierarchy's order");
         }
 
         [Test]

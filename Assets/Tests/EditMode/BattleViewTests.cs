@@ -519,30 +519,25 @@ namespace HeroHQ.Tests
 
         const string Front = "F1 F2 F3 F4 F5", FrontTurned = "F5 F4 F3 F2 F1", Back = "B5 B4 B3 B2 B1", Mixed = "F2 B2 F4 B4 F5";
 
+        // B137 (OWNER 2026-12-22): standing still, everyone is drawn far to near, whoever acts, with their floor; who acts still shows:
+        // the gold pointer, the Health bar and the icons lie over every body.
         [Test]
-        public void B127_AnActingHero_IsOverTheirTeammates_ButNeverOverANearerHeroOfTheOtherSide([Values(1920, 2340)] int width,
+        public void B137_AnActingHero_KeepsTheirPlace_FarToNear_AndTheirPointerIsOverEveryBody([Values(1920, 2340)] int width,
             [Values(Front, FrontTurned, Back, Mixed)] string yours, [Values(Front, FrontTurned, Back, Mixed)] string theirs)
         {
-            var fight = Crowd(width, yours, theirs);
+            Crowd(width, yours, theirs);
             foreach (var acting in view.Figures.Keys)
             {
                 view.ShowActing(acting);
+                var bodies = view.Figures.Values.OrderBy(f => f.Root.GetSiblingIndex()).ToList();
+                CollectionAssert.AreEqual(bodies.OrderByDescending(f => f.Rest.y), bodies, $"{acting.Side} {acting.Square} acting");
                 var actor = view.Figures[acting];
-                int At(HeroFigure f) => f.Root.GetSiblingIndex();
-                foreach (var other in view.Figures.Values.Where(f => f != actor))
-                {
-                    var what = $"{acting.Side} {acting.Square} acting, {other.Who.Side} {other.Who.Square}";
-                    var nearer = other.Rest.y < actor.Rest.y;
-                    if (!nearer) Assert.Greater(At(actor), At(other), what + ": over everyone farther");
-                    else if (other.Who.Side == acting.Side)
-                    {
-                        // The next square of the line is where a teammate's body really crosses the actor's.
-                        if (acting.Square[0] == other.Who.Square[0] && Mathf.Abs(acting.Square[1] - other.Who.Square[1]) == 1)
-                            Assert.Greater(At(actor), At(other), what + ": over the next teammate (B29)");
-                    }
-                    else if (Mathf.Abs(other.Rest.x - actor.Stands.x) < HeroFigure.BodyShare / 2 * (actor.Height + other.Height))
-                        Assert.Less(At(actor), At(other), what + ": under the nearer hero");
-                }
+                Assert.AreEqual(acting.Side == Side.Player, actor.ActingFloor.activeSelf, "a gold floor on your turns");
+                Assert.IsTrue(actor.ActingFloor.transform.IsChildOf(actor.Ground), "on the floors' layer");
+                CollectionAssert.AreEqual(bodies, view.Figures.Values.OrderBy(f => f.Ground.GetSiblingIndex()), "the floors in the same order");
+                Assert.Less(actor.Ground.parent.GetSiblingIndex(), actor.Root.parent.GetSiblingIndex(), "every floor under every body");
+                var layer = actor.Root.parent.GetSiblingIndex();
+                foreach (var over in new[] { actor.PlateRoot, actor.IconRoot }) Assert.Greater(over.parent.GetSiblingIndex(), layer, over.name);
             }
         }
 

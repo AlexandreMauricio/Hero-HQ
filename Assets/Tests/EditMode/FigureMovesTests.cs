@@ -254,9 +254,10 @@ namespace HeroHQ.Tests
             var f = Of(side);
             screen.View.ShowActing(f.Who);
             int Layer(HeroFigure x) => x.Root.GetSiblingIndex();
+            var home = screen.View.Figures.Values.Count(x => x.Rest.y > f.Rest.y);
             foreach (var foe in screen.View.Figures.Values.Where(x => x.Who.Side != side))
             {
-                Assert.AreEqual(screen.View.Figures.Count - 1, Layer(f), "at home the acting hero is in front (B29)");
+                Assert.AreEqual(home, Layer(f), "at home far to near, acting or not (B137)");
                 f.Attack(foe, special: false, lands: true, Vector2.zero);
                 for (var t = 0f; t < 1; t += 0.01f)
                 {
@@ -268,7 +269,7 @@ namespace HeroHQ.Tests
                         Assert.Less(Layer(f), Layer(other), $"{foe.Who.Square}: behind {other.Who.Side} {other.Who.Square}, who stands nearer");
                 }
             }
-            Assert.AreEqual(screen.View.Figures.Count - 1, Layer(f), "home again");
+            Assert.AreEqual(home, Layer(f), "home again");
         }
 
         [Test]

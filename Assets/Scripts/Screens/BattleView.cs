@@ -269,11 +269,11 @@ namespace HeroHQ.Screens
                     var figure = new HeroFigure(hero, Layers, feet, scale, size, ArtFor?.Invoke(hero.Hero.Id));
                     figure.ShowShield(Targeting.Covered(fight, hero));
                     figure.Gap = gap;
-                    figure.Travelled = () => OrderFigures(actingNow);
+                    figure.Travelled = OrderFigures;
                     figures[hero] = figure;
                 }
             }
-            OrderFigures(null);
+            OrderFigures();
             OrderPlates();
             HideButtons(slide: false);   // a new fight starts with the buttons away, mid-slide or not
             ShowActing(null);
@@ -288,33 +288,14 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// Figures far to near (higher feet first), the acting hero in front of its teammates (B29 option 2, OWNER 2026-12-10) but
-        /// behind every nearer hero of the other side its body meets (B127). A drawing away from its square goes by where its feet
-        /// are, in front of the hero it strikes and behind anyone nearer (B125). Plates stay on a layer above every figure, so no
-        /// Health bar is ever covered.
+        /// Figures, and the floors on the layer under them, far to near (higher feet first), whoever is acting (B137, OWNER 2026-12-22). A drawing away from
+        /// its square goes by where its feet are, in front of the hero it strikes and behind anyone nearer (B125). Plates stay on a
+        /// layer above every figure, so no Health bar is ever covered.
         /// </summary>
-        void OrderFigures(Fighter acting)
+        void OrderFigures()
         {
             var order = figures.Values.OrderByDescending(f => f.AwayAt ?? f.Rest.y).ThenBy(f => f.AwayAt != null).ToList();
-            if (acting != null && figures.TryGetValue(acting, out var actor) && actor.AwayAt == null)
-            {
-                var own = order.IndexOf(actor);
-                order.RemoveAt(own);
-                var nearer = order.FindIndex(own, f => f.Who.Side != acting.Side && !f.KnockedOut && BodyRoom(actor, true).Overlaps(BodyRoom(f, false)));
-                order.Insert(nearer < 0 ? order.Count : nearer, actor);
-            }
-            for (int i = 0; i < order.Count; i++) order[i].Root.SetSiblingIndex(i);
-        }
-
-        /// <summary>Half the width of a hero's drawing, arms and coat included, in shares of its height.</summary>
-        const float BodyReach = 0.3f;
-
-        // Where a figure's drawing is on the field; an acting one also needs its lunge toward the middle.
-        static Rect BodyRoom(HeroFigure f, bool lunges)
-        {
-            float half = BodyReach * f.Height, lunge = lunges ? FigureMotion.Tune.LungePixels : 0;
-            var mine = f.Who.Side == Side.Player;
-            return Rect.MinMaxRect(f.Stands.x - half - (mine ? 0 : lunge), f.Stands.y, f.Stands.x + half + (mine ? lunge : 0), f.Stands.y + f.Height);
+            for (int i = 0; i < order.Count; i++) { order[i].Ground.SetSiblingIndex(i); order[i].Root.SetSiblingIndex(i); }
         }
 
         /// <summary>
@@ -512,8 +493,6 @@ namespace HeroHQ.Screens
         {
             foreach (var pair in figures) pair.Value.ShowActing(pair.Key == acting);
             actingNow = acting;
-            OrderFigures(acting);
-            OrderPlates();
             ShowRailState();
         }
 
