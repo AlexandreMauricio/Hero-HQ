@@ -854,6 +854,44 @@ namespace HeroHQ.Tests
             Assert.IsFalse(View.LaterRows.gameObject.activeSelf);
         }
 
+        // B139: as Unity sends a finger: what lies under it, who gets the press and who the drag. The columns lay over the swipe's area.
+        [Test]
+        public void B139_AFingerSwipedOverAColumn_MovesThem_AndLightsNothing()
+        {
+            PlaceGreekStrike();
+            var canvas = View.Root.GetComponentInParent<Canvas>();
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.transform.SetParent(root.transform);
+            camera.targetTexture = new RenderTexture(1920, 1080, 24);
+            canvas.GetComponent<CanvasScaler>().enabled = false;
+            canvas.scaleFactor = 1;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = camera;
+            Canvas.ForceUpdateCanvases();
+            camera.Render();
+            for (var column = 0; column < TeamSelectView.ColumnsShown; column++)
+            {
+                View.ShowRowsFrom(0);
+                Vector2 from = camera.WorldToScreenPoint(View.Rows[column].Rect.TransformPoint(View.Rows[column].Rect.rect.center));
+                var finger = new PointerEventData(null) { position = from, pressPosition = from };
+                var hits = new List<RaycastResult>();
+                canvas.GetComponent<GraphicRaycaster>().Raycast(finger, hits);
+                var under = hits.OrderByDescending(h => h.depth).First().gameObject;
+                var pressed = ExecuteEvents.ExecuteHierarchy(under, finger, ExecuteEvents.pointerDownHandler);
+                var dragged = ExecuteEvents.GetEventHandler<IDragHandler>(under);
+                Assert.AreSame(View.Rows[column].Rect.gameObject, pressed, "a tap is still the column's");
+                Assert.IsNotNull(dragged, "nobody gets the swipe");
+                Assert.AreNotSame(pressed, dragged, "so Unity drops the tap when the swipe starts");
+                finger.position = from + new Vector2(-50, 0);
+                ExecuteEvents.Execute(dragged, finger, ExecuteEvents.beginDragHandler);
+                finger.position = from + new Vector2(-250, 0);
+                ExecuteEvents.Execute(dragged, finger, ExecuteEvents.dragHandler);
+                ExecuteEvents.Execute(dragged, finger, ExecuteEvents.endDragHandler);
+                Assert.AreEqual(1, View.FirstRow, $"column {column}");
+                Assert.AreEqual(-1, View.LitRow);
+            }
+        }
+
         [Test]
         public void ATapOnARow_LightsItsHeroes_UntilAnotherTap()
         {

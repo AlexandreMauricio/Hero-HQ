@@ -618,6 +618,7 @@ namespace HeroHQ.Screens
 
         void BuildSynergies()
         {
+            // The columns stand in the swipe's area: a finger that goes down on one and moves reaches the swipe, not the column's tap (B139).
             var area = Box("Team synergies", Frame, ColumnX - 8, 856, 1210, FrameHeight - 856);
             area.gameObject.AddComponent<Image>().color = Color.clear;
             SynergySwipe = area.gameObject.AddComponent<Drag>();
@@ -631,7 +632,7 @@ namespace HeroHQ.Screens
             Label(Frame, ColumnX, 862, 330, "TEAM SYNERGIES");
             SynergyHint = Line("Synergy hint", Frame, "", 34, Dim, TextAnchor.MiddleLeft, 450, 1060, 887);
             NoSynergies = Line("Nothing yet", Frame, "Place heroes to see bonuses.", 42, Dim, TextAnchor.MiddleLeft, 100, 1240, 986);
-            columns = Box("Columns", Frame, ColumnX, ColumnTop, 3 * ColumnStep + FirstWider, ColumnHeight);
+            columns = Box("Columns", area, 8, ColumnTop - 856, 3 * ColumnStep + FirstWider, ColumnHeight);
             EarlierRows = Arrow("Earlier", 1060, 140, 100, false, -1);
             LaterRows = Arrow("Later", 1200, 100, 40, true, 1);
         }
