@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts the APK from tools/build-android.sh on the phone plugged in by USB (or BlueStacks, if no phone is), with adb from Unity's own Android SDK
 # (03 Architecture 9.4, P3-01). The phone needs USB debugging on and this PC allowed (03 Architecture 9.9).
-# -r replaces the copy already on the phone and keeps its saved settings. Then tap HeroHQ on the phone.
+# -r replaces the copy already on the phone and keeps its saved settings. Then tap Pactbreakers on the phone.
 # Usage: tools/install-android.sh            (both connected: ANDROID_SERIAL=127.0.0.1:5555 picks BlueStacks)
 set -u
 cd "$(dirname "$0")/.."
@@ -36,4 +36,4 @@ if [ "$READY" -gt 1 ] && [ -z "${ANDROID_SERIAL:-}" ]; then
   exit 1
 fi
 "$ADB" install -r "$APK" || { echo "Install failed (see the line above)."; exit 1; }
-echo "Installed. Tap HeroHQ on the phone (or in BlueStacks)."
+echo "Installed. Tap Pactbreakers on the phone (or in BlueStacks)."

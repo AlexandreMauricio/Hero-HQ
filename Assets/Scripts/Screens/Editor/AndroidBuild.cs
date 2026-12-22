@@ -18,6 +18,8 @@ namespace HeroHQ.Screens.Editor
         public const string OutputFolder = "Builds/Android";
         public const string ApkName = "HeroHQ.apk";
         public const string PackageName = "com.herohq.game";
+        /// <summary>The name under the icon (OWNER 2026-12-22). The project's product name stays HeroHQ: Windows keeps the PC game's saved settings under it.</summary>
+        public const string AppName = "Pactbreakers";
         public const string DebugStartDefine = "HEROHQ_DEBUG_START";
 
         [MenuItem("Hero HQ/Build for Android")]
@@ -54,7 +56,11 @@ namespace HeroHQ.Screens.Editor
             // in. Never for a release: a normal build leaves the define out, so none of that code is in it.
             if (System.Environment.GetEnvironmentVariable("HEROHQ_DEBUG_START_BUILD") == "1")
                 options.extraScriptingDefines = new[] { DebugStartDefine };
-            BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
+            var projectName = PlayerSettings.productName;
+            PlayerSettings.productName = AppName;
+            BuildSummary summary;
+            try { summary = BuildPipeline.BuildPlayer(options).summary; }
+            finally { PlayerSettings.productName = projectName; }
             if (summary.result != BuildResult.Succeeded)
                 throw new System.Exception("AndroidBuild failed: " + summary.result + ", " + summary.totalErrors + " error(s).");
             // The APK file's own size; summary.totalSize counts the content before it is packed (hundreds of MB).
