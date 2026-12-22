@@ -74,6 +74,25 @@ namespace HeroHQ.Screens
             BuildPanel(canvas);
         }
 
+        RectTransform inkGear, kitGear;
+
+        RectTransform GearLook(string name)
+        {
+            var look = BattleView.NewRect(name, Gear);
+            look.anchorMin = Vector2.zero;
+            look.anchorMax = Vector2.one;
+            look.sizeDelta = Vector2.zero;
+            return look;
+        }
+
+        /// <summary>The ink gear in a fight, the kit's on team select, which keeps the kit's look.</summary>
+        public void ShowGearLook(bool inFight)
+        {
+            if (inkGear == null) return;   // built without the pictures
+            inkGear.gameObject.SetActive(inFight);
+            kitGear.gameObject.SetActive(!inFight);
+        }
+
         void BuildGear(RectTransform topStrip)
         {
             Gear = BattleView.NewRect("Gear", topStrip);
@@ -92,10 +111,15 @@ namespace HeroHQ.Screens
             button.onClick.AddListener(() => GearTapped?.Invoke());
             if (BattleView.Ui("ink_gear_plate") != null)
             {
-                // The torn ink plate with the gear on it (01 Vision *Ink look*); shrinks when pressed (Q2).
+                // In a fight the torn ink plate (01 Vision *Ink look*), on team select the square kit button; shrinks when pressed (Q2).
                 face.color = Color.clear;
-                BattleView.Inked("Plate", Gear, "ink_gear_plate");
-                BattleView.Panel("Icon", Gear, BattleView.InkBone, BattleView.Ui("ink_gear")).rectTransform.Inset(26);
+                inkGear = GearLook("Ink look");
+                BattleView.Inked("Plate", inkGear, "ink_gear_plate");
+                BattleView.Panel("Icon", inkGear, BattleView.InkBone, BattleView.Ui("ink_gear")).rectTransform.Inset(26);
+                kitGear = GearLook("Kit look");
+                BattleView.Kit("Button", kitGear, "btn_square_graphite", 10, BattleView.Grey);
+                BattleView.Panel("Icon", kitGear, Color.white, BattleView.Ui("gear")).rectTransform.Inset(28);
+                ShowGearLook(inFight: true);
                 Gear.gameObject.AddComponent<PressShrink>();
             }
             else

@@ -10,7 +10,7 @@ namespace HeroHQ.Tests
 {
     // Look pass D1d (03 Architecture 11.1; Hero HQ — UI Kit v2): every row of the art source's kit_manifest.md is in its
     // folder with its 9-slice border, PPU 200 and import settings; nothing the manifest lacks; none of the 12 old kit
-    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (111).
+    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (112).
     public class KitArtTests
     {
         const string Manifest = "../HeroHQ-ArtSource/ui/kit_manifest.md";
@@ -40,10 +40,10 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has111Rows()
+        public void TheManifest_Has112Rows()
         {
             var rows = Rows();
-            Assert.AreEqual(45, rows.Count(r => r.Folder.EndsWith("Frames")));   // + the team-select fixes four (make_ts_fixes.py) + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py) + card 95's four, less btn_skill_ready (make_ult_button.py) + card 99's four slider pieces (make_sound_panel.py), less the thirteen the ink look replaced (card 119)
+            Assert.AreEqual(46, rows.Count(r => r.Folder.EndsWith("Frames")));   // + the team-select fixes four (make_ts_fixes.py) + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py) + card 95's four, less btn_skill_ready (make_ult_button.py) + card 99's four slider pieces (make_sound_panel.py), less the twelve the ink look replaced (card 119)
             Assert.AreEqual(23, rows.Count(r => r.Folder.EndsWith("Kit")));   // + B22's two discs + card 76's graded backing and ring
             Assert.AreEqual(43, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols + card 76's three rewards + card 95's navy flame, less that flame (card 119)
         }
@@ -82,12 +82,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly111_FramesFirst()
+        public void TheBuildersList_HoldsExactly112_FramesFirst()
         {
             var art = BattleSceneBuilder.UiArt().Where(s => !s.name.StartsWith("ink_")).ToArray();
-            Assert.AreEqual(111, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four + card 76's five + card 95's four more + card 99's four, less card 119's fourteen)");
-            Assert.AreEqual(111, art.Select(s => s.name).Distinct().Count());
-            Assert.AreEqual("btn_main", art.Take(45).Single(s => s.name == "btn_main").name);
+            Assert.AreEqual(112, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four + card 76's five + card 95's four more + card 99's four, less card 119's thirteen)");
+            Assert.AreEqual(112, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual("btn_main", art.Take(46).Single(s => s.name == "btn_main").name);
         }
 
         // Card 119 (01 Vision *Ink look*): the inked battle pieces, saved by the art source's ink_look_v2/export_game.py.

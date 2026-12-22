@@ -694,6 +694,19 @@ namespace HeroHQ.Tests
             finally { BattleView.SetUiArt(null); }
         }
 
+        // Card 119: only the fight has the ink look, so team select keeps the kit's gear.
+        [Test]
+        public void TheGear_IsInkInAFight_AndTheKitsOnTeamSelect() => WithKit(() =>
+        {
+            var gear = view.Settings.Gear;
+            foreach (var inFight in new[] { false, true })
+            {
+                view.Settings.ShowGearLook(inFight);
+                Assert.AreEqual(inFight, gear.Find("Ink look").gameObject.activeSelf);
+                Assert.AreEqual(!inFight, gear.Find("Kit look").gameObject.activeSelf);
+            }
+        });
+
         [Test]
         public void B8_TheKitHitChip_HasWhiteWords_AtLeast4Point5To1OnItsNavyFace() => WithKit(() =>
         {
