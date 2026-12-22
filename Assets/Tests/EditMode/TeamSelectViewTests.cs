@@ -815,11 +815,11 @@ namespace HeroHQ.Tests
             Assert.IsTrue(settings.IsOpen);
             Assert.IsFalse(settings.QuitButton.gameObject.activeSelf, "no fight to quit");
             Assert.IsFalse(settings.PausedNote.gameObject.activeSelf, "no fight to pause");
-            Assert.AreEqual(SettingsPanel.CloseWords.ToUpperInvariant(), settings.ResumeText.text);
+            Assert.AreEqual("CLOSE", settings.WideCloseText.text);
             View.TapRoster("kal");
             screen.HoldTeamHero("kal");
             Assert.IsFalse(screen.View.Card.Visible, "nothing under the panel answers");
-            settings.ResumeButton.onClick.Invoke();
+            settings.WideClose.onClick.Invoke();
             Assert.IsFalse(settings.IsOpen);
             Assert.AreEqual(1f, Time.timeScale);
         }

@@ -531,7 +531,7 @@ namespace HeroHQ.Tests
             music.Press(1, 0);
             Assert.AreEqual(0, music.Value);
             Assert.IsTrue(music.Dragging);
-            Assert.AreEqual(BattleView.SkillGold, music.Number.color, "held: gold");
+            Assert.AreEqual(SettingsPanel.InkGold, music.Number.color, "held: gold");
             music.Press(2, At(80));
             music.Move(2, At(80));
             music.Lift(2);
@@ -543,7 +543,7 @@ namespace HeroHQ.Tests
             music.Lift(1);
             Assert.AreEqual(42, music.Value);
             Assert.IsFalse(music.Dragging);
-            Assert.AreEqual(Color.white, music.Number.color);
+            Assert.AreEqual(BattleView.InkBone, music.Number.color);
             music.Move(1, At(90));
             Assert.AreEqual(42, music.Value, "lifted");
         }
@@ -625,26 +625,39 @@ namespace HeroHQ.Tests
                     void Is(float expected, float was, string what) => Assert.AreEqual(expected, was, 0.5f, what);
                     Is(354, Edges((RectTransform)Panel.Music.transform).top, "MUSIC row");
                     Is(474, Edges((RectTransform)Panel.Effects.transform).top, "EFFECTS row");
-                    Is(team ? 622 : 682, Edges((RectTransform)Panel.ResumeButton.transform).top, "the buttons");
-                    Is(team ? 834 : 894, (Edges(Panel.Credits.rectTransform).top + Edges(Panel.Credits.rectTransform).bottom) / 2, "the credits' middle");
-                    Is(1140 - 44, Edges((RectTransform)(team ? Panel.ResumeButton : Panel.QuitButton).transform).right, "the right margin");
+                    Is(team ? 622 : 682, Edges((RectTransform)(team ? Panel.WideClose : Panel.QuitButton).transform).top, "the buttons");
+                    Is(team ? 831 : 891, (Edges(Panel.Credits.rectTransform).top + Edges(Panel.Credits.rectTransform).bottom) / 2, "the credits' middle");
+                    Is(team ? 1140 - 44 : 570 + 257, Edges((RectTransform)(team ? Panel.WideClose : Panel.QuitButton).transform).right, "CLOSE from margin to margin, QUIT FIGHT in the middle");
+                    Is(team ? 68 : 72, (Edges((RectTransform)Panel.CloseButton.transform).top + Edges((RectTransform)Panel.CloseButton.transform).bottom) / 2, "the cross");
                     foreach (var slider in new[] { Panel.Music, Panel.Effects })
                     {
                         var touch = Edges(slider.Touch);
                         Is(238, touch.left, "touch");
                         Is(1028, touch.right, "touch");
                         Is(120, touch.bottom - touch.top, "touch");
-                        Is(slider.Value == 100 ? 964 + 60 : 302 + 60, Edges(slider.Thumb.rectTransform).right, "the thumb's picture, its shadow pad included");
-                        Assert.LessOrEqual(slider.Number.preferredWidth, 1092 - 1008, slider.Number.text + " clear of the trough");
-                        Assert.LessOrEqual(slider.Label.preferredWidth, 190 - 16, slider.Label.text);
+                        Is(slider.Value == 100 ? 964 + 50 : 302 + 50, Edges(slider.Thumb.rectTransform).right, "the thumb's picture, its air included");
+                        Assert.AreEqual((slider.Value == 100 ? 964 - 258 : 302 - 258) / 750f, slider.Fill.fillAmount, 0.001f, "the fill ends at the thumb's middle");
+                        Assert.LessOrEqual(slider.Number.preferredWidth, 1094 - 1008, slider.Number.text + " clear of the trough");
+                        Assert.LessOrEqual(slider.Label.preferredWidth, 202, slider.Label.text);
                     }
+                    if (!team)
+                    {
+                        Assert.LessOrEqual(Panel.PausedNote.preferredWidth, 1140 - 2 * 230, "the paused line");
+                        Assert.LessOrEqual(Panel.QuitText.preferredWidth, 514 - 60, "QUIT FIGHT");
+                    }
+                    foreach (var choice in Panel.CutInTexts)
+                    {
+                        Assert.LessOrEqual(choice.preferredWidth, 334 - 32, choice.text);
+                        Assert.LessOrEqual(choice.preferredHeight, 142 - 16, choice.text);
+                    }
+                    Assert.LessOrEqual(Panel.Title.preferredWidth, 540, "SETTINGS");
                     Assert.LessOrEqual(Panel.Credits.preferredWidth, 1140 - 2 * 44, "credits");
                     Assert.LessOrEqual(Panel.Credits.preferredHeight, 80, "credits: two lines");
                     StringAssert.Contains("Battle Theme A by Alex Smith", Panel.Credits.text);
                     foreach (var graphic in box.GetComponentsInChildren<UnityEngine.UI.Graphic>())
                     {
                         var e = Edges(graphic.rectTransform);
-                        Assert.IsTrue(e.top >= -8.5f && e.left >= -8.5f && e.right <= 1148.5f && e.bottom <= height + 8.5f, graphic.name + " leaves the panel");
+                        Assert.IsTrue(e.top >= -14.5f && e.left >= -14.5f && e.right <= 1154.5f && e.bottom <= height + 16.5f, graphic.name + " leaves the panel");
                     }
                 }
             }

@@ -237,12 +237,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheGearAndTheResumeButton_DoTheSame_AsTheMethods()
+        public void TheGearAndTheCross_DoTheSame_AsTheMethods()
         {
             View.Settings.Gear.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             Assert.IsTrue(screen.SettingsOpen);
             Assert.AreEqual(0f, Time.timeScale);
-            View.Settings.ResumeButton.onClick.Invoke();
+            View.Settings.CloseButton.onClick.Invoke();
             Assert.IsFalse(screen.SettingsOpen);
             Assert.AreEqual(1f, Time.timeScale);
         }
@@ -405,10 +405,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void ThePanel_HasTheThreeChoices_ResumeAndQuit_EveryPressAtLeast144Px_AndEveryTextAtLeast40Px_TagsAndCredits32()
+        public void ThePanel_HasTheThreeChoices_TheCrossAndQuit_NoResume_EveryPressAtLeast144Px_AndEveryTextAtLeast40Px_Credits32()
         {
             var panel = View.Settings;
-            var presses = panel.CutInButtons.Concat(new[] { panel.ResumeButton, panel.QuitButton }).ToList();
+            panel.Show(CutInSetting.Off, 70, 100);
+            Assert.AreEqual(5, panel.Panel.GetComponentsInChildren<UnityEngine.UI.Button>().Length, "in a fight: the cross, three choices and Quit fight, nothing else (OWNER 2026-12-22)");
+            var presses = panel.CutInButtons.Concat(new[] { panel.CloseButton, panel.QuitButton }).ToList();
             Assert.AreEqual(5, presses.Count);
             foreach (var b in presses)
             {
@@ -416,46 +418,67 @@ namespace HeroHQ.Tests
                 Assert.GreaterOrEqual(size.x, SettingsPanel.MinPress, b.name);
                 Assert.GreaterOrEqual(size.y, SettingsPanel.MinPress, b.name);
             }
-            var texts = panel.CutInTexts.Concat(new[] { panel.Title, panel.PausedNote, panel.ResumeText, panel.QuitText });
+            var texts = panel.CutInTexts.Concat(new[] { panel.Title, panel.PausedNote, panel.QuitText, panel.WideCloseText, panel.CutInsLabel, panel.Music.Label, panel.Effects.Label });
             foreach (var t in texts) Assert.GreaterOrEqual(t.fontSize, 40, t.text);
-            foreach (var t in new[] { panel.CutInsLabel, panel.Music.Label, panel.Effects.Label, panel.Credits }) Assert.GreaterOrEqual(t.fontSize, 32, t.text);   // tags and the small print
+            Assert.GreaterOrEqual(panel.Credits.fontSize, 32, "the small print");
 
-            Assert.AreEqual("RESUME", panel.ResumeText.text);
             Assert.AreEqual("QUIT FIGHT", panel.QuitText.text);
             Assert.AreEqual("CUT-INS", panel.CutInsLabel.text);
             StringAssert.Contains("FIRST TIME FULL", panel.CutInTexts[0].text);
             Assert.AreEqual("ALWAYS FULL", panel.CutInTexts[1].text);
             Assert.AreEqual("OFF", panel.CutInTexts[2].text);
 
-            // B115: white words carry the title's pale blue shade, the chosen one stays gold.
-            Assert.IsTrue(panel.Title.GetComponent<TitleFill>().enabled);
-            Assert.IsTrue(panel.QuitText.GetComponent<TitleFill>().enabled, "QUIT FIGHT, as its still");
-            foreach (var ink in panel.QuitText.GetComponents<UnityEngine.UI.Outline>()) Assert.AreEqual((Color)HeroFigure.EdgeNavy, ink.effectColor, "its ink edge is solid navy, as the still's");
-            foreach (CutInSetting setting in System.Enum.GetValues(typeof(CutInSetting)))
-            {
-                panel.ShowChoice(setting);
-                for (int i = 0; i < 3; i++)
-                    Assert.AreEqual(i != (int)setting, panel.CutInTexts[i].GetComponent<TitleFill>().enabled, $"{setting}: {panel.CutInTexts[i].text}");
-            }
+            // Gold means one thing in a fight, back to it; without a fight the chosen one is gold too (OWNER 2026-12-22).
+            foreach (var noFight in new[] { false, true })
+                foreach (CutInSetting setting in System.Enum.GetValues(typeof(CutInSetting)))
+                {
+                    panel.Show(setting, 70, 100, noFight);
+                    for (int i = 0; i < 3; i++)
+                        Assert.AreEqual(noFight && i == (int)setting ? SettingsPanel.InkGold : BattleView.InkBone, panel.CutInTexts[i].color, $"{setting}, no fight {noFight}: {panel.CutInTexts[i].text}");
+                }
+            panel.Show(CutInSetting.Off, 70, 100);
 
             // Nothing sticks out of the box, and the choices don't overlap each other.
-            var box = panel.Box.sizeDelta;
-            var rects = presses.Select(b => (RectTransform)b.transform).ToList();
-            foreach (var r in rects)
+            Rect Area(UnityEngine.UI.Button b)
             {
-                Assert.GreaterOrEqual(r.anchoredPosition.x, 0);
-                Assert.LessOrEqual(r.anchoredPosition.x + r.sizeDelta.x, box.x);
-                Assert.LessOrEqual(-r.anchoredPosition.y + r.sizeDelta.y, box.y);
+                var c = new Vector3[4];
+                ((RectTransform)b.transform).GetWorldCorners(c);
+                Vector2 low = panel.Box.InverseTransformPoint(c[0]), high = panel.Box.InverseTransformPoint(c[2]);
+                return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
             }
-            for (int i = 0; i < 3; i++)
-                for (int j = i + 1; j < 5; j++)
-                {
-                    var a = rects[i];
-                    var c = rects[j];
-                    var apart = a.anchoredPosition.x + a.sizeDelta.x <= c.anchoredPosition.x || c.anchoredPosition.x + c.sizeDelta.x <= a.anchoredPosition.x
-                             || -a.anchoredPosition.y + a.sizeDelta.y <= -c.anchoredPosition.y || -c.anchoredPosition.y + c.sizeDelta.y <= -a.anchoredPosition.y;
-                    Assert.IsTrue(apart, $"{a.name} and {c.name}");
-                }
+            for (int i = 0; i < 5; i++)
+            {
+                var a = Area(presses[i]);
+                Assert.IsTrue(a.xMin >= panel.Box.rect.xMin && a.xMax <= panel.Box.rect.xMax && a.yMin >= panel.Box.rect.yMin && a.yMax <= panel.Box.rect.yMax, presses[i].name);
+                for (int j = i + 1; j < 5; j++) Assert.IsFalse(a.Overlaps(Area(presses[j])), $"{presses[i].name} and {presses[j].name}");
+            }
+        }
+
+        // Card 133: a held button shrinks and darkens whole, and comes back.
+        [Test]
+        public void AHeldButton_ShrinksAndDarkens_WordsIncluded_AndComesBack()
+        {
+            screen.OpenSettings();
+            var press = View.Settings.QuitButton.GetComponent<PressShrink>();
+            press.Look(PressShrink.Pressed);
+            Assert.AreEqual(PressShrink.Dark, View.Settings.QuitText.canvasRenderer.GetColor().r, 0.01f);
+            Assert.AreEqual(0.9f, press.transform.localScale.x, 0.001f);
+            press.Look(1);
+            Assert.AreEqual(1, View.Settings.QuitText.canvasRenderer.GetColor().r, 0.01f);
+        }
+
+        // Card 133: Android's back button calls Resume whether the panel is open or not (the key itself is checked on a phone).
+        [Test]
+        public void Resume_WithoutThePanelOpen_DoesNothing()
+        {
+            Time.timeScale = 0.5f;
+            try
+            {
+                screen.Resume();
+                Assert.AreEqual(0.5f, Time.timeScale, "the game's speed is left alone");
+                Assert.IsFalse(screen.SettingsOpen);
+            }
+            finally { Time.timeScale = 1; }
         }
     }
 }

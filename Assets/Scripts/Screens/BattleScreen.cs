@@ -4,6 +4,7 @@ using System.Linq;
 using HeroHQ.Rules;
 using HeroHQ.Rules.Data;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace HeroHQ.Screens
 {
@@ -164,7 +165,7 @@ namespace HeroHQ.Screens
             View.HoldEnded = EndHold;
             View.MayPick = MayPick;   // P2b-09: FieldTap asks who may be picked for the armed skill
             View.Settings.GearTapped = OpenSettings;
-            View.Settings.ResumeTapped = Resume;
+            View.Settings.CloseTapped = Resume;
             View.Settings.QuitTapped = QuitFight;
             View.Settings.CutInChosen = ChooseCutIn;
 
@@ -273,6 +274,8 @@ namespace HeroHQ.Screens
             // The phone turns between its two landscape sides, which moves the notch: keep the boxes clear of it.
             View?.FitSafeArea();
             View?.ShowGearUnlessCutIn();
+            // Android's back button arrives as Escape: it does what the panel's cross does (card 133), and nothing without the panel.
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Resume();
             StepSound(Mathf.Min(Time.unscaledDeltaTime, 0.1f));   // the first frame after a pause would count the whole pause
         }
 
@@ -705,7 +708,7 @@ namespace HeroHQ.Screens
                                noFight: View.Result.gameObject.activeSelf || (TeamSelect != null && TeamSelect.Visible));
         }
 
-        /// <summary>Resume: the panel closes and the game runs again. Nothing else moves (the buttons are not slid again).</summary>
+        /// <summary>The cross, the wide Close or the back button: the panel closes and the game runs again. Nothing else moves (the buttons are not slid again).</summary>
         public void Resume()
         {
             if (!SettingsOpen) return;
