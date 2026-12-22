@@ -438,6 +438,7 @@ namespace HeroHQ.Tests
             figure.ShowHealth(1000, 1000, 250);   // full Health plus a Barrier: the bar counts both, 1250
             Assert.AreEqual(0.8f, figure.HealthShown, 1e-4);
             Assert.IsTrue(figure.Plate.transform.Find("Barrier").gameObject.activeSelf);
+            Assert.AreEqual(InField(figure.HealthRow).x + 0.8f * 96, InField(Part(figure, "Hurt mark")).center.x, 1e-2, "the mark where Health ends (B138)");
             Assert.AreEqual(0.8f, Part(figure, "Barrier").anchorMin.x, 1e-4, "the stretch runs on from where Health ends");
             Assert.AreEqual(1f, Part(figure, "Barrier").anchorMax.x, 1e-4);
 
@@ -465,11 +466,38 @@ namespace HeroHQ.Tests
                 float bar = InField(figure.HealthRow).x + point, ends = InField(figure.HealthRow).x + Fill(figure, "Health") * 96;
                 var ink = InField(Part(figure, "Hurt mark ink"));
                 Assert.GreaterOrEqual(Mathf.Min(ends, ink.xMin) - bar, 5 - 1e-2f, $"{hero.Side}: Health colour left of the mark's ink");
-                if (barrier > 0) Assert.LessOrEqual(ends, ink.center.x, $"{hero.Side}: the mark ends the Barrier");
-                else Assert.AreEqual(ends, ink.center.x, 1e-2, $"{hero.Side}: the mark is where the colour ends");
+                Assert.AreEqual(ends, ink.center.x, 1e-2, $"{hero.Side}: the mark is where Health ends, a Barrier or not (B138)");
                 figure.ShowHealth(0, 3000, 0);
                 Assert.AreEqual(0, Fill(figure, "Health"), $"{hero.Side}: empty only when knocked out");
             }
+        }
+
+        [Test]
+        public void B138_ABarrier_ShowsAtLeastTenPixels_RightOfTheMark_InsideTheBar(
+            [Values(1, 900, 2900, 3000)] int health, [Values(1, 40, 750, 3000)] int barrier)
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var (hero, point) in new[] { (fight.Players[0], 0f), (fight.Enemies[0], 5f) })
+            {
+                var figure = view.Figures[hero];
+                figure.ShowHealth(health, 3000, barrier);
+                Rect bar = InField(figure.HealthRow), blue = InField(Part(figure, "Barrier")), ink = InField(Part(figure, "Hurt mark ink"));
+                Assert.GreaterOrEqual(Mathf.Min(blue.xMax, bar.xMax - point) - ink.xMax, 10 - 1e-2f, $"{hero.Side}: light blue you can see");
+                Assert.LessOrEqual(blue.xMax, bar.xMax + 1e-2f, $"{hero.Side}: inside the bar");
+                Assert.GreaterOrEqual(ink.xMin - bar.x - point, 5 - 1e-2f, $"{hero.Side}: Health too");
+            }
+        }
+
+        [Test]
+        public void B138_TheBarriersBadge_StillSaysItsTurnsOnly()
+        {
+            var fight = TestFight();
+            Show(fight);
+            var hero = fight.Players[0];
+            Effects.Apply(hero, "barrier", 2, 860);
+            view.Figures[hero].ShowEffects(hero.Effects, 0);
+            Assert.AreEqual("2", view.Figures[hero].Icons.Single().Turns.text);
         }
 
         static RectTransform Part(HeroFigure figure, string part) => (RectTransform)figure.Plate.transform.Find(part);
@@ -1124,6 +1152,45 @@ namespace HeroHQ.Tests
                         foreach (var box in other.PlateBoxes()) Assert.IsFalse(text.Overlaps(box), $"{what}: over {other.Who.Side} {other.Who.Hero.Id}'s bar or icon");
                     UnityEngine.Object.DestroyImmediate(label.gameObject);
                 }
+        }
+
+        // B138: hits that use a Barrier up say so, over the number; a Barrier whose turns run out says nothing.
+        [Test]
+        public void B138_BarrierBroken_IsClearOfEveryNumberBarAndIcon_AndOfTheNextFloat([Values(1920, 2340)] int width,
+            [Values(Front, Back, Mixed)] string yours, [Values(Front, Back, Mixed)] string theirs)
+        {
+            var fight = Crowd(width, yours, theirs);
+            var playback = new Playback(fight);
+            foreach (var hero in view.Figures.Keys.ToList())
+                foreach (var crit in new[] { false, true })
+                {
+                    var figure = view.Figures[hero];
+                    view.ShowEvent(Event(FightEventKind.Damaged, hero, amount: 1240, soaked: 300, crit: crit), playback, Beat);
+                    var hit = view.LastNumber;
+                    view.ShowEvent(Event(FightEventKind.EffectUsedUp, hero, "barrier"), playback, Beat);
+                    Assert.AreSame(hit, view.LastNumber, "the hit's number stays");
+                    Rect Letters(UnityEngine.UI.Text label) => BattleView.LettersOf(label, label.rectTransform.anchoredPosition + new Vector2(0, BattleView.NumberRise));
+                    var word = Letters(view.LastBroken);
+                    var what = $"{hero.Side} {hero.Hero.Id} on {hero.Square}, crit {crit}";
+                    Assert.AreEqual(BattleView.BrokenWords, view.LastBroken.text);
+                    Assert.IsFalse(word.Overlaps(Letters(hit)), what + ": over the number");
+                    Assert.LessOrEqual(word.yMax, figure.HeadBox.yMin + 0.01f, what + ": over the hero's own face");
+                    foreach (var other in view.Figures.Values)
+                        foreach (var box in other.PlateBoxes()) Assert.IsFalse(word.Overlaps(box), $"{what}: over {other.Who.Side} {other.Who.Hero.Id}'s bar or icon");
+                    view.ShowEvent(Event(FightEventKind.EffectApplied, hero, "momentum"), playback, Beat);
+                    Assert.IsFalse(word.Overlaps(Letters(view.LastNumber)), what + ": over MOMENTUM");
+                    foreach (var float_ in view.Field.GetComponentsInChildren<Floater>()) UnityEngine.Object.DestroyImmediate(float_.gameObject);
+                }
+        }
+
+        [Test]
+        public void B138_NothingFloats_WhenABarriersTurnsRunOut_OrAnotherEffectIsUsedUp()
+        {
+            var fight = TestFight();
+            Show(fight);
+            view.ShowEvent(Event(FightEventKind.EffectExpired, fight.Players[0], "barrier"), new Playback(fight), Beat);
+            view.ShowEvent(Event(FightEventKind.EffectUsedUp, fight.Players[0], "ward"), new Playback(fight), Beat);
+            Assert.IsNull(view.LastBroken);
         }
 
         // An area skill hits a whole line: every number stays readable, none over another.

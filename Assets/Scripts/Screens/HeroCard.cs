@@ -99,7 +99,7 @@ namespace HeroHQ.Screens
                 },
                 Lines = lines,
                 ActiveEffects = who.Effects.Select(e => EffectWords(e, who.TurnsStarted)).ToList(),
-                Chips = who.Effects.Select(e => EffectChip(e, who.TurnsStarted)).ToList(),
+                Chips = who.Effects.Select(e => SheetChip(e, who.TurnsStarted)).ToList(),
             };
         }
 
@@ -113,6 +113,16 @@ namespace HeroHQ.Screens
                       : effect.EndsAfterTurn == Effects.NoEnd || effect.EndsAfterTurn <= turnsStarted ? ""   // B43, B111: in its last turn, no "0"
                       : (effect.EndsAfterTurn - turnsStarted).ToString();
             return (effect.Kind, Effects.IsBad(effect.Kind), SkillText.Words(effect.Kind), count);
+        }
+
+        // B138: on the sheet a Barrier also says how much it still holds: "Barrier 860 left, 2 turns".
+        static (string Kind, bool Bad, string Name, string Count) SheetChip(Effect effect, int turnsStarted)
+        {
+            var chip = EffectChip(effect, turnsStarted);
+            if (effect.Kind != "barrier") return chip;
+            var turns = chip.Count == "" ? "" : $", {chip.Count} turn{(chip.Count == "1" ? "" : "s")}";
+            chip.Count = $"{effect.Amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} left{turns}";
+            return chip;
         }
 
         /// <summary>A card sentence as the still writes it: a final full stop (unless it ends in one already) and every

@@ -806,7 +806,7 @@ namespace HeroHQ.Tests
             // Round 9 (B26): a framed icon, the coloured name and the count per effect; "None" is gone
             Assert.IsFalse(View.Card.EffectsText.enabled);
             var names = View.Card.EffectChips.GetComponentsInChildren<UnityEngine.UI.Text>().Where(t => t.name == "Name").ToList();
-            Assert.AreEqual(new[] { "Offense Up 2", "Defense Down 1", "Barrier 3", "Stun 1" }, names.Select(t => t.text));
+            Assert.AreEqual(new[] { "Offense Up 2", "Defense Down 1", "Barrier 120 left, 3 turns", "Stun 1" }, names.Select(t => t.text));
             Assert.AreEqual((Color)HeroCard.BuffWord, names[0].color);
             Assert.AreEqual((Color)HeroCard.BadWord, names[1].color);
 

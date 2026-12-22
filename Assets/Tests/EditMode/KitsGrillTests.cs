@@ -51,6 +51,35 @@ namespace HeroHQ.Tests
             return null;
         }
 
+        // ---- B138: a heal leaves a Barrier alone, in the real kits (the owner thought Doc Nefer's heal took Halvard's off) ----
+
+        [Test]
+        public void B138_DocNefersHeals_LeaveHalvardsBarrierAsItIs([Values(Button.Special, Button.Ultimate)] Button heal, [Values(30, 97, 100)] int healthPercent)
+        {
+            var data = Real();
+            var fight = Fight.Create(data, data.Teams["hero_squad"], data.Teams["medic_crew"], 1);
+            Fighter halvard = fight.Players.Single(h => h.Hero.Id == "halvard"), doc = fight.Players.Single(h => h.Hero.Id == "doc_nefer");
+            void Turn(Fighter who, Button button, Fighter target)
+            {
+                who.Meter = 1000000;
+                who.Charge = 100;
+                fight.AdvanceToChoice();
+                Assert.AreSame(who, fight.Acting, "set-up");
+                fight.Act(new Choice(button, target));
+            }
+            Effect Barrier() => halvard.Effects.Single(e => e.Kind == "barrier");
+            Turn(halvard, Button.Ultimate, null);
+            var size = Barrier().Amount;
+            Assert.Greater(size, 0);
+            halvard.Health = halvard.MaxHealth * healthPercent / 100;
+            var before = halvard.Health;
+
+            Turn(doc, heal, heal == Button.Special ? halvard : null);
+
+            Assert.AreEqual(size, Barrier().Amount);
+            if (healthPercent < 100) Assert.Greater(halvard.Health, before, "healed");
+        }
+
         // ---- P3-02: Halvard charges double while Shield Wall's Taunt lasts (Kits grill round 3 Q4; 02 GDD 4) ----------
 
         /// <summary>p0 hits all five enemies once with a 100 % Basic (182 each); the enemies have 1,000 Health.</summary>

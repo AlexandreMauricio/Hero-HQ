@@ -20,6 +20,8 @@ namespace HeroHQ.Screens
     //   waiting   as ultimate, and every Special of yours waits one turn (02 GDD 17.15's NEXT TURN pill, card 83)
     //   miss      the computer plays both sides until the first MISS; the game freezes 0.3 s after it shows
     //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
+    //   broken    both sides start behind a Barrier of 5 % of max Health; frozen 0.3 s after the first one breaks (B138);
+    //             broken:<hero id>[:enemy or :player]: that hero's
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
     //   defeat    every hero of yours has 1 Health; played to the end, so the Defeat result shows (card 76)
     //   windup    as ultimate, the computer playing both sides; frozen in the first Ultimate's wind-up (card 84)
@@ -34,7 +36,7 @@ namespace HeroHQ.Screens
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst, Fight, Roster }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst, Fight, Roster, Broken }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -135,6 +137,9 @@ namespace HeroHQ.Screens
                 case State.Barrier:
                     foreach (var h in fight.Players) Effects.Apply(h, "barrier", 2, h.MaxHealth / 2);
                     break;
+                case State.Broken:
+                    foreach (var h in fight.Players.Concat(fight.Enemies)) Effects.Apply(h, "barrier", 2, h.MaxHealth / 20);
+                    break;
                 case State.Result:
                 case State.Knockout:
                     foreach (var h in fight.Enemies) h.Health = 1;
@@ -148,6 +153,9 @@ namespace HeroHQ.Screens
         /// <summary>True while the computer should also choose for your side.</summary>
         public static bool PlaysYourSide(State state) => state != State.Ultimate && state != State.Waiting && state != State.Charging && state != State.Burst;
 
+        // The hero asked for by id (and side), or anybody.
+        static bool Meant(Fighter who) => Hero == null || (who?.Hero.Id == Hero && (OnSide == null || who.Side == OnSide));
+
         /// <summary>This event shows the state: from here the fight goes back to your taps.</summary>
         public static bool Shows(State state, FightEvent e)
         {
@@ -155,7 +163,8 @@ namespace HeroHQ.Screens
             {
                 case State.Miss: return e.Kind == FightEventKind.Missed;
                 case State.Windup: return e.Kind == FightEventKind.SkillUsed && e.Button == HeroHQ.Rules.Button.Ultimate;
-                case State.Lunge: return e.Kind == FightEventKind.SkillUsed && (Hero == null || (e.Who?.Hero.Id == Hero && (OnSide == null || e.Who.Side == OnSide)));
+                case State.Lunge: return e.Kind == FightEventKind.SkillUsed && Meant(e.Who);
+                case State.Broken: return e.Kind == FightEventKind.EffectUsedUp && e.Effect == "barrier" && Meant(e.Who);
                 case State.Knockout: return e.Kind == FightEventKind.KnockedOut;
                 case State.Hit: return e.Kind == FightEventKind.Damaged;
                 case State.Barrier: return e.Kind == FightEventKind.Damaged && !e.Crit && e.Soaked >= e.Amount;   // soaked whole: the light-blue number
@@ -192,7 +201,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>A MISS or a soaked hit is frozen this long after it shows (Time.timeScale 0), its float mid-rise, for the shot.</summary>
-        public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier ? 0.3f : state == State.Hit ? 0.08f : state == State.Knockout ? HeroFigure.FallSeconds / 2 : -1;
+        public static float FreezeAfter(State state) => state == State.Miss || state == State.Barrier || state == State.Broken ? 0.3f : state == State.Hit ? 0.08f : state == State.Knockout ? HeroFigure.FallSeconds / 2 : -1;
 
         /// <summary>The first seed whose fight shows the state within a few actions, the computer choosing for both sides.</summary>
         public static int SeedFor(GameData data, State state)

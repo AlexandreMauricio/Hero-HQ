@@ -244,7 +244,7 @@ namespace HeroHQ.Screens
             ShowBackground(BattleBackdrop);
             // The lists go first: a box destroyed while held calls HoldEnded, which walks them (P2b-03).
             figures.Clear();
-            floats.Clear();
+            floats.Clear(); broken.Clear();
             shownCharge.Clear();
             bar.Clear();
             Clear(Field);
@@ -1122,7 +1122,7 @@ namespace HeroHQ.Screens
         public void ClearFight()
         {
             figures.Clear();
-            floats.Clear();
+            floats.Clear(); broken.Clear();
             bar.Clear();
             Clear(Field);
             Clear(BarRow);
@@ -1276,13 +1276,15 @@ namespace HeroHQ.Screens
                 case FightEventKind.KnockedOut:
                     figure?.ShowKnockedOut();
                     // B109: the killing number leaves with the hero, gone when the slide ends.
-                    if (figure != null && floats.TryGetValue(figure, out var killing) && killing.label != null)
-                        killing.label.GetComponent<Floater>().EndIn(HeroFigure.FallSeconds);
+                    foreach (var shown in new[] { floats, broken })
+                        if (figure != null && shown.TryGetValue(figure, out var killing) && killing.label != null)
+                            killing.label.GetComponent<Floater>().EndIn(HeroFigure.FallSeconds);
                     break;
             }
 
             var number = NumberFor(e, SizeOf(e));
             if (number.HasValue && figure != null) FloatNumber(figure, number.Value);
+            if (e.Kind == FightEventKind.EffectUsedUp && e.Effect == "barrier" && figure != null) FloatBroken(figure);
             return Playback.GetsBeat(e.Kind) ? beatSeconds : 0;
         }
 
@@ -1305,7 +1307,8 @@ namespace HeroHQ.Screens
         {
             var foot = figure.Stands + new Vector2(0, NumberUp * figure.Height - LineMiddle * label.fontSize);
             var taken = figures.Values.Where(f => f != figure && !f.KnockedOut).SelectMany(f => f.PlateBoxes())
-                               .Concat(floats.Where(f => f.Key != figure && f.Value.label != null).Select(f => f.Value.box)).ToList();
+                               .Concat(floats.Where(f => f.Key != figure && f.Value.label != null).Select(f => f.Value.box))
+                               .Concat(broken.Values.Where(b => b.label != null).Select(b => b.box)).ToList();
             return foot + new Vector2(0, Slide(LettersOf(label, foot), taken, up: false));
         }
 
@@ -1359,6 +1362,30 @@ namespace HeroHQ.Screens
 
         void FloatNumber(HeroFigure figure, FloatingText number)
         {
+            LastNumber = Float(figure, number, floats, label => NumberPlace(figure, label));
+        }
+
+        /// <summary>B138: what floats up when hits have used a Barrier up; nothing when its turns run out.</summary>
+        public const string BrokenWords = "BARRIER\nBROKEN";
+        public const int BrokenSize = 48;
+        public Text LastBroken { get; private set; }
+
+        // Over the hit's number, clear of every bar, icon and float; with no room there below the hero's head, under the number
+        // instead. The next number slides past it (NumberPlace).
+        void FloatBroken(HeroFigure figure) => LastBroken = Float(figure, new FloatingText(BrokenWords, LightBlue, BrokenSize), broken, label =>
+        {
+            var foot = figure.Stands + new Vector2(0, NumberUp * figure.Height);
+            var taken = figures.Values.Where(f => !f.KnockedOut).SelectMany(f => f.PlateBoxes())
+                               .Concat(floats.Values.Where(f => f.label != null).Select(f => f.box))
+                               .Concat(broken.Where(b => b.Key != figure && b.Value.label != null).Select(b => b.Value.box)).ToList();
+            var box = LettersOf(label, foot);
+            var by = Slide(box, taken, up: true);
+            if (box.yMax + by > figure.HeadBox.yMin) by = Slide(box, taken, up: false);
+            return foot + new Vector2(0, by);
+        });
+
+        Text Float(HeroFigure figure, FloatingText number, Dictionary<HeroFigure, (Text label, Rect box)> shown, Func<Text, Vector2> place)
+        {
             // UI Kit B22: Bangers, a 6 px ink edge all round and a tight drop shadow (2, 4 px, black 60 %).
             var label = Lettering(Label("Number", Field, number.Text, number.Size, number.Color, TextAnchor.MiddleCenter));
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -1371,23 +1398,23 @@ namespace HeroHQ.Screens
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
             rect.pivot = new Vector2(0.5f, 0);
             rect.sizeDelta = new Vector2(NumberWidth, 220);
-            // B42: one float per hero: a new one ends the last, so two never stack into one smudge.
+            // B42: one float of a kind per hero: a new one ends the last, so two never stack into one smudge.
             var feet = figure.Stands;   // B93: from where the hero stands, its step included; Floater.Carry adds the lunge
-            var foot = NumberPlace(figure, label);
+            var foot = place(label);
             rect.anchoredPosition = foot - new Vector2(0, NumberRise);
-            if (floats.TryGetValue(figure, out var last) && last.label != null) Mover.Remove(last.label.gameObject);
-            floats[figure] = (label, LettersOf(label, foot));
+            if (shown.TryGetValue(figure, out var last) && last.label != null) Mover.Remove(last.label.gameObject);
+            shown[figure] = (label, LettersOf(label, foot));
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
             floater.rise = NumberRise;
             floater.shrink = true;   // B93: never half see-through (the ink copies smear)
             floater.Carry = () => figure.Root.anchoredPosition - feet + figure.Fallen;   // B100, B109
-            LastNumber = label;
+            return label;
         }
 
         /// <summary>17.17: how far a float rises over its second.</summary>
         public const float NumberRise = 18;
-        readonly Dictionary<HeroFigure, (Text label, Rect box)> floats = new Dictionary<HeroFigure, (Text, Rect)>();
+        readonly Dictionary<HeroFigure, (Text label, Rect box)> floats = new Dictionary<HeroFigure, (Text, Rect)>(), broken = new Dictionary<HeroFigure, (Text, Rect)>();
 
         /// <summary>
         /// The banner just under the turn bar (R20): "Strix uses Mark" for an enemy action, "&lt;name&gt; is stunned:

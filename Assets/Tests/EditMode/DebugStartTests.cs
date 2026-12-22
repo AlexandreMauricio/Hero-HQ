@@ -97,6 +97,7 @@ namespace HeroHQ.Tests.EditMode
         [TestCase(DebugStart.State.Lunge)]
         [TestCase(DebugStart.State.Hit)]
         [TestCase(DebugStart.State.Knockout)]
+        [TestCase(DebugStart.State.Broken)]
         public void TheSeedShowsTheState(DebugStart.State state)
         {
             var data = Data();

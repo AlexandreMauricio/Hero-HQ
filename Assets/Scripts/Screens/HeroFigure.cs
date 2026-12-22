@@ -34,6 +34,8 @@ namespace HeroHQ.Screens
         public const float HurtMark = 3, HurtMarkInk = 6;
         /// <summary>A living hero's bar always shows this much Health colour before the mark's ink (B132).</summary>
         public const float LeastHealth = 5;
+        /// <summary>However little a Barrier still holds, this much of its light blue shows (B138).</summary>
+        public const float LeastBarrier = 10;
         /// <summary>The rival's bars end in points; the fills run between them, so they show the true share.</summary>
         public const float HealthPoint = 5, ChargePoint = 8;
         /// <summary>The "+N" on the third icon: white, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
@@ -512,9 +514,9 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// The Health bar: a Barrier is a light-blue stretch right after the Health. When Health and Barrier together are more
-        /// than max Health, the bar stands for both, so the stretch always shows. A bone mark stands where they end. However
-        /// little Health is left, <see cref="LeastHealth"/> of its colour shows until the hero is knocked out.
+        /// The Health bar: a white mark stands where Health ends, a Barrier is a light-blue stretch right after it. When Health and
+        /// Barrier together are more than max Health, the bar stands for both. However little Health is left,
+        /// <see cref="LeastHealth"/> of its colour shows until the hero is knocked out; a Barrier shows at least <see cref="LeastBarrier"/>.
         /// </summary>
         public void ShowHealth(int health, int maxHealth, int barrier)
         {
@@ -523,17 +525,19 @@ namespace HeroHQ.Screens
             HealthShown = whole > 0 ? health / whole : 0;
             BarrierShown = whole > 0 ? (health + barrier) / whole : 0;
             float healthEnd = End(HealthPoint, HealthShown), end = End(HealthPoint, BarrierShown);
-            if (health > 0)
+            const float markHalf = HurtMarkInk / 2 / PlateWidth, leastBarrier = LeastBarrier / PlateWidth;
+            var point = Who.Side == Side.Player ? 0 : HealthPoint / PlateWidth;
+            if (health > 0) healthEnd = Mathf.Max(healthEnd, point + LeastHealth / PlateWidth + markHalf);
+            if (barrier > 0)
             {
-                var least = ((Who.Side == Side.Player ? 0 : HealthPoint) + LeastHealth) / PlateWidth;
-                end = Mathf.Max(end, least + HurtMarkInk / 2 / PlateWidth);
-                healthEnd = barrier > 0 ? Mathf.Max(healthEnd, least) : end;
+                healthEnd = Mathf.Min(healthEnd, 1 - point - leastBarrier - markHalf);
+                end = Mathf.Max(end, healthEnd + markHalf + leastBarrier);
             }
             healthFill.fillAmount = healthEnd;
-            ShowPart(barrierFill, healthEnd, end);
-            var hurt = end > 0 && end < 1 ? 0.5f / PlateWidth : 0;   // no mark on a full or an empty bar
-            ShowPart(markInk, end - HurtMarkInk * hurt, end + HurtMarkInk * hurt);
-            ShowPart(hurtMark, end - HurtMark * hurt, end + HurtMark * hurt);
+            ShowPart(barrierFill, healthEnd, barrier > 0 ? end : healthEnd);
+            var hurt = healthEnd > 0 && healthEnd < 1 ? 0.5f / PlateWidth : 0;   // no mark on a full or an empty bar
+            ShowPart(markInk, healthEnd - HurtMarkInk * hurt, healthEnd + HurtMarkInk * hurt);
+            ShowPart(hurtMark, healthEnd - HurtMark * hurt, healthEnd + HurtMark * hurt);
         }
 
         /// <summary>The charge line, 0–100; at 100 gold with a pulsing light (both sides, 17.3.1).</summary>
