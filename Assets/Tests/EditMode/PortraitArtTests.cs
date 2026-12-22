@@ -24,7 +24,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void EveryPortrait_ImportsAsOneSprite_640By960_MipmapsOn_Trilinear_Clamp_1024_AndroidAstc6x6()
+        public void EveryPortrait_ImportsAsOneSprite_1024Square_MipmapsOn_Trilinear_Clamp_AndroidAstc4x4()
         {
             foreach (var id in Ids)
             {
@@ -39,9 +39,9 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(1024, importer.maxTextureSize, id);
                 var android = importer.GetPlatformTextureSettings("Android");
                 Assert.IsTrue(android.overridden, id);
-                Assert.AreEqual(TextureImporterFormat.ASTC_6x6, android.format, id);
+                Assert.AreEqual(TextureImporterFormat.ASTC_4x4, android.format, id);
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-                Assert.AreEqual(new Vector2(640, 960), sprite.rect.size, id);
+                Assert.AreEqual(new Vector2(1024, 1024), sprite.rect.size, id + ": run pack_for_game.py (HeroHQ-ArtSource/figures): only a power-of-two picture with mipmaps is compressed");
             }
         }
 

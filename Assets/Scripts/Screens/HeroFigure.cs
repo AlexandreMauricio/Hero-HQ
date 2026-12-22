@@ -328,7 +328,7 @@ namespace HeroHQ.Screens
             PutDrawing(image, art.Sprite, at, 1);
         }
 
-        // A drawing's box (8.11 F5): its own size, scaled so `Stands` of its px are H (a 640 x 800 figure: H x 800/700 tall), its
+        // A drawing's box (8.11 F5): its own size, scaled so `Stands` of its px are H (a 512 x 1024 figure: H x 1024/700 tall), its
         // pivot read from the sprite (the feet point), put on the figure's feet. The rival's is flipped about that pivot, so its
         // feet stay on the square.
         void PutDrawing(Image image, Sprite drawing, Vector2 at, float size)
@@ -745,13 +745,23 @@ namespace HeroHQ.Screens
         static readonly Vector2 ThrowHand = new Vector2(0.588f, 0.67f), PullHand = new Vector2(0.26f, 0.5f);
         /// <summary>Where the thrown anchor bites: this share of the target's height up, and in front of its middle.</summary>
         public const float BiteUp = 0.3f, BiteFront = 0.16f;
+        /// <summary>A dropped anchor's middle over the floor, in shares of the thrower's height, and how far its loose chain hangs, in shares of its length.</summary>
+        const float FloorLift = 0.06f, SagShare = 0.12f;
         /// <summary>How far the dragged target is jerked toward the thrower, and how long until it is back.</summary>
         public const float JerkPixels = 70, JerkSeconds = 0.5f;
         const float TrailAlpha = 0.3f;
 
         Image trail, chain, anchor, fallingDrawing;
+        ChainSag sag;
         HeroFigure target;
-        bool bites;
+        Vector2? drop;   // from the feet; null when the anchor bites
+        /// <summary>The middle of the empty strip between the two teams, from its far end to its near one: a dodged anchor drops there.</summary>
+        public (Vector2 far, Vector2 near) Gap;
+
+        /// <summary>Where the drawing's feet are while it is away from its square, as a height on the field; null at home. Beside the target it is the target's own.</summary>
+        public float? AwayAt { get; private set; }
+        /// <summary>The drawing left its square, moved on or came home: the figures' drawing order changes (B125).</summary>
+        public System.Action Travelled;
 
         // The faint copy behind the drawing, the chain and the flying anchor, off until a step asks for them. They lie under the
         // drawing: a chain comes out from behind the fist.
@@ -770,6 +780,7 @@ namespace HeroHQ.Screens
                 chain = Part("Chain", link);
                 chain.type = Image.Type.Tiled;
                 chain.rectTransform.pivot = new Vector2(0, 0.5f);
+                sag = chain.gameObject.AddComponent<ChainSag>();
                 anchor = Part("Anchor", head);
                 anchor.rectTransform.pivot = head.pivot / head.rect.size;
                 foreach (var image in new[] { chain, anchor }) image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0);
@@ -781,7 +792,7 @@ namespace HeroHQ.Screens
         /// <summary>
         /// The hero attacks <paramref name="on"/>: with drawings, a dash to it and a strike, or for a Special the thrown anchor if it
         /// has one; without them, the lunge <paramref name="lunge"/> px out. Returns the seconds until the blow lands.
-        /// <paramref name="lands"/>: the fight says it hits (a dodged anchor drags nobody).
+        /// <paramref name="lands"/>: the fight says it hits (a dodged anchor drops short and drags nobody).
         /// </summary>
         public float Attack(HeroFigure on, bool special, bool lands, Vector2 lunge)
         {
@@ -793,10 +804,19 @@ namespace HeroHQ.Screens
                 return FigureMotion.Tune.LungeReach;
             }
             target = on;
-            bites = lands;
+            drop = lands ? (Vector2?)null : DropAt();
             var woundUp = Motion.WindingUp;
             Motion.Release();
-            return Moves.Play(special && chain != null ? FigureMoves.Throw : FigureMoves.Attack, woundUp);
+            return Moves.Play(special && chain != null ? lands ? FigureMoves.Throw : FigureMoves.ThrowShort : FigureMoves.Attack, woundUp);
+        }
+
+        // Where the way to the target crosses the strip between the teams, on the floor; a little on the thrower's side, clear of the other front row.
+        Vector2 DropAt()
+        {
+            var from = new Vector2(Stands.x + facing * ThrowHand.x * Height, Stands.y);
+            float Side(Vector2 p) => (p.x - Gap.far.x) * (Gap.near.y - Gap.far.y) - (p.y - Gap.far.y) * (Gap.near.x - Gap.far.x);
+            var share = Mathf.Clamp(Side(from) / (Side(from) - Side(target.Rest)) * 0.9f, 0.15f, 0.85f);
+            return Vector2.Lerp(from, target.Rest, share) + new Vector2(0, FloorLift * Height) - Stands;
         }
 
         /// <summary>A skill missed this hero: with drawings, they lean out of the way.</summary>
@@ -833,6 +853,12 @@ namespace HeroHQ.Screens
         public void ShowStep(FigureMoves.Step step, FigureMoves.Step before)
         {
             var (at, size) = PlaceOf(step);
+            var away = step.Way == 0 ? (float?)null : step.Way > 0.9f ? target.Rest.y : Stands.y + at.y;
+            if (away != AwayAt)
+            {
+                AwayAt = away;
+                Travelled?.Invoke();
+            }
             var drawing = art.Moves[step.Drawing];
             if (fallingDrawing != null) PutDrawing(fallingDrawing, drawing, at, size);
             else foreach (var (image, own) in pictures) PutDrawing(image, drawing, at + own, size);
@@ -844,7 +870,7 @@ namespace HeroHQ.Screens
                 PutDrawing(trail, art.Moves[before.Drawing], (from + at) / 2, (was + size) / 2);
                 trail.color = new Color(Drawing.color.r, Drawing.color.g, Drawing.color.b, TrailAlpha);
             }
-            if (step.Pulls && bites) target.Jerk(Stands - target.Stands);
+            if (step.Pulls) target.Jerk(Stands - target.Stands);
             FollowStep(step, 0);
         }
 
@@ -861,7 +887,7 @@ namespace HeroHQ.Screens
             var hand = (step.Drawing == "pull" ? PullHand : ThrowHand) * Height;
             hand = new Vector2(facing * hand.x, hand.y) + PlaceOf(step).at;
             var bite = target.Root.anchoredPosition - Root.anchoredPosition + new Vector2(-facing * BiteFront, BiteUp) * target.Height;
-            var ring = Vector2.Lerp(hand, bite, step.Hook);
+            var ring = Vector2.Lerp(hand, drop ?? bite, step.Hook);
             // Both are drawn pointing right: turned along the chain, and for the rival flipped first.
             var along = ring - hand;
             var turn = Quaternion.Euler(0, 0, Mathf.Atan2(along.y, along.x * facing) * Mathf.Rad2Deg * facing);
@@ -869,6 +895,7 @@ namespace HeroHQ.Screens
             chain.rectTransform.sizeDelta = new Vector2(along.magnitude / px, chain.sprite.rect.height);
             chain.rectTransform.localScale = new Vector3(facing * px, px, 1);
             chain.rectTransform.localRotation = turn;
+            sag.Hang(step.Loose * SagShare * chain.rectTransform.sizeDelta.x);
             anchor.rectTransform.anchoredPosition = ring;
             anchor.rectTransform.sizeDelta = anchor.sprite.rect.size;
             var far = px * Mathf.Lerp(1, target.Scale / Scale, step.Hook);

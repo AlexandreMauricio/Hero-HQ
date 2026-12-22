@@ -53,8 +53,8 @@ namespace HeroHQ.Tests
             Assert.AreEqual(8, screen.portraitArt.Length);
             foreach (var picture in screen.portraitArt)
             {
-                Assert.AreEqual(HeroFace.PictureWidth, picture.rect.width, picture.name);
-                Assert.AreEqual(HeroFace.PictureHeight, picture.rect.height, picture.name);
+                Assert.LessOrEqual(HeroFace.PictureWidth, picture.rect.width, picture.name);
+                Assert.LessOrEqual(HeroFace.PictureHeight, picture.rect.height, picture.name);
             }
             var whole = new RectInt(0, 0, HeroFace.PictureWidth, HeroFace.PictureHeight);
             foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Tall, HeroFace.Shape.Roster })
@@ -83,7 +83,7 @@ namespace HeroHQ.Tests
                     var box = HeroFace.Boxes.Of(shape);
                     Assert.AreEqual(box.width, face.rect.width);
                     Assert.AreEqual(box.height, face.rect.height);
-                    Assert.AreEqual(HeroFace.PictureHeight - box.y - box.height, face.rect.y, "Unity counts from the bottom left");
+                    Assert.AreEqual(picture.rect.height - box.y - box.height, face.rect.y, "Unity counts from the bottom left");
                     Assert.AreSame(face, screen.FaceOf(hero, shape), "cut once");
                 }
             }

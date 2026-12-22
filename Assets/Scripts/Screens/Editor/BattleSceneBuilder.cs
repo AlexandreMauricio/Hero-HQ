@@ -19,7 +19,7 @@ namespace HeroHQ.Screens.Editor
         /// <summary>The battle figures (03 Architecture 8.11), named by hero id, and the shader that draws their rims and dimming.</summary>
         public const string FigureArtFolder = "Assets/Art/Figures";
         /// <summary>The two painted backgrounds (03 Architecture 11.2), battle and team select.</summary>
-        /// <summary>The eight hero portraits, 640 x 960, named by hero id (03 Architecture 11.1 D1c).</summary>
+        /// <summary>The eight hero portraits, 640 x 960 in the top-left corner of 1024 x 1024, named by hero id (03 Architecture 11.1 D1c).</summary>
         public const string PortraitArtFolder = "Assets/Art/Portraits";
         public const string BackgroundArtFolder = "Assets/Art/Backgrounds";
         public const string FigureShaderPath = "Assets/Art/Shaders/FigureLook.shader";

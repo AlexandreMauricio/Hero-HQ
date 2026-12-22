@@ -704,6 +704,25 @@ namespace HeroHQ.Tests
             AssertEmptyWellShows();
         }
 
+        // B122: the arrow goes once the last row is whole on screen, comes back above it, and the whole list area takes the drag.
+        [Test]
+        public void TheMoreBelowArrow_GoesAtTheEndOfTheList_AndTheGapUnderTheRowsScrollsToo()
+        {
+            PlaceGreekStrike();
+            Canvas.ForceUpdateCanvases();
+            Assert.IsTrue(View.Cue.activeSelf, "rows below");
+            void ScrollTo(float at) { View.Scroll.verticalNormalizedPosition = at; View.Scroll.onValueChanged.Invoke(default); }   // no frames here to say it
+            ScrollTo(0);
+            Assert.IsFalse(View.Cue.activeSelf, "the end: nothing below");
+            Assert.IsFalse(View.FootHint.gameObject.activeSelf, "B63: the hint only when every row fits");
+            ScrollTo(1);
+            Assert.IsTrue(View.Cue.activeSelf, "back at the top");
+            var area = (RectTransform)View.Scroll.transform;
+            Assert.IsTrue(area.GetComponent<Image>().raycastTarget);
+            Assert.AreEqual(TeamSelectView.ViewportHeight + TeamSelectView.CueStrip, area.rect.height, 0.5f, "the gap and the foot strip take the finger too");
+            Assert.Less(View.ShownHeight, area.rect.height);
+        }
+
         // B114: the whole well is inside the visible part of the list, with no "more below" arrow, hint or divider.
         void AssertEmptyWellShows()
         {

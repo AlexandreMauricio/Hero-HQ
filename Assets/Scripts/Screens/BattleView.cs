@@ -257,6 +257,8 @@ namespace HeroHQ.Screens
                 Rings = Layer("Rings"), Bodies = Layer("Figures"), Plates = Layer("Hit chips and plates"),
             };
             SpreadNow = Spread(((RectTransform)Canvas.transform).rect.width);
+            Vector2 Between(string square) => (Place(board[square], Side.Player, SpreadNow).Item1 + Place(board[square], Side.Enemy, SpreadNow).Item1) / 2;
+            var gap = (Between("F1"), Between("F5"));
             foreach (var team in new[] { fight.Players, fight.Enemies })
             {
                 foreach (var hero in team)
@@ -264,6 +266,8 @@ namespace HeroHQ.Screens
                     var (feet, scale) = Place(board[hero.Square], hero.Side, SpreadNow);
                     var figure = new HeroFigure(hero, Layers, feet, scale, ArtFor?.Invoke(hero.Hero.Id));
                     figure.ShowShield(Targeting.Covered(fight, hero));
+                    figure.Gap = gap;
+                    figure.Travelled = () => OrderFigures(actingNow);
                     figures[hero] = figure;
                 }
             }
@@ -283,11 +287,13 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// Figures far to near (higher feet first), the acting hero's figure last (B29 option 2, OWNER 2026-12-10): its body
-        /// stands in front of its neighbours. Plates stay on a layer above every figure, so no Health bar is ever covered.
+        /// stands in front of its neighbours. A drawing away from its square goes by where its feet are, in front of the hero it
+        /// strikes and behind anyone nearer (B125). Plates stay on a layer above every figure, so no Health bar is ever covered.
         /// </summary>
         void OrderFigures(Fighter acting)
         {
-            var order = figures.OrderBy(p => p.Key == acting).ThenByDescending(p => p.Value.Rest.y).ToList();
+            var order = figures.OrderBy(p => p.Key == acting && p.Value.AwayAt == null).ThenByDescending(p => p.Value.AwayAt ?? p.Value.Rest.y)
+                               .ThenBy(p => p.Value.AwayAt != null).ToList();
             for (int i = 0; i < order.Count; i++) order[i].Value.Root.SetSiblingIndex(i);
         }
 
@@ -485,9 +491,9 @@ namespace HeroHQ.Screens
         public void ShowActing(Fighter acting)
         {
             foreach (var pair in figures) pair.Value.ShowActing(pair.Key == acting);
+            actingNow = acting;
             OrderFigures(acting);
             OrderPlates();
-            actingNow = acting;
             ShowRailState();
         }
 

@@ -22,9 +22,9 @@ namespace HeroHQ.Screens
         public readonly struct Step
         {
             public Step(string drawing, float x, float seconds, float way = 0, bool trail = false, bool lands = false,
-                        float hook = -1, bool pulls = false, bool fades = false)
+                        float hook = -1, float loose = 0, bool pulls = false, bool fades = false)
             {
-                Drawing = drawing; X = x; Seconds = seconds; Way = way; Trail = trail; Lands = lands; Hook = hook; Pulls = pulls; Fades = fades;
+                Drawing = drawing; X = x; Seconds = seconds; Way = way; Trail = trail; Lands = lands; Hook = hook; Loose = loose; Pulls = pulls; Fades = fades;
             }
 
             public string Drawing { get; }
@@ -37,8 +37,10 @@ namespace HeroHQ.Screens
             public bool Trail { get; }
             /// <summary>The blow lands as this step starts: the fight's hit is shown from here.</summary>
             public bool Lands { get; }
-            /// <summary>Where the thrown anchor is, from the hand (0) to the target (1); below 0 there is none.</summary>
+            /// <summary>Where the thrown anchor is, from the hand (0) to the target, or where it drops (1); below 0 there is none.</summary>
             public float Hook { get; }
+            /// <summary>How loose its chain hangs, 0 (tight) to 1.</summary>
+            public float Loose { get; }
             /// <summary>The target is jerked toward the thrower as this step starts.</summary>
             public bool Pulls { get; }
             /// <summary>The drawing fades out over this step.</summary>
@@ -67,6 +69,15 @@ namespace HeroHQ.Screens
             new Step("pull", -2, 0.07f, hook: 1, pulls: true), new Step("pull", -8, 0.06f, hook: 1), new Step("pull", -12, 0.23f, hook: 1),
             new Step("pull", -12, 0.04f, hook: 0.62f), new Step("pull", -12, 0.04f, hook: 0.2f),
             new Step("catch", 0, 0.4f),
+        };
+        /// <summary>The same throw dodged (B126): the anchor drops to the floor between the teams and comes straight back on a loose chain.</summary>
+        public static readonly Step[] ThrowShort =
+        {
+            Throw[0], Throw[1], Throw[2],
+            new Step("throw", 24, 0.04f, hook: 0.45f), new Step("throw", 24, 0.04f, hook: 0.85f, loose: 0.3f),
+            new Step("throw", 26, 0.24f, hook: 1, loose: 1, lands: true),
+            new Step("pull", -2, 0.05f, hook: 0.8f, loose: 0.9f), new Step("pull", -8, 0.05f, hook: 0.5f, loose: 0.7f), new Step("pull", -8, 0.05f, hook: 0.22f, loose: 0.4f),
+            new Step("catch", 0, 0.3f),
         };
 
         public static readonly Step[] Hit =

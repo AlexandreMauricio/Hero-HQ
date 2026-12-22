@@ -6,7 +6,7 @@ namespace HeroHQ.Screens
     /// <summary>
     /// A hero's face for the small pictures (hero-card fast lane, OWNER 2026-11-20; look pass D1c, 03 Architecture 11.1):
     /// the card's portrait, the turn-bar entries, the acting corner and team select's faces show a <b>crop of the hero's
-    /// portrait</b> (<c>Assets/Art/Portraits/&lt;id&gt;.png</c>, 640 x 960). No portrait: the hero keeps their letters.
+    /// portrait</b> (<c>Assets/Art/Portraits/&lt;id&gt;.png</c>, 640 x 960 in the top-left corner of a 1024 x 1024 file). No portrait: the hero keeps their letters.
     /// Where a face is drawn, it sits inside a <c>RectMask2D</c> at its frame's inner edge, never past it (the inset rule).
     /// </summary>
     public static class HeroFace
@@ -30,7 +30,7 @@ namespace HeroHQ.Screens
             public RectInt Of(Shape shape) => shape == Shape.Square ? Square : shape == Shape.Tall ? Tall : Roster;
         }
 
-        /// <summary>The size of every portrait (D1c); the boxes below were measured on it (tested).</summary>
+        /// <summary>The size of every portrait, from its file's top-left corner (D1c); the boxes below were measured on it (tested).</summary>
         public const int PictureWidth = 640, PictureHeight = 960;
 
         /// <summary>

@@ -62,7 +62,7 @@ namespace HeroHQ.Tests
         public void EveryStepOfEveryMove_HasItsDrawing_ImportedAsTheFiguresAre()
         {
             var look = screen.FigureLook("thordis");
-            var used = new[] { FigureMoves.WindUp, FigureMoves.Attack, FigureMoves.Throw, FigureMoves.Hit, FigureMoves.Dodge, FigureMoves.Fall, FigureMoves.Win }
+            var used = new[] { FigureMoves.WindUp, FigureMoves.Attack, FigureMoves.Throw, FigureMoves.ThrowShort, FigureMoves.Hit, FigureMoves.Dodge, FigureMoves.Fall, FigureMoves.Win }
                 .SelectMany(m => m).Select(s => s.Drawing).Concat(new[] { "chain", "anchor", "ready_bend" }).Distinct().ToArray();
             foreach (var name in used) Assert.IsTrue(look.Moves.ContainsKey(name), name);
             Assert.AreEqual(used.Length, look.Moves.Count, "no picture in the build that nothing shows");
@@ -220,14 +220,54 @@ namespace HeroHQ.Tests
             }
         }
 
-        [Test]
-        public void AMissedThrow_DragsNobody()
+        [TestCase(Side.Player)]
+        [TestCase(Side.Enemy)]
+        public void B126_ADodgedThrow_DropsShortOnTheFloor_AndDragsNobody(Side side)
         {
-            var foe = Of(Side.Enemy, "kal");
-            var f = Of(Side.Player);
-            f.Attack(foe, true, lands: false, Vector2.zero);
-            Pass(0.9f, f, foe);
-            Assert.AreEqual(foe.Rest, foe.Root.anchoredPosition);
+            var f = Of(side);
+            var toward = side == Side.Player ? 1 : -1;
+            var anchor = (RectTransform)f.Root.Find("Anchor");
+            foreach (var foe in screen.View.Figures.Values.Where(x => x.Who.Side != side))
+            {
+                var reach = f.Attack(foe, true, lands: false, Vector2.zero);
+                for (var t = 0f; t < 1.5f; t += 0.01f)
+                {
+                    Pass(0.01f, f, foe);
+                    Assert.AreEqual(foe.Rest, foe.Root.anchoredPosition, foe.Who.Square + ": nobody is dragged");
+                    if (!anchor.gameObject.activeSelf) continue;
+                    var at = f.Root.anchoredPosition + anchor.anchoredPosition;
+                    if (Mathf.Abs(t - reach - 0.05f) > 0.005f) continue;
+                    Assert.Less(at.y, Mathf.Max(f.Rest.y, foe.Rest.y) + 0.07f * f.Height, foe.Who.Square + ": on the floor as MISS shows");
+                    foreach (var rival in screen.View.Figures.Values.Where(x => x.Who.Side != side))
+                        Assert.IsTrue(at.y < rival.Rest.y || (rival.Rest.x - at.x) * toward > HeroFigure.BodyShare / 2 * rival.Height,
+                                      $"{foe.Who.Square}: on nobody's body, {rival.Who.Square}");
+                }
+                Assert.IsFalse(f.Moves.Playing || anchor.gameObject.activeSelf);
+            }
+        }
+
+        [TestCase(Side.Player)]
+        [TestCase(Side.Enemy)]
+        public void B125_AwayFromHerSquare_SheIsBehindAnyoneNearer_AndInFrontOfHerTarget(Side side)
+        {
+            var f = Of(side);
+            screen.View.ShowActing(f.Who);
+            int Layer(HeroFigure x) => x.Root.GetSiblingIndex();
+            foreach (var foe in screen.View.Figures.Values.Where(x => x.Who.Side != side))
+            {
+                Assert.AreEqual(screen.View.Figures.Count - 1, Layer(f), "at home the acting hero is in front (B29)");
+                f.Attack(foe, special: false, lands: true, Vector2.zero);
+                for (var t = 0f; t < 1; t += 0.01f)
+                {
+                    Pass(0.01f, f);
+                    if (f.Moves.Now?.Way > 0.9f) Assert.Greater(Layer(f), Layer(foe), foe.Who.Square + ": in front of the one she strikes");
+                    if (!(f.Moves.Now?.Way > 0)) continue;
+                    var feet = f.Root.anchoredPosition.y + Out(f).y;
+                    foreach (var other in screen.View.Figures.Values.Where(x => x != f && x != foe && x.Rest.y < Mathf.Min(feet, foe.Rest.y) - 1))
+                        Assert.Less(Layer(f), Layer(other), $"{foe.Who.Square}: behind {other.Who.Side} {other.Who.Square}, who stands nearer");
+                }
+            }
+            Assert.AreEqual(screen.View.Figures.Count - 1, Layer(f), "home again");
         }
 
         [Test]

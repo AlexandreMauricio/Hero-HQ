@@ -59,7 +59,7 @@ namespace HeroHQ.Tests
         // ---- the files -----------------------------------------------------------------------------------------
 
         [Test]
-        public void EveryPictureInFigures_ImportsAsOneSprite_640By800_PivotAtTheFeet_MipmapsOn_AndIsNamedAfterAHeroId()
+        public void EveryPictureInFigures_ImportsAsOneSprite_Compressed_PivotAtTheFeet_MipmapsOn_AndIsNamedAfterAHeroId()
         {
             var files = Directory.GetFiles(BattleSceneBuilder.FigureArtFolder, "*.png");
             Assert.IsNotEmpty(files, "Kal's picture is in Assets/Art/Figures");
@@ -79,10 +79,11 @@ namespace HeroHQ.Tests
 
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 Assert.IsNotNull(sprite, path);
-                Assert.AreEqual(new Vector2(640, 800), sprite.rect.size, path + ": 640 x 800 (01 Vision, Rules for all eight)");
+                Assert.AreEqual(new Vector2(512, 1024), sprite.rect.size, path + ": run pack_for_game.py (HeroHQ-ArtSource/figures): Unity ships a mipmapped picture uncompressed unless its sides are powers of two");
+                Assert.AreEqual(TextureImporterFormat.ASTC_5x5, importer.GetPlatformTextureSettings("Android").format, path);
                 var pivot = sprite.pivot / sprite.rect.size;
-                Assert.AreEqual(0.4f, pivot.x, 0.001f, path + ": the feet point, x 256 of 640");
-                Assert.AreEqual(0.05f, pivot.y, 0.001f, path + ": the feet point, y 760 of 800 from the top");
+                Assert.AreEqual(246 / 512f, pivot.x, 0.001f, path + ": the feet point, x 246 of 512");
+                Assert.AreEqual(40 / 1024f, pivot.y, 0.001f, path + ": the feet point, 40 px up");
             }
         }
 
@@ -142,7 +143,7 @@ namespace HeroHQ.Tests
 
         [TestCase(Side.Player)]
         [TestCase(Side.Enemy)]
-        public void Kals_Box_IsHTimes800Over700Tall_ItsPivotThePicturesFeetPoint_PutOnTheSquaresFeet(Side side)
+        public void Kals_Box_IsHTimes1024Over700Tall_ItsPivotThePicturesFeetPoint_PutOnTheSquaresFeet(Side side)
         {
             var fight = Show();
             var hero = Kal(side == Side.Player ? fight.Players : fight.Enemies);
@@ -152,10 +153,10 @@ namespace HeroHQ.Tests
             var h = 330 * scale;
 
             var box = figure.Drawing.rectTransform;
-            Assert.AreEqual(h * 800 / 700, box.sizeDelta.y, 0.01f, "H x 800/700 tall");
-            Assert.AreEqual(h * 640 / 700, box.sizeDelta.x, 0.01f, "H x 640/700 wide");
-            Assert.AreEqual(0.4f, box.pivot.x, 0.001f);
-            Assert.AreEqual(0.05f, box.pivot.y, 0.001f);
+            Assert.AreEqual(h * 1024 / 700, box.sizeDelta.y, 0.01f, "H x 1024/700 tall");
+            Assert.AreEqual(h * 512 / 700, box.sizeDelta.x, 0.01f, "H x 512/700 wide");
+            Assert.AreEqual(246 / 512f, box.pivot.x, 0.001f);
+            Assert.AreEqual(40 / 1024f, box.pivot.y, 0.001f);
             Assert.AreEqual(Vector2.zero, box.anchoredPosition, "the pivot IS the feet point, which is the figure's own origin");
 
             // The pivot's place, in the field: on the square's feet. The rival's flip must not move it.
@@ -173,8 +174,8 @@ namespace HeroHQ.Tests
                 var fight = Fight.Create(data, Team(placed), data.Teams["enemy_crew"], 1);
                 screen.View.ShowFight(fight, fight.Data.Board);
                 var box = screen.View.Figures[Kal(fight.Players)].Drawing.rectTransform;
-                Assert.AreEqual(330 * scale * 800 / 700, box.sizeDelta.y, 0.01f, square);
-                Assert.AreEqual(330 * scale * 640 / 700, box.sizeDelta.x, 0.01f, square);
+                Assert.AreEqual(330 * scale * 1024 / 700, box.sizeDelta.y, 0.01f, square);
+                Assert.AreEqual(330 * scale * 512 / 700, box.sizeDelta.x, 0.01f, square);
             }
         }
 

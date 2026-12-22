@@ -192,6 +192,7 @@ namespace HeroHQ.Screens
         public Text FootHint { get; private set; }
         public GameObject FootDivider { get; private set; }
         RectTransform viewport;
+        float lastRowEnds;
 
         public RectTransform LeaderPanel { get; private set; }
         /// <summary>Hero-card fast lane (OWNER 2026-11-20; <see cref="HeroFace"/>): a hero and a shape to the hero's face crop, or null for the letters. Set by BattleScreen.</summary>
@@ -475,10 +476,12 @@ namespace HeroHQ.Screens
 
             // B44 (OWNER 2026-12-10): rows are seen whole; the scroll cue sits alone in a 52 px strip at the list's foot, on a
             // graphite disc. The viewport's bottom is set per redraw (B47: it ends at the last whole line that fits).
-            viewport = BattleView.NewRect("Viewport", SynergyPanel);
-            viewport.Band(PanelHeader + 8, SynergyHeight - 8, left: 8, right: 8);   // rows from y 530, as 17.2 says
-            var catcher = viewport.gameObject.AddComponent<Image>();
-            catcher.color = Color.clear;   // takes the finger, so the list can be scrolled by dragging
+            // B122: the finger is taken over the whole list area, the gap under the last row and the foot strip too.
+            var list = BattleView.NewRect("List", SynergyPanel);
+            list.Band(PanelHeader + 8, SynergyHeight - 8, left: 8, right: 8);   // rows from y 530, as 17.2 says
+            list.gameObject.AddComponent<Image>().color = Color.clear;
+            viewport = BattleView.NewRect("Viewport", list);
+            viewport.Inset(0);
             viewport.gameObject.AddComponent<RectMask2D>();
 
             var cue = Box("Scroll cue", SynergyPanel, (RightWidth - CueSize) / 2, SynergyHeight - 8 - CueStrip + (CueStrip - CueSize) / 2, CueSize, CueSize);
@@ -507,13 +510,14 @@ namespace HeroHQ.Screens
             RowsContent.pivot = new Vector2(0.5f, 1);
             RowsContent.sizeDelta = new Vector2(RowWidth, 0);
 
-            Scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            Scroll = list.gameObject.AddComponent<ScrollRect>();
             Scroll.viewport = viewport;
             Scroll.content = RowsContent;
             Scroll.horizontal = false;
             Scroll.vertical = true;
             Scroll.movementType = ScrollRect.MovementType.Clamped;
             Scroll.scrollSensitivity = 40;
+            Scroll.onValueChanged.AddListener(_ => ShowCue());
         }
 
         /// <summary>A row's width: the panel less its frame and padding.</summary>
@@ -1180,11 +1184,15 @@ namespace HeroHQ.Screens
             RowsScroll = y > full;
             var end = full;
             if (RowsScroll) end = lineCuts.Where(c => c <= full).DefaultIfEmpty(0).Max();
-            viewport.Band(PanelHeader + 8, PanelHeader + 8 + end, left: 8, right: 8);
-            Cue.SetActive(RowsScroll);
+            viewport.Band(0, end, left: 0, right: 0);
+            lastRowEnds = lineCuts.DefaultIfEmpty(0).Last();
+            ShowCue();
             FootHint.gameObject.SetActive(!RowsScroll && rows.Count > 0);
             FootDivider.SetActive(rows.Count > 0);
         }
+
+        // B122: the "more below" arrow, until the last row is whole on screen.
+        void ShowCue() => Cue.SetActive(RowsScroll && lastRowEnds > RowsContent.anchoredPosition.y + ShownHeight + 1);
 
         /// <summary>Team select fixes (B31): a number and its unit never split: the space before "%" becomes a no-break space.</summary>
         public static string KeepUnits(string words) =>
