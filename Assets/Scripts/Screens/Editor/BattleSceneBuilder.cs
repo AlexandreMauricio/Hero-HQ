@@ -70,6 +70,7 @@ namespace HeroHQ.Screens.Editor
             screen.labelFont = LabelFont();
             screen.sentenceFont = SentenceFont();
             screen.figureArt = FigureArt();
+            screen.moveArt = MoveArt();
             screen.figureShader = FigureShader();
             screen.portraitArt = PortraitArt();
             screen.uiArt = UiArt();
@@ -98,6 +99,10 @@ namespace HeroHQ.Screens.Editor
         // Every picture in the figures folder, as sprites: the scene refers to them so a build carries them (8.11 F5). A
         // picture that did not import as a sprite stops the build.
         public static Sprite[] FigureArt() => SpritesIn(FigureArtFolder);
+
+        /// <summary>The drawings of the quick moves (card 111), named hero id, underscore, drawing.</summary>
+        public const string MoveArtFolder = "Assets/Art/Moves";
+        public static Sprite[] MoveArt() => SpritesIn(MoveArtFolder);
 
         // The portraits (D1c), loaded the same way: the scene refers to them so a build carries them.
         public static Sprite[] PortraitArt() => SpritesIn(PortraitArtFolder);

@@ -26,7 +26,8 @@ namespace HeroHQ.Screens
     //   lunge     the computer plays both sides; frozen mid-lunge of the first skill (card 84); lunge:<hero id>: of that
     //             hero's first skill, on either side; lunge:<hero id>:enemy or :player
     //             picks the side (card 88: every back-row lunge)
-    //   fight     the computer plays both sides to the end, nothing changed (the sound log, card 99)
+    //   fight     the computer plays both sides to the end, nothing changed (the sound log, card 99); fight:<seed> plays that
+    //             seed's fight (card 111: fight films)
     //   hit       the computer plays both sides; frozen 0.08 s into the first hit's flash and recoil (card 84)
     // The team is hero_squad against the seed's rival crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
@@ -64,13 +65,17 @@ namespace HeroHQ.Screens
         /// <summary>The number in "charging:62" (every hero's charge) or "burst:150" (milliseconds); 100 without one.</summary>
         public static int Number { get; private set; }
 
+        /// <summary>The number in "fight:62"; 0 without one.</summary>
+        static int Seed { get; set; }
+
         public static State? Parse(string word)
         {
             var parts = (word ?? "").Trim().Split(':');
             Number = 100;
+            Seed = 0;
             if (parts.Length > 1 && int.TryParse(parts[1], out var number))
             {
-                Number = number;
+                Number = Seed = number;
                 parts = parts.Where((_, i) => i != 1).ToArray();   // the rest reads as without the number
             }
             Hero = parts.Length > 1 ? parts[1] : null;
@@ -163,6 +168,7 @@ namespace HeroHQ.Screens
         /// <summary>The first seed whose fight shows the state within a few actions, the computer choosing for both sides.</summary>
         public static int SeedFor(GameData data, State state)
         {
+            if (state == State.Fight && Seed > 0) return Seed;
             if (!PlaysYourSide(state) || state == State.Fight) return 1;
             for (var seed = 1; seed <= 5000; seed++)
             {

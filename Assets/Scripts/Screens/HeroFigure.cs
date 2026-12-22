@@ -53,11 +53,6 @@ namespace HeroHQ.Screens
         public const float OutlineWidth = 6;
         const int MarkSize = 18;
 
-        /// <summary>
-        /// A picture's size (8.11 F5): 640 x 800 px, the body 700 of the 800 (head top y 60, soles y 760), so on screen the
-        /// picture is H x 800/700 tall and H x 640/700 wide, its feet point on the square's feet.
-        /// </summary>
-        public const float PictureWidthShare = 640f / 700f, PictureHeightShare = 800f / 700f;
         /// <summary>The rival's picture is the same one flipped, each colour at 85 % of its brightness (OWNER, 01 Vision *Battle figures*).</summary>
         public const float RivalBrightness = 0.85f;
         /// <summary>How far the rim round a picture reaches: glow, aim and acting 6 px (17.5); the hold's spot and the enemy's aim a little more, as the placeholder's frames do.</summary>
@@ -75,6 +70,12 @@ namespace HeroHQ.Screens
         {
             public Sprite Sprite;
             public Material Silhouette, Dimmed;
+            /// <summary>Card 111: the hero's drawings for the quick moves, by name (<see cref="FigureMoves"/>), or null: moved by code alone.</summary>
+            public IReadOnlyDictionary<string, Sprite> Moves;
+            /// <summary>With <see cref="Moves"/>: the everyday look, bending. This look's three materials are then this figure's own.</summary>
+            public Material Bending;
+            /// <summary>How many px of the picture are the hero's height, head to feet.</summary>
+            public float Stands = 700;
         }
 
         /// <summary>The four drawing layers of the field, back to front (17.3.1's order).</summary>
@@ -112,6 +113,7 @@ namespace HeroHQ.Screens
         readonly Image chargeLine;
         readonly Pulse readyGlow;
         readonly ArtLook art;
+        readonly List<(Image image, Vector2 at)> pictures = new List<(Image, Vector2)>();   // the figure and its lights: every copy of the picture
         readonly Color side;
         readonly float facing;   // +1: faces right (yours); -1: faces left (the rival's)
 
@@ -182,9 +184,11 @@ namespace HeroHQ.Screens
                 // The rival is the same picture, flipped (PlacePicture) and each colour at 85 % of its brightness.
                 var tint = mine ? Color.white : new Color(RivalBrightness, RivalBrightness, RivalBrightness, 1);
                 var picture = BattleView.Panel("Figure", Root, tint, art.Sprite);
-                PlacePicture(picture.rectTransform);
+                PlacePicture(picture);
                 Drawing = picture;
+                picture.material = art.Bending;   // null: Unity's default UI material
                 Box = picture.gameObject;
+                if (art.Moves != null) BuildMoves(tint);
             }
 
             // ---- the moments (01 Vision Battle animation): breathe, flash, wind-up on the box; an overlay of the shape over it ----
@@ -198,10 +202,10 @@ namespace HeroHQ.Screens
             {
                 overlay = BattleView.Panel("Overlay", Root, Color.white, art.Sprite);
                 overlay.material = art.Silhouette;
-                PlacePicture(overlay.rectTransform);
+                PlacePicture(overlay);
             }
             Motion = Root.gameObject.AddComponent<FigureMotion>();
-            Motion.Setup(overlay, BreathePhase * who.Slot + (mine ? 0 : BreathePhase / 2));
+            Motion.Setup(overlay, BreathePhase * who.Slot + (mine ? 0 : BreathePhase / 2), Moves == null ? null : new[] { art.Bending, art.Silhouette, art.Dimmed });
 
             // ---- the hit chip on the legs (the cover shield is effect slot 0 on the plate, B14) ----
             Marks = Part(who.Hero.Name, layers.Plates, feet);   // 17.14.1: the chip draws with its plate, far to near, so a nearer body never hides it
@@ -317,15 +321,25 @@ namespace HeroHQ.Screens
             rect.anchoredPosition = place;
         }
 
-        // A picture's box (8.11 F5): H x 640/700 wide and H x 800/700 tall, its pivot read from the sprite (the feet point,
-        // 0.4 / 0.05), put on the figure's feet. The rival's is flipped about that pivot, so its feet stay on the square.
-        void PlacePicture(RectTransform rect)
+        // A copy of the hero's picture, `at` px off its place (a glow's copies); it changes drawing with the figure from now on.
+        void PlacePicture(Image image, Vector2 at = default)
         {
+            pictures.Add((image, at));
+            PutDrawing(image, art.Sprite, at, 1);
+        }
+
+        // A drawing's box (8.11 F5): its own size, scaled so `Stands` of its px are H (a 640 x 800 figure: H x 800/700 tall), its
+        // pivot read from the sprite (the feet point), put on the figure's feet. The rival's is flipped about that pivot, so its
+        // feet stay on the square.
+        void PutDrawing(Image image, Sprite drawing, Vector2 at, float size)
+        {
+            var rect = image.rectTransform;
+            image.sprite = drawing;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0);   // the feet: the figure's box has its pivot there
-            rect.pivot = art.Sprite.pivot / art.Sprite.rect.size;
-            rect.sizeDelta = new Vector2(PictureWidthShare * Height, PictureHeightShare * Height);
-            rect.anchoredPosition = Vector2.zero;
-            rect.localScale = new Vector3(facing, 1, 1);
+            rect.pivot = drawing.pivot / drawing.rect.size;
+            rect.sizeDelta = drawing.rect.size * (Height / art.Stands);
+            rect.anchoredPosition = at;
+            rect.localScale = new Vector3(facing * size, size, 1);
         }
 
         // A rim: the picture drawn again behind the figure as a flat colour, with uGUI's Outline effect moving four copies
@@ -334,7 +348,7 @@ namespace HeroHQ.Screens
         {
             var image = BattleView.Panel(name, Root, colour, art.Sprite);
             image.material = art.Silhouette;
-            PlacePicture(image.rectTransform);
+            PlacePicture(image);
             var outline = image.gameObject.AddComponent<Outline>();
             outline.effectColor = colour;
             outline.effectDistance = new Vector2(distance, -distance);
@@ -700,6 +714,7 @@ namespace HeroHQ.Screens
             if (KnockedOut) return;
             var t = FigureMotion.Tune;
             Motion.Flash();
+            if (Moves != null) { Moves.Play(FigureMoves.Hit); return; }
             var by = new Vector2(-facing * t.RecoilPixels, 0);
             foreach (var part in Parts) MoverOf(part).Nudge(by, t.HitSeconds, 0.25f);
         }
@@ -707,7 +722,170 @@ namespace HeroHQ.Screens
         /// <summary>The Ultimate's wind-up before the cut-in: crouch and gold glow, held until the lunge.</summary>
         public void WindUp()
         {
-            if (!KnockedOut) Motion.WindUp();
+            if (KnockedOut) return;
+            Motion.WindUp();
+            Moves?.Play(FigureMoves.WindUp);
+        }
+
+        /// <summary>The wind-up ends with no lunge after it (a skill that touches no enemy; B123).</summary>
+        public void Settle()
+        {
+            Motion.Release();
+            Moves?.Rest();
+        }
+
+        // ---- the quick moves of a hero with drawings (card 111; FigureMoves) ----------------------------------------------
+
+        /// <summary>The player of this hero's drawn moves; null for a hero with one picture, who is moved by code alone.</summary>
+        public FigureMoves Moves { get; private set; }
+
+        /// <summary>From the feet point to the middle of the anchor's head in the <c>strike</c> drawing, and to the hand that holds
+        /// the chain in <c>throw</c> and <c>pull</c>, in shares of the hero's height (measured in cut_moves.py, HeroHQ-ArtSource/thordis/inked).</summary>
+        const float StrikeReach = 0.668f;
+        static readonly Vector2 ThrowHand = new Vector2(0.588f, 0.67f), PullHand = new Vector2(0.26f, 0.5f);
+        /// <summary>Where the thrown anchor bites: this share of the target's height up, and in front of its middle.</summary>
+        public const float BiteUp = 0.3f, BiteFront = 0.16f;
+        /// <summary>How far the dragged target is jerked toward the thrower, and how long until it is back.</summary>
+        public const float JerkPixels = 70, JerkSeconds = 0.5f;
+        const float TrailAlpha = 0.3f;
+
+        Image trail, chain, anchor, fallingDrawing;
+        HeroFigure target;
+        bool bites;
+
+        // The faint copy behind the drawing, the chain and the flying anchor, off until a step asks for them. They lie under the
+        // drawing: a chain comes out from behind the fist.
+        void BuildMoves(Color tint)
+        {
+            Image Part(string name, Sprite sprite)
+            {
+                var image = BattleView.Panel(name, Root, tint, sprite);
+                image.transform.SetSiblingIndex(Box.transform.GetSiblingIndex());
+                image.gameObject.SetActive(false);
+                return image;
+            }
+            trail = Part("Trail", art.Sprite);
+            if (art.Moves.TryGetValue("chain", out var link) && art.Moves.TryGetValue("anchor", out var head))
+            {
+                chain = Part("Chain", link);
+                chain.type = Image.Type.Tiled;
+                chain.rectTransform.pivot = new Vector2(0, 0.5f);
+                anchor = Part("Anchor", head);
+                anchor.rectTransform.pivot = head.pivot / head.rect.size;
+                foreach (var image in new[] { chain, anchor }) image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0);
+            }
+            Moves = Root.gameObject.AddComponent<FigureMoves>();
+            Moves.Setup(this);
+        }
+
+        /// <summary>
+        /// The hero attacks <paramref name="on"/>: with drawings, a dash to it and a strike, or for a Special the thrown anchor if it
+        /// has one; without them, the lunge <paramref name="lunge"/> px out. Returns the seconds until the blow lands.
+        /// <paramref name="lands"/>: the fight says it hits (a dodged anchor drags nobody).
+        /// </summary>
+        public float Attack(HeroFigure on, bool special, bool lands, Vector2 lunge)
+        {
+            if (KnockedOut) return 0;
+            if (Moves == null || on == null)
+            {
+                Moves?.Rest();
+                Lunge(lunge);
+                return FigureMotion.Tune.LungeReach;
+            }
+            target = on;
+            bites = lands;
+            var woundUp = Motion.WindingUp;
+            Motion.Release();
+            return Moves.Play(special && chain != null ? FigureMoves.Throw : FigureMoves.Attack, woundUp);
+        }
+
+        /// <summary>A skill missed this hero: with drawings, they lean out of the way.</summary>
+        public void Dodge()
+        {
+            if (!KnockedOut) Moves?.Play(FigureMoves.Dodge);
+        }
+
+        /// <summary>This hero's side won: with drawings, they celebrate until the screen goes. False: nothing to show.</summary>
+        public bool Win()
+        {
+            if (KnockedOut || Moves == null) return false;
+            Moves.Play(FigureMoves.Win);
+            return true;
+        }
+
+        // Dragged toward the thrower and back. Only the body and its floor disc: the Health bar stays readable.
+        void Jerk(Vector2 toward)
+        {
+            if (KnockedOut) return;
+            foreach (var part in new[] { Root, Ground }) MoverOf(part).Nudge(toward.normalized * JerkPixels, JerkSeconds, 0.25f);
+        }
+
+        // A step's place from the feet. On the way to a target the hero also takes its size: the field shrinks into the distance.
+        (Vector2 at, float size) PlaceOf(FigureMoves.Step step)
+        {
+            var at = new Vector2(facing * step.X * Scale, 0);
+            if (step.Way == 0) return (at, 1);
+            var beside = target.Stands - new Vector2(facing * StrikeReach * target.Height, 0) - Stands;
+            return (at + beside * step.Way, Mathf.Lerp(1, target.Scale / Scale, step.Way));
+        }
+
+        /// <summary>A new step of a move: its drawing, on the figure and every light round it, or on the fallen copy.</summary>
+        public void ShowStep(FigureMoves.Step step, FigureMoves.Step before)
+        {
+            var (at, size) = PlaceOf(step);
+            var drawing = art.Moves[step.Drawing];
+            if (fallingDrawing != null) PutDrawing(fallingDrawing, drawing, at, size);
+            else foreach (var (image, own) in pictures) PutDrawing(image, drawing, at + own, size);
+            Motion.Bends = step.Drawing == FigureMoves.Ready;
+            trail.gameObject.SetActive(step.Trail);
+            if (step.Trail)
+            {
+                var (from, was) = PlaceOf(before);
+                PutDrawing(trail, art.Moves[before.Drawing], (from + at) / 2, (was + size) / 2);
+                trail.color = new Color(Drawing.color.r, Drawing.color.g, Drawing.color.b, TrailAlpha);
+            }
+            if (step.Pulls && bites) target.Jerk(Stands - target.Stands);
+            FollowStep(step, 0);
+        }
+
+        /// <summary>Every frame of a step, <paramref name="share"/> of it gone: the chain follows the body it holds; a fallen hero fades.</summary>
+        public void FollowStep(FigureMoves.Step step, float share)
+        {
+            if (step.Fades && fallingDrawing != null) fallingDrawing.color = new Color(fallingDrawing.color.r, fallingDrawing.color.g, fallingDrawing.color.b, 1 - share);
+            if (chain == null) return;
+            var thrown = step.Hook >= 0;
+            chain.gameObject.SetActive(thrown);
+            anchor.gameObject.SetActive(thrown);
+            if (!thrown) return;
+            var px = Height / art.Stands;   // one px of the drawings on screen
+            var hand = (step.Drawing == "pull" ? PullHand : ThrowHand) * Height;
+            hand = new Vector2(facing * hand.x, hand.y) + PlaceOf(step).at;
+            var bite = target.Root.anchoredPosition - Root.anchoredPosition + new Vector2(-facing * BiteFront, BiteUp) * target.Height;
+            var ring = Vector2.Lerp(hand, bite, step.Hook);
+            // Both are drawn pointing right: turned along the chain, and for the rival flipped first.
+            var along = ring - hand;
+            var turn = Quaternion.Euler(0, 0, Mathf.Atan2(along.y, along.x * facing) * Mathf.Rad2Deg * facing);
+            chain.rectTransform.anchoredPosition = hand;
+            chain.rectTransform.sizeDelta = new Vector2(along.magnitude / px, chain.sprite.rect.height);
+            chain.rectTransform.localScale = new Vector3(facing * px, px, 1);
+            chain.rectTransform.localRotation = turn;
+            anchor.rectTransform.anchoredPosition = ring;
+            anchor.rectTransform.sizeDelta = anchor.sprite.rect.size;
+            var far = px * Mathf.Lerp(1, target.Scale / Scale, step.Hook);
+            anchor.rectTransform.localScale = new Vector3(facing * far, far, 1);
+            anchor.rectTransform.localRotation = turn;
+        }
+
+        /// <summary>The move is over: the ready drawing at home, or, for a fallen hero, nothing.</summary>
+        public void ShowReady()
+        {
+            if (fallingDrawing != null)
+            {
+                Mover.Remove(fallingDrawing.gameObject);
+                fallingDrawing = null;
+                Moves.enabled = false;
+            }
+            else ShowStep(new FigureMoves.Step(FigureMoves.Ready, 0, 0), default);
         }
 
         /// <summary>17.15: the soft gold floor ring in place of the blue disc while your hero acts.</summary>
@@ -821,8 +999,7 @@ namespace HeroHQ.Screens
                     var image = BattleView.Panel("Copy", root, new Color(colour.r, colour.g, colour.b, alpha), art.Sprite);
                     image.material = art.Silhouette;
                     image.raycastTarget = false;
-                    PlacePicture(image.rectTransform);
-                    image.rectTransform.anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * r;
+                    PlacePicture(image, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * r);
                 }
             return root.gameObject;
         }
@@ -884,7 +1061,7 @@ namespace HeroHQ.Screens
                 grey.a = colour.a;
                 image.color = grey;
             }
-            if (Drawing != null) Drawing.material = Dimmed ? art.Dimmed : null;   // null: Unity's default UI material
+            if (Drawing != null) Drawing.material = Dimmed ? art.Dimmed : art.Bending;
             HitChip.SetActive(hitChance.HasValue && standing);
             HitText.text = hitChance.HasValue ? HitWords(hitChance.Value) : "";
         }
@@ -945,6 +1122,16 @@ namespace HeroHQ.Screens
             var copy = Object.Instantiate(Box, Root, false);
             copy.name = "Falling box";
             copy.transform.SetSiblingIndex(Box.transform.GetSiblingIndex());
+            falling = (RectTransform)copy.transform;
+            if (Moves != null)
+            {
+                // Drawn: they fall and lie there a moment instead (FigureMoves.Fall), in colour, and nothing slides.
+                fallenFrom = Vector2.zero;
+                fallingDrawing = copy.GetComponent<Image>();
+                fallingDrawing.material = null;
+                Moves.Play(FigureMoves.Fall);
+                return;
+            }
             foreach (var graphic in copy.GetComponentsInChildren<Graphic>(true))
             {
                 var grey = Color.Lerp(graphic.color, BattleView.Grey, 0.75f);
@@ -952,10 +1139,8 @@ namespace HeroHQ.Screens
                 graphic.color = grey;
             }
             var outward = new Vector2(Who.Side == Side.Player ? -FallPixels : FallPixels, 0);
-            var rect = (RectTransform)copy.transform;
-            falling = rect;
-            fallenFrom = rect.anchoredPosition;
-            copy.AddComponent<Mover>().MoveTo(rect.anchoredPosition + outward, FallSeconds, vanish: true);
+            fallenFrom = falling.anchoredPosition;
+            copy.AddComponent<Mover>().MoveTo(falling.anchoredPosition + outward, FallSeconds, vanish: true);
         }
     }
 }

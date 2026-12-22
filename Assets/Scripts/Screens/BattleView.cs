@@ -472,6 +472,15 @@ namespace HeroHQ.Screens
             }
         }
 
+        /// <summary>The fight is decided: the winning side's standing heroes who have a win to show play it. False: nobody has.</summary>
+        public bool ShowWin(Side winners)
+        {
+            var any = false;
+            foreach (var figure in figures.Values)
+                if (figure.Who.Side == winners && figure.Win()) any = true;
+            return any;
+        }
+
         /// <summary>The ring goes on the acting hero (null: nobody), and the bottom band says whose turn it is (17.3).</summary>
         public void ShowActing(Fighter acting)
         {
@@ -1429,6 +1438,9 @@ namespace HeroHQ.Screens
                 case FightEventKind.Healed:
                     if (e.Kind == FightEventKind.Damaged) figure?.Hit();   // flash and recoil (01 Vision Battle animation)
                     figure?.ShowHealth(playback.Health(e.Who), e.Who.MaxHealth, BarrierOf(e.Who));
+                    break;
+                case FightEventKind.Missed:
+                    figure?.Dodge();
                     break;
                 case FightEventKind.KnockedOut:
                     figure?.ShowKnockedOut();

@@ -63,13 +63,40 @@ namespace HeroHQ.Screens
         public static readonly Color HitRed = new Color32(0xFF, 0x6E, 0x64, 0xFF);
 
         /// <summary>Sets the box up: the overlay copies <paramref name="shape"/> (the picture, or the placeholder's box).</summary>
-        public void Setup(Image overlayImage, float phaseSeconds)
+        /// <param name="bending">This figure's own materials when it breathes by bending its drawing (card 111), else null.</param>
+        public void Setup(Image overlayImage, float phaseSeconds, Material[] bending = null)
         {
+            this.bending = bending;
             rect = (RectTransform)transform;
             overlay = overlayImage;
             overlay.raycastTarget = false;
             overlay.enabled = false;
             phase = phaseSeconds;
+        }
+
+        Material[] bending;
+        /// <summary>The drawing on show is the one that breathes; the quick moves' drawings are held still.</summary>
+        public bool Bends = true;
+        static readonly int Rise = Shader.PropertyToID("_Rise"), Sway = Shader.PropertyToID("_Sway");
+
+        // The breath of a hero with drawings: the picture itself bends (FigureLook.shader), the boots stay still. In px of the
+        // drawing, from the approved mock-up: the chest rises 4, and the braid, the coat's back and its front swing a little late.
+        void Bend(float breath)
+        {
+            float At(float lag) => Bends ? Mathf.Sin(2 * Mathf.PI * (breath - lag)) : 0;
+            var sway = new Vector4(1.2f * At(0.08f), 6.7f * At(0.22f), 5.9f * At(0.28f), 4.4f * At(0.34f));
+            foreach (var material in bending)
+            {
+                material.SetFloat(Rise, 4.1f * At(0));
+                material.SetVector(Sway, sway);
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (bending == null) return;
+            foreach (var material in bending)
+                if (Application.isPlaying) Destroy(material); else DestroyImmediate(material);
         }
 
         /// <summary>The red flash of a hit, starting now.</summary>
@@ -92,9 +119,11 @@ namespace HeroHQ.Screens
             age += seconds;
 
             // Breathe: up to BreatheSquash taller, half that narrower, a sine over BreatheSeconds.
-            var breathe = t.BreatheSeconds > 0 ? Mathf.Sin(2 * Mathf.PI * (age + phase) / t.BreatheSeconds) : 0;
-            var sy = 1 + t.BreatheSquash * breathe;
-            var sx = 1 - t.BreatheSquash * 0.5f * breathe;
+            var breath = t.BreatheSeconds > 0 ? (age + phase) / t.BreatheSeconds : 0;
+            var squash = bending == null ? t.BreatheSquash * Mathf.Sin(2 * Mathf.PI * breath) : 0;
+            if (bending != null) Bend(breath);
+            var sy = 1 + squash;
+            var sx = 1 - squash * 0.5f;
 
             var glow = 0f;
             if (windUpAge >= 0)
@@ -102,8 +131,11 @@ namespace HeroHQ.Screens
                 windUpAge += seconds;
                 // eased in over the wind-up, then held until the lunge releases it
                 var k = Mover.Ease(t.WindUpSeconds > 0 ? windUpAge / t.WindUpSeconds : 1);
-                sy *= 1 - t.WindUpCrouch * k;
-                sx *= 1 + t.WindUpCrouch * 0.5f * k;
+                if (bending == null)   // the wind-up drawing has its own crouch
+                {
+                    sy *= 1 - t.WindUpCrouch * k;
+                    sx *= 1 + t.WindUpCrouch * 0.5f * k;
+                }
                 glow = t.WindUpGlow * k;
             }
             rect.localScale = new Vector3(sx, sy, 1);

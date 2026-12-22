@@ -62,6 +62,9 @@ namespace HeroHQ.Rules
         static readonly string[] EnemyTargets = { "enemy", "enemy_and_neighbours", "all_enemies", "next_enemy" };
         static readonly string[] ChosenEnemyTargets = { "enemy", "enemy_and_neighbours" };
 
+        /// <summary>Whether any piece of the skill is for an enemy (the screen lunges only then; B123).</summary>
+        public static bool TouchesEnemies(SkillDef skill) => skill.Pieces.Any(p => EnemyTargets.Contains(p.Target));
+
         public static SkillDef Skill(Fighter hero, Button button)
         {
             switch (button)
@@ -90,7 +93,7 @@ namespace HeroHQ.Rules
                           : chosenAlly ? Targeting.Allies(fight, actor, includeSelf: true)
                           : new Fighter[0];
 
-            var missChance = skill.Pieces.Any(p => EnemyTargets.Contains(p.Target))
+            var missChance = TouchesEnemies(skill)
                 ? Targeting.Opponents(fight, actor).ToDictionary(e => e, e => MissChance(fight, actor, skill, e))
                 : new Dictionary<Fighter, double>();
 
@@ -180,7 +183,7 @@ namespace HeroHQ.Rules
             }
 
             // "first attack" (02 GDD 7.3) is the whole of the first skill aimed at an enemy, hit or miss (R4): it ends here
-            if (skill.Pieces.Any(p => EnemyTargets.Contains(p.Target)))
+            if (TouchesEnemies(skill))
             {
                 actor.Attacked = true;
                 events.AddRange(AfterAttack(fight, actor, rolled));

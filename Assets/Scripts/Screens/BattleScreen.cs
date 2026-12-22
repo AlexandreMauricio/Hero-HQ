@@ -36,6 +36,8 @@ namespace HeroHQ.Screens
 
         [Tooltip("The battle figures in Assets/Art/Figures, named by hero id (set by BattleSceneBuilder; 03 Architecture 8.11). A hero without one stands as the placeholder.")]
         public Sprite[] figureArt;
+        [Tooltip("The drawings of the quick moves in Assets/Art/Moves, named <hero id>_<drawing> (set by BattleSceneBuilder; card 111). A hero without a <hero id>_ready is one picture, moved by code.")]
+        public Sprite[] moveArt;
         /// <summary>The eight portraits by hero id (D1c); the faces everywhere are crops of these.</summary>
         public Sprite[] portraitArt;
         /// <summary>UI kit v2 by file name, frames first (D1d, 03 Architecture 11.1).</summary>
@@ -367,7 +369,7 @@ namespace HeroHQ.Screens
                     }
 
                     var acted = fight.Act(choice);
-                    yield return StartCoroutine(Play(acted));
+                    yield return StartCoroutine(Play(acted, choice.Target));
                     View.ShowActing(null);
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
                     if (autoplay && DebugStart.Reached(debugState.Value, acted)) autoplay = false;   // from here, your taps again
@@ -375,6 +377,7 @@ namespace HeroHQ.Screens
                 }
 
                 Debug.Log($"Battle: {fight.Outcome} after {turns} turns (seed {seed})");
+                if (View.ShowWin(fight.Outcome == Outcome.Won ? Side.Player : Side.Enemy)) yield return new WaitForSeconds(FigureMoves.WinSeconds);
                 ShowResult();
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
                 if (debugState == DebugStart.State.Fight || debugState == DebugStart.State.Result || debugState == DebugStart.State.Defeat) DebugStart.SayReady(debugState.Value);
@@ -490,9 +493,10 @@ namespace HeroHQ.Screens
         // an ultimate waits for its cut-in to hand the screen back (P2b-01), or 0.3 s for the off look. At the end the
         // effect chips and the Barrier are redrawn from the fighters. A turn counts when it starts, a skipped one too
         // (as the fight report counts them, 4.10).
-        IEnumerator Play(IReadOnlyList<FightEvent> batch)
+        IEnumerator Play(IReadOnlyList<FightEvent> batch, Fighter aimed = null)
         {
             turns += TurnsIn(batch);
+            FigureMoves move = null;
             foreach (var e in batch)
             {
                 // 01 Vision Battle animation: an Ultimate winds up before its cut-in; every skill lunges after it, and the
@@ -521,18 +525,27 @@ namespace HeroHQ.Screens
 #endif
                 if (cutIn != null) yield return new WaitUntil(() => cutIn == null || cutIn.BattleShows);
                 else if (hold > 0) yield return new WaitForSeconds(hold);
-                if (actor != null)
+                if (actor != null && !SkillResolver.TouchesEnemies(SkillResolver.Skill(e.Who, e.Button.Value))) actor.Settle();   // B123: a heal or a shield goes nowhere
+                else if (actor != null)
                 {
-                    actor.Lunge(View.LungeBy(actor));
+                    // At the hero it was aimed at, or for a skill with no choice the first enemy it touches.
+                    var foe = aimed != null && aimed.Side != e.Who.Side ? aimed : batch.FirstOrDefault(b => Strikes(b, e.Who))?.Who;
+                    var lands = batch.Any(b => b.Kind == FightEventKind.Damaged && b.Who == foe);
+                    var reach = actor.Attack(foe == null ? null : View.Figures[foe], e.Button == HeroHQ.Rules.Button.Special, lands, View.LungeBy(actor));
+                    move = actor.Moves;
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                    if (debugState == DebugStart.State.Lunge && DebugStart.Shows(debugState.Value, e)) yield return Freeze(FigureMotion.Tune.LungeReach * 0.8f);
+                    if (debugState == DebugStart.State.Lunge && DebugStart.Shows(debugState.Value, e)) yield return Freeze(reach * 0.8f);
 #endif
-                    yield return new WaitForSeconds(FigureMotion.Tune.LungeReach);
+                    yield return new WaitForSeconds(reach);
                 }
             }
             View.SyncAfterAction(fight, playback);
             ultimatePlays = false;
+            while (move != null && move.Playing) yield return null;   // home again before the next hero starts
         }
+
+        static bool Strikes(FightEvent e, Fighter actor) =>
+            (e.Kind == FightEventKind.Damaged || e.Kind == FightEventKind.Missed) && e.Who.Side != actor.Side;
 
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
         // The shot tool's still of a moment: wait, then hold the fight for good (as the MISS freeze above).
@@ -577,6 +590,8 @@ namespace HeroHQ.Screens
         }
 
         Material silhouette, dimmed;
+        /// <summary>The move drawings' one scale: a standing hero is this many px, head to feet (cut_moves.py).</summary>
+        const float MovesStand = 432;
 
         /// <summary>
         /// The picture hero <paramref name="id"/> stands as on the board and the two looks drawn on it (03 Architecture 8.11), or
@@ -588,6 +603,23 @@ namespace HeroHQ.Screens
         {
             var sprite = id == null || figureArt == null || figureShader == null ? null : figureArt.FirstOrDefault(s => s != null && s.name == id);
             if (sprite == null) return null;
+            var moves = moveArt?.Where(s => s != null && s.name.StartsWith(id + "_")).ToDictionary(s => s.name.Substring(id.Length + 1));
+            if (moves != null && moves.TryGetValue(FigureMoves.Ready, out var ready))
+            {
+                Material Bending(string name, string property = null, float value = 0)
+                {
+                    var material = new Material(figureShader) { name = name };
+                    material.EnableKeyword("BEND");
+                    material.SetTexture("_BendTex", moves["ready_bend"].texture);
+                    if (property != null) material.SetFloat(property, value);
+                    return material;
+                }
+                return new HeroFigure.ArtLook
+                {
+                    Sprite = ready, Moves = moves, Stands = MovesStand,
+                    Bending = Bending("Figure bending"), Silhouette = Bending("Figure bending silhouette", "_Fill", 1), Dimmed = Bending("Figure bending dimmed", "_Grey", 0.5f),
+                };
+            }
             if (silhouette == null)
             {
                 silhouette = new Material(figureShader) { name = "Figure silhouette" };
