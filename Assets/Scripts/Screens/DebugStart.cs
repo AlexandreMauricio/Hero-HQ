@@ -28,12 +28,13 @@ namespace HeroHQ.Screens
     //             picks the side (card 88: every back-row lunge)
     //   fight     the computer plays both sides to the end, nothing changed (the sound log, card 99); fight:<seed> plays that
     //             seed's fight (card 111: fight films)
+    //   roster    roster:<n>: team select with n heroes, the eight and stand-ins copied from them (card 137: the scrolling roster)
     //   hit       the computer plays both sides; frozen 0.08 s into the first hit's flash and recoil (card 84)
     // The team is hero_squad against the seed's rival crew; the seed is found by playing the fight here first, so the same state
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst, Fight }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst, Fight, Roster }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -81,6 +82,34 @@ namespace HeroHQ.Screens
             Hero = parts.Length > 1 ? parts[1] : null;
             OnSide = parts.Length > 2 && Enum.TryParse(parts[2], true, out Side side) ? side : (Side?)null;
             return !int.TryParse(parts[0], out _) && Enum.TryParse(parts[0], true, out State s) && Enum.IsDefined(typeof(State), s) ? s : (State?)null;
+        }
+
+        /// <summary>heroes.json's text with stand-ins added until there are <paramref name="count"/> heroes: "Hero 9" is the first hero again, and so on.</summary>
+        public static string WithStandIns(string heroes, int count)
+        {
+            var list = Newtonsoft.Json.Linq.JArray.Parse(heroes);
+            for (int real = list.Count, i = real; i < count; i++)
+            {
+                var copy = list[i % real].DeepClone();
+                copy["id"] = StandInId((string)copy["id"], i + 1);
+                copy["name"] = copy["short_name"] = "Hero " + (i + 1);
+                list.Add(copy);
+            }
+            return list.ToString();
+        }
+
+        static string StandInId(string id, int number) => id + "~" + number;
+
+        /// <summary>The same pictures again under the stand-ins' ids.</summary>
+        public static Sprite[] WithStandIns(Sprite[] art, GameData data) => art.Concat(
+            from id in data.Heroes.Keys where id.Contains('~')
+            from sprite in art where sprite != null && sprite.name == id.Split('~')[0]
+            select Named(UnityEngine.Object.Instantiate(sprite), id)).ToArray();
+
+        static Sprite Named(Sprite sprite, string name)
+        {
+            sprite.name = name;
+            return sprite;
         }
 
         /// <summary>The team you play: hero_squad, or with <see cref="Hero"/> the first non-enemy team that has them.</summary>

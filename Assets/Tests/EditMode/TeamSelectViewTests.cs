@@ -7,6 +7,7 @@ using HeroHQ.Screens;
 using HeroHQ.Screens.Editor;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace HeroHQ.Tests
@@ -563,6 +564,127 @@ namespace HeroHQ.Tests
             Assert.IsNull(screen.CardOf);
             screen.GoBack();
             Assert.IsFalse(screen.SettingsOpen, "nothing to close");
+        }
+
+        // ---- the scrolling roster (card 137) ---------------------------------------------------------------------------------
+
+        // Forty heroes: the eight and stand-ins. Test data only; the game has no such heroes.
+        void Forty()
+        {
+            var data = GameData.Load(DebugStart.WithStandIns(Read("heroes.json"), 40), Read("classes.json"), Read("traits.json"), Read("tuning.json"), Read("teams.json"), Read("board.json"));
+            View.Show(new TeamPicker(data), data);
+            ScreenWidth(1920);
+        }
+
+        PointerEventData Finger(Vector2 from, Vector2 by) => new PointerEventData(null) { pressPosition = from, position = from + by, button = PointerEventData.InputButton.Left };
+
+        // A whole swipe on a roster hero, as Unity sends it; "by" in px of the frame.
+        void Swipe(TeamSelectView.Card card, params Vector2[] by)
+        {
+            var from = ScreenPoint(card.Rect);
+            var scale = View.Root.transform.lossyScale.x;
+            card.Hold.OnPointerDown(Finger(from, Vector2.zero));
+            card.Drag.OnPointerDown(Finger(from, Vector2.zero));
+            card.Drag.OnInitializePotentialDrag(Finger(from, Vector2.zero));
+            card.Drag.OnBeginDrag(Finger(from, by[0] * scale));
+            foreach (var step in by) card.Drag.OnDrag(Finger(from, step * scale));
+        }
+
+        void Lift(TeamSelectView.Card card, Vector2 by)
+        {
+            card.Hold.OnPointerUp(Finger(Vector2.zero, Vector2.zero));
+            card.Button.onClick.Invoke();   // the click Unity may send
+            card.Drag.OnEndDrag(Finger(ScreenPoint(card.Rect), by * View.Root.transform.lossyScale.x));
+        }
+
+        [Test]
+        public void EightHeroes_DontScroll_AndAnyPullPicksUp()
+        {
+            ScreenWidth(1920);
+            Assert.IsFalse(View.RosterScroll.vertical);
+            Assert.IsFalse(View.ScrollMark.gameObject.activeSelf);
+            foreach (var by in new[] { new Vector2(-40, 5), new Vector2(5, 40), new Vector2(5, -40), new Vector2(40, 0) })
+            {
+                Swipe(CardOf("kal"), by);
+                Assert.AreEqual("kal", View.Dragging, by + "");
+                Lift(CardOf("kal"), by);
+                Assert.IsNull(View.Dragging);
+            }
+            Assert.AreEqual(0, View.RosterContent.anchoredPosition.y);
+            Assert.AreEqual(0, Picker.Count);
+        }
+
+        [Test]
+        public void FortyHeroes_AreAllThere_AndASwipeUpScrolls_WithoutPickingUpTappingOrOpening()
+        {
+            Forty();
+            Assert.AreEqual(40, View.Cards.Count);
+            Assert.AreEqual("HERO 40", View.Cards[39].Name.text);
+            Assert.IsTrue(View.RosterScroll.vertical);
+            Assert.IsTrue(View.ScrollMark.gameObject.activeSelf);
+            AssertEveryWordFitsButTheRosters();
+            var card = View.Cards[4];
+            Swipe(card, new Vector2(3, 40), new Vector2(10, 200));
+            Assert.IsTrue(card.Drag.Scrolling);
+            Assert.IsNull(View.Dragging);
+            Assert.Greater(View.RosterContent.anchoredPosition.y, 100, "the list went up with the finger");
+            card.Hold.Tick(1);
+            Assert.IsFalse(card.Hold.Fired, "no sheet");
+            Lift(card, new Vector2(10, 200));
+            Assert.IsNull(View.Picker.Held, "no tap");
+            Assert.IsFalse(card.Drag.Scrolling);
+            Assert.AreEqual(0, View.Picker.Count);
+            card.Hold.OnPointerDown(Finger(Vector2.zero, Vector2.zero));
+            View.RosterScroll.StopMovement();
+            card.Drag.OnPointerDown(Finger(Vector2.zero, Vector2.zero));
+            card.Button.onClick.Invoke();
+            Assert.AreEqual(card.Hero, View.Picker.Held, "the next tap works");
+        }
+
+        void AssertEveryWordFitsButTheRosters()
+        {
+            foreach (var text in View.RosterContent.GetComponentsInChildren<Text>())
+                Assert.LessOrEqual(text.preferredWidth, text.rectTransform.rect.width + 0.5f, text.text);
+        }
+
+        [Test]
+        public void FortyHeroes_APullToTheLeftPicksUp_AndSoDoesAScrollThatLeavesTheList()
+        {
+            Forty();
+            var card = View.Cards[2];
+            Swipe(card, new Vector2(-40, 20));
+            Assert.AreEqual(card.Hero, View.Dragging);
+            Assert.AreEqual(0, View.RosterContent.anchoredPosition.y, "nothing scrolled");
+            Lift(card, new Vector2(-40, 20));
+
+            var strix = View.Cards[1];
+            var square = View.Slots["F3"].Rect;
+            var toSquare = (ScreenPoint(square) - ScreenPoint(strix.Rect)) / View.Root.transform.lossyScale.x;
+            Swipe(strix, new Vector2(0, 30), new Vector2(-60, 40));
+            Assert.IsTrue(strix.Drag.Scrolling, "still inside the list");
+            strix.Drag.OnDrag(Finger(ScreenPoint(square), Vector2.zero));
+            Assert.AreEqual("strix", View.Dragging);
+            strix.Drag.OnEndDrag(Finger(ScreenPoint(square), Vector2.zero));
+            Assert.AreEqual("F3", View.Picker.SquareOf("strix"));
+            Assert.Less(toSquare.x, 0);
+        }
+
+        [Test]
+        public void FortyHeroes_AHeldSheetStaysOpenWhenTheThumbDrifts_AndAPlacedHeroCanStillBeSwiped()
+        {
+            Forty();
+            var card = View.Cards[3];
+            card.Hold.Press();
+            card.Hold.Tick(Hold.Seconds + 0.01f);
+            Assert.IsTrue(screen.View.Card.Visible);
+            card.Drag.OnBeginDrag(Finger(ScreenPoint(card.Rect), new Vector2(0, 40)));
+            Assert.IsFalse(card.Drag.Scrolling);
+            card.Hold.Release();
+            View.Drop(card.Hero, "F1");
+            Swipe(card, new Vector2(0, 40), new Vector2(0, 90));
+            Assert.IsTrue(card.Drag.Scrolling);
+            Lift(card, new Vector2(0, 90));
+            Assert.AreEqual("F1", View.Picker.SquareOf(card.Hero));
         }
 
         // ---- the synergies (Q4, Q6, Q12) ---------------------------------------------------------------------------------

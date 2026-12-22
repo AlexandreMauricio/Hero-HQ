@@ -140,7 +140,19 @@ namespace HeroHQ.Screens
 
             // GameData.Load collects every problem in the files and throws once with the whole list,
             // which Unity shows in the Console.
-            Data = GameData.Load(heroes.text, classes.text, traits.text, tuning.text, teams.text, board.text);
+            var roster = heroes.text;
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+            var standIns = DebugStart.Requested() == DebugStart.State.Roster;
+            if (standIns) roster = DebugStart.WithStandIns(roster, DebugStart.Number);
+#endif
+            Data = GameData.Load(roster, classes.text, traits.text, tuning.text, teams.text, board.text);
+#if UNITY_EDITOR || HEROHQ_DEBUG_START
+            if (standIns)
+            {
+                portraitArt = DebugStart.WithStandIns(portraitArt, Data);
+                figureArt = DebugStart.WithStandIns(figureArt, Data);
+            }
+#endif
             BuildView();
             if (Music != null) StartCoroutine(AskOtherApps());
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
@@ -293,6 +305,11 @@ namespace HeroHQ.Screens
             var barLength = (int)Data.Tuning["turn_bar_length"];
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
             debugState = DebugStart.Requested();   // shot tool: straight into one battle state (DebugStart.cs)
+            if (debugState == DebugStart.State.Roster)   // a normal start, with more heroes
+            {
+                debugState = null;
+                DebugStart.SayReady(DebugStart.State.Roster);
+            }
             if (debugState != null) Debug.Log($"Battle: debugState start {debugState}");
             if (debugState == DebugStart.State.Fight || debugState == DebugStart.State.Result || debugState == DebugStart.State.Defeat) FindAnyObjectByType<AudioListener>().gameObject.AddComponent<MixRecorder>();
 #endif

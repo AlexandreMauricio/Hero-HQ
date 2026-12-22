@@ -131,8 +131,11 @@ namespace HeroHQ.Screens
         /// <summary>"Drag a hero here to lead.", while the leader is only the default.</summary>
         public Text LeaderHint { get; private set; }
 
-        /// <summary>The box the roster's heroes stand in, and "n / 5".</summary>
+        /// <summary>The part of the panel the heroes show in, the box they stand in (it moves when there are more than fit), the thin bar that says where you are, and "n / 5".</summary>
         public RectTransform RosterBox { get; private set; }
+        public RectTransform RosterContent { get; private set; }
+        public ScrollRect RosterScroll { get; private set; }
+        public Image ScrollMark { get; private set; }
         public Text RosterCount { get; private set; }
 
         /// <summary>The line beside TEAM SYNERGIES: a hint, or which of them show.</summary>
@@ -151,7 +154,7 @@ namespace HeroHQ.Screens
         /// <summary>The gold brush behind the square a dragged hero would land on.</summary>
         public Image DropMark { get; private set; }
 
-        Image paint, crest, nameStroke, startStroke;
+        Image paint, crest, nameStroke, startStroke, rosterFade;
         RectTransform columns;
         PressShrink startPress;
         Transform cardRoot;
@@ -410,6 +413,38 @@ namespace HeroHQ.Screens
             Label(panel, 10, 8, 286, "YOUR HEROES");
             RosterCount = Line("Count", panel, "", 46, Gold, TextAnchor.MiddleRight, 300, RosterPanel.width - 22, 34);
             RosterBox = Box("Roster", Frame, RosterArea);
+            RosterBox.gameObject.AddComponent<Image>().color = Color.clear;   // a swipe between two heroes scrolls too
+            RosterBox.gameObject.AddComponent<RectMask2D>();
+            RosterContent = Box("Heroes", RosterBox, 0, 0, RosterArea.width, 0);
+            RosterScroll = RosterBox.gameObject.AddComponent<ScrollRect>();
+            RosterScroll.viewport = RosterBox;
+            RosterScroll.content = RosterContent;
+            RosterScroll.horizontal = false;
+            RosterScroll.onValueChanged.AddListener(_ => ShowScroll());
+            rosterFade = Art("More below", Frame, "ink_team_fade", RosterArea.x + 6, RosterArea.yMax - 40, RosterArea.width - 12, 40, 0, Color.clear);
+            ScrollMark = Art("Scroll mark", Frame, "ink_team_scroll", RosterPanel.xMax - 13, RosterArea.y, 8, 100, 2, BattleView.InkBone);
+        }
+
+        // As high as its heroes; it scrolls only when they don't all fit.
+        void SizeRoster()
+        {
+            var rows = (cards.Count + 2) / 3;
+            RosterContent.sizeDelta = new Vector2(RosterArea.width, CellY + rows * CellHeight - 10);
+            RosterScroll.vertical = RosterContent.sizeDelta.y > RosterBox.sizeDelta.y;
+            RosterScroll.StopMovement();
+            RosterContent.anchoredPosition = Vector2.zero;
+            ShowScroll();
+        }
+
+        void ShowScroll()
+        {
+            float shown = RosterBox.sizeDelta.y, all = RosterContent.sizeDelta.y, end = all - shown;
+            ScrollMark.gameObject.SetActive(RosterScroll.vertical);
+            rosterFade.enabled = RosterScroll.vertical && RosterContent.anchoredPosition.y < end - 4;
+            if (!RosterScroll.vertical) return;
+            var high = shown * shown / all;
+            var top = RosterArea.yMax - shown + (shown - high) * Mathf.Clamp01(RosterContent.anchoredPosition.y / end);
+            SettingsPanel.Place(ScrollMark.rectTransform, ScrollMark.rectTransform.anchoredPosition.x, top - 2, ScrollMark.rectTransform.sizeDelta.x, high + 4);
         }
 
         void BuildSynergies()
@@ -473,6 +508,7 @@ namespace HeroHQ.Screens
             Picker = picker;
             ClearLit();
             FirstRow = 0;
+            SizeRoster();
             Root.SetActive(true);
             Root.transform.SetAsLastSibling();
             if (cardRoot != null) cardRoot.SetAsLastSibling();   // the hold's sheet stays over team select
@@ -488,11 +524,11 @@ namespace HeroHQ.Screens
         void MakeCards(IReadOnlyList<string> roster)
         {
             cards.Clear();
-            BattleView.Clear(RosterBox);
+            BattleView.Clear(RosterContent);
             foreach (var id in roster)
             {
                 var hero = data.Heroes[id];
-                var rect = Box(hero.Name, RosterBox, 0, 0, CellWidth, CellHeight);
+                var rect = Box(hero.Name, RosterContent, 0, 0, CellWidth, CellHeight);
                 var card = new Card { Hero = id, Rect = rect, Group = rect.gameObject.AddComponent<CanvasGroup>(), Button = Touch(rect, null) };
                 rect.gameObject.AddComponent<PressShrink>();
                 const float middle = CellWidth / 2, ringY = Ring / 2;
@@ -517,6 +553,7 @@ namespace HeroHQ.Screens
                 card.Parts = rect.GetComponentsInChildren<Graphic>().Where(g => g.gameObject != rect.gameObject).Select(g => (g, g.color)).ToArray();
                 card.Check = Mark("Check", rect, "ink_team_check", middle + 43, 14).gameObject;
                 (card.Hold, card.Drag) = Handle(card.Button, () => id, hero_ => !Picker.IsPlaced(hero_), () => TapRoster(id));   // a placed hero's card does nothing (R48 a)
+                card.Drag.Scroller = RosterScroll;
                 cards.Add(card);
             }
         }
