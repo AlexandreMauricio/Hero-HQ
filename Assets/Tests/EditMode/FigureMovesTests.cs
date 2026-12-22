@@ -118,7 +118,7 @@ namespace HeroHQ.Tests
                 Assert.AreEqual("thordis_strike", Drawing(f));
                 var feet = f.Root.anchoredPosition + Out(f);
                 Assert.AreEqual(foe.Rest.y, feet.y, 1, foe.Who.Square + ": on the target's own line");
-                var anchorX = feet.x + toward * 0.668f * foe.Height;
+                var anchorX = feet.x + toward * 0.668f * f.Height * foe.Scale / f.Scale;
                 Assert.AreEqual(foe.Rest.x, anchorX, 1, foe.Who.Square + ": the anchor's head on it");
                 Assert.AreEqual(foe.Scale / f.Scale, f.Drawing.rectTransform.localScale.y, 1e-3, "as big as it is there");
                 Assert.AreEqual(rest, (f.Root.anchoredPosition, f.Ground.anchoredPosition, f.PlateRoot.anchoredPosition), "disc, plate and touch shape stay");
@@ -239,7 +239,7 @@ namespace HeroHQ.Tests
                     if (Mathf.Abs(t - reach - 0.05f) > 0.005f) continue;
                     Assert.Less(at.y, Mathf.Max(f.Rest.y, foe.Rest.y) + 0.07f * f.Height, foe.Who.Square + ": on the floor as MISS shows");
                     foreach (var rival in screen.View.Figures.Values.Where(x => x.Who.Side != side))
-                        Assert.IsTrue(at.y < rival.Rest.y || (rival.Rest.x - at.x) * toward > HeroFigure.BodyShare / 2 * rival.Height,
+                        Assert.IsTrue(at.y < rival.Rest.y || Mathf.Abs(rival.Rest.x - at.x) > HeroFigure.BodyShare / 2 * rival.Height,
                                       $"{foe.Who.Square}: on nobody's body, {rival.Who.Square}");
                 }
                 Assert.IsFalse(f.Moves.Playing || anchor.gameObject.activeSelf);

@@ -357,7 +357,7 @@ namespace HeroHQ.Tests
 
             Assert.AreEqual(1f, Time.timeScale);
             Assert.IsNull(View.Canvas.transform.Find("Cut-in"), "no cut-in left behind");
-            Assert.AreEqual(0, View.Banner.childCount, "the banner is gone");
+            Assert.IsTrue(View.BannerText == null, "the banner is gone");
             Assert.IsFalse(screen.SettingsOpen);
             Assert.IsFalse(View.End.activeSelf);
             // P2b-11 (changed on purpose, 03 8.3 C4): Quit fight goes to team select, which waits for Start fight; no new fight yet.

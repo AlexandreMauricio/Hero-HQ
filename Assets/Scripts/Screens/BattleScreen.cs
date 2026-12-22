@@ -496,6 +496,7 @@ namespace HeroHQ.Screens
         IEnumerator Play(IReadOnlyList<FightEvent> batch, Fighter aimed = null)
         {
             turns += TurnsIn(batch);
+            View.AimedAt = aimed;
             FigureMoves move = null;
             foreach (var e in batch)
             {

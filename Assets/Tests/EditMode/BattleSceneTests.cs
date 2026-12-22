@@ -194,19 +194,16 @@ namespace HeroHQ.Tests
             {
                 Assert.AreEqual(view.Canvas.transform, view.SafeArea?.parent, "the safe-area panel sits on the canvas");
                 AssertZone(view.TopStrip, 24, 170, "Top strip");
-                AssertZone(view.Banner, 170, 240, "Banner");
                 AssertZone(view.BottomBand, 800, 1050, "Bottom band");
-                // P2b-09 (reading R45): the field is the board's one tap catcher, from the turn bar's bottom (170) to the
-                // bottom band's top (800), across the whole safe area: 17.3.1's plates reach y 179 and its rings y 793.
-                Assert.AreEqual(1 - 800 / 1080f, view.Field.anchorMin.y, 1e-6, "Field bottom");
+                // P2b-09 (reading R45), 17.17: the field is the board's one tap catcher, from the turn bar's bottom (170) to under
+                // the nearest feet (940), across the whole safe area; the skill buttons lie on top of it.
+                Assert.AreEqual(1 - 940 / 1080f, view.Field.anchorMin.y, 1e-6, "Field bottom");
                 Assert.AreEqual(1 - 170 / 1080f, view.Field.anchorMax.y, 1e-6, "Field top");
                 Assert.AreEqual(Vector2.zero, view.Field.offsetMin, "Field: the whole safe-area width");
                 Assert.AreEqual(Vector2.zero, view.Field.offsetMax);
-                foreach (var zone in new[] { view.TopStrip, view.Banner, view.Field, view.BottomBand })
+                foreach (var zone in new[] { view.TopStrip, view.Field, view.BottomBand })
                     Assert.AreEqual(view.SafeArea, zone.parent, $"{zone.name} is inside the safe area");
-                Assert.Greater(view.Banner.GetSiblingIndex(), view.Field.GetSiblingIndex(),
-                    "the banner is drawn after the field, so it sits on top where they overlap");
-                Assert.LessOrEqual(view.BottomBand.anchorMax.y, view.Field.anchorMin.y, "the buttons never cover the field");
+                Assert.Greater(view.BottomBand.GetSiblingIndex(), view.Field.GetSiblingIndex(), "a tap on a button never reaches the field");
             });
         }
 

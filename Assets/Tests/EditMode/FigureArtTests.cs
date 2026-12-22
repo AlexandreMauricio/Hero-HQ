@@ -82,7 +82,9 @@ namespace HeroHQ.Tests
                 Assert.AreEqual(new Vector2(512, 1024), sprite.rect.size, path + ": run pack_for_game.py (HeroHQ-ArtSource/figures): Unity ships a mipmapped picture uncompressed unless its sides are powers of two");
                 Assert.AreEqual(TextureImporterFormat.ASTC_5x5, importer.GetPlatformTextureSettings("Android").format, path);
                 var pivot = sprite.pivot / sprite.rect.size;
-                Assert.AreEqual(246 / 512f, pivot.x, 0.001f, path + ": the feet point, x 246 of 512");
+                // 17.17: Strix and Skipjack are drawn 40 px off, so their feet point is too.
+                var feetX = path.EndsWith("strix.png") || path.EndsWith("skipjack.png") ? 286 : 246;
+                Assert.AreEqual(feetX / 512f, pivot.x, 0.001f, $"{path}: the feet point, x {feetX} of 512");
                 Assert.AreEqual(40 / 1024f, pivot.y, 0.001f, path + ": the feet point, 40 px up");
             }
         }
@@ -150,7 +152,7 @@ namespace HeroHQ.Tests
             var figure = screen.View.Figures[hero];
             var square = fight.Data.Board[hero.Square];
             var (feet, scale) = BattleView.Place(square, side);
-            var h = 330 * scale;
+            var h = 330 * scale * 1.15f * (float)hero.Hero.HeightCm / 180;   // 17.17
 
             var box = figure.Drawing.rectTransform;
             Assert.AreEqual(h * 1024 / 700, box.sizeDelta.y, 0.01f, "H x 1024/700 tall");
@@ -174,8 +176,8 @@ namespace HeroHQ.Tests
                 var fight = Fight.Create(data, Team(placed), data.Teams["enemy_crew"], 1);
                 screen.View.ShowFight(fight, fight.Data.Board);
                 var box = screen.View.Figures[Kal(fight.Players)].Drawing.rectTransform;
-                Assert.AreEqual(330 * scale * 1024 / 700, box.sizeDelta.y, 0.01f, square);
-                Assert.AreEqual(330 * scale * 512 / 700, box.sizeDelta.x, 0.01f, square);
+                Assert.AreEqual(330 * scale * 1.15f * 178 / 180 * 1024 / 700, box.sizeDelta.y, 0.01f, square);
+                Assert.AreEqual(330 * scale * 1.15f * 178 / 180 * 512 / 700, box.sizeDelta.x, 0.01f, square);
             }
         }
 
@@ -208,14 +210,14 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void ThePlate_Sits34PxOverTheHead_ForKalAndAPlaceholderAlike()
+        public void ThePlate_Sits20PxOverTheHead_ForKalAndAPlaceholderAlike()
         {
             var fight = Show();
             foreach (var hero in fight.Players.Concat(fight.Enemies))
             {
                 var figure = screen.View.Figures[hero];
                 var (feet, scale) = BattleView.Place(fight.Data.Board[hero.Square], hero.Side);
-                var h = 330 * scale;
+                var h = 330 * scale * 1.15f * (float)hero.Hero.HeightCm / 180;   // 17.17
                 var plate = InField((RectTransform)figure.Plate.transform);
                 Assert.AreEqual(feet.y + h + HeroFigure.PlateGap, plate.yMin, 0.01f, $"{hero.Hero.Id} ({hero.Side}): the plate 20 px over the head (UI Kit B22), whatever the figure is");
                 Assert.AreEqual(feet.x, plate.center.x, 0.01f);

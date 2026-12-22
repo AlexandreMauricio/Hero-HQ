@@ -23,6 +23,8 @@ namespace HeroHQ.Rules.Data
         public const int MaxTagLength = 9;
         /// <summary>The name for the name tag and the turn line: <c>short_name</c> if the data has one, else <see cref="Name"/>.</summary>
         [JsonIgnore] public string ShortName => string.IsNullOrWhiteSpace(ShortNameText) ? Name : ShortNameText;
+        /// <summary>How tall the hero is in cm; 180 (the eight's average) when left out. Only the battle figure uses it (02 GDD 17.17).</summary>
+        [JsonProperty("height_cm")] public double HeightCm { get; private set; } = 180;
         /// <summary>Id of a class in classes.json.</summary>
         [JsonProperty("class")] public string Class { get; private set; }
         /// <summary>Ids of traits in traits.json (one side, one pantheon, one origin).</summary>
@@ -196,11 +198,11 @@ namespace HeroHQ.Rules.Data
         /// outward (to the left on your side), y down from the <b>screen's</b> top, in reference pixels at 1920 x 1080.
         /// </summary>
         [JsonProperty("at")] public IReadOnlyList<double> At { get; private set; }
-        /// <summary>Your hero's size on this square: the figure is 330 x scale tall (17.3.1).</summary>
+        /// <summary>Your side's size on this square: a hero of 180 cm is 330 x scale x figure_size tall (17.17).</summary>
         [JsonProperty("scale")] public double Scale { get; private set; }
-        /// <summary>The rival's feet on this square, x from the middle outward to the right (17.3.1: 12 px higher; the back x shrinks with the scale).</summary>
+        /// <summary>The rival's feet on this square, x from the middle outward to the right (F1's is a little left of the middle, below 0).</summary>
         [JsonProperty("rival_at")] public IReadOnlyList<double> RivalAt { get; private set; }
-        /// <summary>The rival's size on this square (17.3.1: 0.95 of yours).</summary>
+        /// <summary>The rival's size on this square (17.14.1).</summary>
         [JsonProperty("rival_scale")] public double RivalScale { get; private set; }
     }
 

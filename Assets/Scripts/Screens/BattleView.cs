@@ -155,15 +155,13 @@ namespace HeroHQ.Screens
 
             // Later siblings draw on top: the banner overlaps the top of the field and must be above it.
             TopStrip = Zone("Top strip", 24, 170);
-            // P2b-09 (reading R45): the field runs from the turn bar's bottom to the bottom band's top across the whole safe
-            // area, because 17.3.1's far plates reach up to y 179 and the near rings down to y 793, and a finger anywhere
-            // between them is "on the field" (17.3.1's tap steps). Its origin is its top middle (y 170).
+            // P2b-09 (reading R45): the field runs from the turn bar's bottom to under the nearest heroes' feet across the whole
+            // safe area; a finger anywhere on it is "on the field" (17.3.1's tap steps). Its origin is its top middle (y 170).
             Field = NewRect("Field", SafeArea);
             Field.anchorMin = new Vector2(0, 1 - FieldBottom / ReferenceHeight);
             Field.anchorMax = new Vector2(1, 1 - FieldTop / ReferenceHeight);
             Field.offsetMin = Field.offsetMax = Vector2.zero;
             Field.pivot = new Vector2(0.5f, 1);
-            Banner = Zone("Banner", 170, 240);
             BottomBand = Zone("Bottom band", 800, 1050);
 
             // B19 (UI Kit row 4): one dark track behind the row, round-ended, sized to the entries in ShowBar.
@@ -207,8 +205,8 @@ namespace HeroHQ.Screens
 
         // ---- the fight on the field ------------------------------------------------------------------------------
 
-        /// <summary>The field's top and bottom, down from the screen's top (reading R45: the turn bar's bottom, the bottom band's top).</summary>
-        public const float FieldTop = 170, FieldBottom = 800;
+        /// <summary>The field's top and bottom, down from the screen's top (reading R45: the turn bar's bottom; 17.17: under the nearest heroes' feet, the skill buttons lie on top of it).</summary>
+        public const float FieldTop = 170, FieldBottom = 940;
 
         /// <summary>The four drawing layers of the board (17.3.1's order), remade for every fight.</summary>
         public HeroFigure.Layers Layers { get; private set; }
@@ -254,17 +252,21 @@ namespace HeroHQ.Screens
             Result.Hide();
             Layers = new HeroFigure.Layers
             {
-                Rings = Layer("Rings"), Bodies = Layer("Figures"), Plates = Layer("Hit chips and plates"),
+                Rings = Layer("Rings"), Bodies = Layer("Figures"),
             };
+            Banner = Layer("Banner");   // B124: over the heroes, under every icon and bar
+            Layers.Icons = Layer("Icon rows");
+            Layers.Plates = Layer("Hit chips and plates");
             SpreadNow = Spread(((RectTransform)Canvas.transform).rect.width);
             Vector2 Between(string square) => (Place(board[square], Side.Player, SpreadNow).Item1 + Place(board[square], Side.Enemy, SpreadNow).Item1) / 2;
             var gap = (Between("F1"), Between("F5"));
+            var size = fight.Data.Tuning.TryGetValue("figure_size", out var tuned) ? (float)tuned : 1;
             foreach (var team in new[] { fight.Players, fight.Enemies })
             {
                 foreach (var hero in team)
                 {
                     var (feet, scale) = Place(board[hero.Square], hero.Side, SpreadNow);
-                    var figure = new HeroFigure(hero, Layers, feet, scale, ArtFor?.Invoke(hero.Hero.Id));
+                    var figure = new HeroFigure(hero, Layers, feet, scale, size, ArtFor?.Invoke(hero.Hero.Id));
                     figure.ShowShield(Targeting.Covered(fight, hero));
                     figure.Gap = gap;
                     figure.Travelled = () => OrderFigures(actingNow);
@@ -298,14 +300,14 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// Plates far to near, whoever is acting or aimed at (17.3.1, OWNER 2026-11-26 "Yes, none jump"): a nearer plate
-        /// covers the far plate's lower inner corner, so no plate ever lies over a nearer neighbour's Health row.
+        /// Plates and icon rows far to near, whoever is acting or aimed at (17.3.1, OWNER 2026-11-26 "Yes, none jump"), so no plate
+        /// ever lies over a nearer neighbour's Health row.
         /// </summary>
         public void OrderPlates()
         {
             var order = figures.Values.OrderByDescending(f => f.Rest.y).ToList();
             // Each hero's hit chip just under its own plate (17.14.1), so the pair goes far to near together.
-            for (int i = 0; i < order.Count; i++) { order[i].Marks.SetSiblingIndex(2 * i); order[i].PlateRoot.SetSiblingIndex(2 * i + 1); }
+            for (int i = 0; i < order.Count; i++) { order[i].Marks.SetSiblingIndex(2 * i); order[i].PlateRoot.SetSiblingIndex(2 * i + 1); order[i].IconRoot.SetSiblingIndex(i); }
         }
 
         /// <summary>
@@ -332,7 +334,7 @@ namespace HeroHQ.Screens
                 foreach (var m in mates)
                 {
                     var them = Boxes(m, m.Rest);
-                    worst = Mathf.Max(worst, Cover(Boxes(actor, actor.Rest + by), them) - Cover(Boxes(actor, actor.Rest), them));
+                    worst = Mathf.Max(worst, Cover(Boxes(actor, actor.Stands + by), them) - Cover(Boxes(actor, actor.Stands), them));
                 }
                 return worst;
             }
@@ -408,7 +410,7 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// Every standing hero's touch shape (17.3.1): the body (0.38 x height wide, feet to head, where the figure stands
-        /// now, a step included) and the plate (your acting hero's stays behind, 17.16), with their places in the drawing order. Field points: x from the middle
+        /// now, a step included) and the plate, with their places in the drawing order. Field points: x from the middle
         /// (yours negative), y down from the screen's top.
         /// </summary>
         public List<FieldTap.Shape> Shapes()
@@ -1332,7 +1334,7 @@ namespace HeroHQ.Screens
                 var child = Canvas.transform.GetChild(i).gameObject;
                 if (child.name == "Cut-in" || child.name == "Off look" || child.name == "Off look flash") Mover.Remove(child);
             }
-            Clear(Banner);
+            if (Banner != null) Clear(Banner);   // none before the first fight
             Result.Hide();
         }
 
@@ -1384,23 +1386,23 @@ namespace HeroHQ.Screens
         public string LastShout { get; private set; }
 
         /// <summary>
-        /// What an event shows over its hero, or null when it shows nothing (17.6): a hit in white 64 px, a critical hit
-        /// "CRIT!" over the number in yellow and bigger, a hit the Barrier soaked whole in light blue, MISS in grey, a heal
-        /// "+N" in green, WARDED, COUNTER!, and (reading R26) the effect put on in words, green for a buff, red for a bad
-        /// one, because "effect put on" gets a beat and a beat needs something to look at.
+        /// What an event shows over its hero, or null when it shows nothing (17.6): a hit in white, a critical hit "CRIT!" over the
+        /// number in gold, a hit the Barrier soaked whole in light blue, MISS in grey, a heal "+N" in green, WARDED, COUNTER!, and
+        /// (reading R26) the effect put on in words, green for a buff, red for a bad one, because "effect put on" gets a beat and a
+        /// beat needs something to look at. <paramref name="size"/> is the number's (17.17).
         /// </summary>
-        public static FloatingText? NumberFor(FightEvent e)
+        public static FloatingText? NumberFor(FightEvent e, int size = NumberSize)
         {
             switch (e.Kind)
             {
                 case FightEventKind.Damaged:
-                    if (e.Crit) return new FloatingText($"<size=52>CRIT!</size>\n{e.Amount}", SkillGold, 88);   // UI Kit B22: gold
+                    if (e.Crit) return new FloatingText($"<size={size * 6 / 10}>CRIT!</size>\n{e.Amount}", SkillGold, size);   // UI Kit B22: gold
                     var soakedWhole = e.Soaked > 0 && e.Soaked >= e.Amount;
-                    return new FloatingText(e.Amount.ToString(), soakedWhole ? LightBlue : Color.white, 72);
+                    return new FloatingText(e.Amount.ToString(), soakedWhole ? LightBlue : Color.white, size);
                 case FightEventKind.Missed:
                     return new FloatingText("MISS", MissGrey, 64);
                 case FightEventKind.Healed:
-                    return new FloatingText("+" + e.Amount, FloatGreen, 72);
+                    return new FloatingText("+" + e.Amount, FloatGreen, NumberSize);
                 case FightEventKind.EffectBlocked:
                     return new FloatingText("WARDED", Color.white, 56);
                 case FightEventKind.CounterAttack:
@@ -1410,6 +1412,19 @@ namespace HeroHQ.Screens
                 default:
                     return null;
             }
+        }
+
+        /// <summary>17.17: a hit's number, a neighbour's of the hero hit, an Ultimate's.</summary>
+        public const int NumberSize = 84, NeighbourNumberSize = 76, UltimateNumberSize = 112;
+        /// <summary>The hero the skill now playing was aimed at (BattleScreen sets it); null for a skill that picks nobody.</summary>
+        public Fighter AimedAt;
+        FightEvent skillPlaying;
+
+        int SizeOf(FightEvent e)
+        {
+            if (skillPlaying == null || e.Who == null || e.Who.Side == skillPlaying.Who.Side) return NumberSize;
+            if (skillPlaying.Button == HeroHQ.Rules.Button.Ultimate) return UltimateNumberSize;
+            return AimedAt != null && AimedAt != e.Who && AimedAt.Side == e.Who.Side ? NeighbourNumberSize : NumberSize;
         }
 
         /// <summary>
@@ -1429,7 +1444,11 @@ namespace HeroHQ.Screens
 
             switch (e.Kind)
             {
+                case FightEventKind.TurnStarted:
+                    skillPlaying = null;
+                    break;
                 case FightEventKind.SkillUsed:
+                    skillPlaying = e;
                     if (e.Button != HeroHQ.Rules.Button.Ultimate) return 0;
                     ShowOffLook(e.Who.Hero.Cutin.Shout);
                     return OffLookSeconds;
@@ -1451,12 +1470,12 @@ namespace HeroHQ.Screens
                 case FightEventKind.KnockedOut:
                     figure?.ShowKnockedOut();
                     // B109: the killing number leaves with the hero, gone when the slide ends.
-                    if (figure != null && floats.TryGetValue(figure, out var killing) && killing != null)
-                        killing.GetComponent<Floater>().EndIn(HeroFigure.FallSeconds);
+                    if (figure != null && floats.TryGetValue(figure, out var killing) && killing.label != null)
+                        killing.label.GetComponent<Floater>().EndIn(HeroFigure.FallSeconds);
                     break;
             }
 
-            var number = NumberFor(e);
+            var number = NumberFor(e, SizeOf(e));
             if (number.HasValue && figure != null) FloatNumber(figure, number.Value);
             return Playback.GetsBeat(e.Kind) ? beatSeconds : 0;
         }
@@ -1467,56 +1486,35 @@ namespace HeroHQ.Screens
         /// <summary>UI Kit B22: floating words in pale green / pale red so they glow on any art (colour backs the word).</summary>
         public static readonly Color FloatGreen = new Color32(0x96, 0xFF, 0xAA, 0xFF), FloatRed = new Color32(0xFF, 0x96, 0x8C, 0xFF);
         /// <summary>
-        /// B42 (OWNER 2026-12-10, as in Strike Force): a float sits on the hit hero's body. It goes in the gap on the body,
-        /// between the feet and the hero's own plate, that no other hero's plate (Health bar or icons) crosses, as near the
-        /// body's middle (<see cref="BodyMiddle"/>) as fits, and clear of the turn track (the field's top is y 0). If no gap
-        /// holds the text and its rise, it goes in the tallest one, shrunk to fit. Returns the start y and the scale.
+        /// 17.17 (OWNER 2026-12-22): a float stands on the lower legs of the hero it belongs to, the middle of its number at
+        /// <see cref="NumberUp"/> of the height above the feet once it has risen ("CRIT!" stands over that). Where another hero's
+        /// bar, icon or number is, it slides straight down until it is clear; never sideways or up. Returns the place of the
+        /// text's bottom once risen.
         /// </summary>
-        public const float BodyMiddle = 0.55f, NumberClear = 6;
+        public const float NumberUp = 0.2f, NumberClear = 6;
+        /// <summary>The middle of a line over its bottom, and the empty strip over and under its letters, in shares of the text size.</summary>
+        public const float LineMiddle = 0.6f, LineAir = 0.22f;
 
-        (float y, float scale) NumberPlace(HeroFigure figure, float width, float height)
+        Vector2 NumberPlace(HeroFigure figure, Text label)
         {
-            var feet = figure.Stands;
-            var floor = feet.y;
-            var ceiling = Mathf.Min(feet.y + figure.Height + HeroFigure.PlateGap - NumberClear, -NumberClear);
-            var blocked = new List<(float lo, float hi)>();
-            var corners = new Vector3[4];
-            foreach (var other in figures.Values)
+            var foot = figure.Stands + new Vector2(0, NumberUp * figure.Height - LineMiddle * label.fontSize);
+            var taken = figures.Values.Where(f => f != figure && !f.KnockedOut).SelectMany(f => f.PlateBoxes())
+                               .Concat(floats.Where(f => f.Key != figure && f.Value.label != null).Select(f => f.Value.box)).ToList();
+            while (true)   // every slide goes down, so it ends
             {
-                if (other == figure) continue;
-                foreach (var bar in other.Icons.Select(i => i.Rect).Append(other.HealthRow))
-                {
-                    bar.GetWorldCorners(corners);
-                    var lo = Field.InverseTransformPoint(corners[0]) + (Vector3)FieldAnchor();
-                    var hi = Field.InverseTransformPoint(corners[2]) + (Vector3)FieldAnchor();
-                    if (hi.x < feet.x - width / 2 || lo.x > feet.x + width / 2) continue;
-                    blocked.Add((lo.y - NumberClear, hi.y + NumberClear));
-                }
+                var text = LettersOf(label, foot);
+                var under = taken.FindIndex(text.Overlaps);
+                if (under < 0) return foot;
+                foot.y -= text.yMax - taken[under].yMin + 0.5f;
             }
-            // The free gaps between floor and ceiling, bottom up.
-            var gaps = new List<(float lo, float hi)>();
-            var at = floor;
-            foreach (var (lo, hi) in blocked.OrderBy(b => b.lo))
-            {
-                if (hi <= at) continue;
-                if (lo >= ceiling) break;
-                if (lo > at) gaps.Add((at, lo));
-                at = hi;
-            }
-            if (at < ceiling) gaps.Add((at, ceiling));
-            if (gaps.Count == 0) gaps.Add((floor, Mathf.Max(floor, ceiling)));
-            var need = height + NumberRise;
-            var middle = feet.y + BodyMiddle * figure.Height - height / 2;
-            var fits = gaps.Where(g => g.hi - g.lo >= need).ToList();
-            if (fits.Count > 0)
-                return fits.Select(g => Mathf.Clamp(middle, g.lo, g.hi - need)).OrderBy(y => Mathf.Abs(y - middle)).Select(y => (y, 1f)).First();
-            var best = gaps.OrderByDescending(g => g.hi - g.lo).First();
-            return (best.lo, Mathf.Max(0.3f, (best.hi - best.lo - NumberRise) / height));
         }
 
-        /// <summary>The field's anchoredPosition origin (top centre) in its own local space, so plate corners can be compared
-        /// with a figure's anchoredPosition.</summary>
-        Vector2 FieldAnchor() => new Vector2(-Field.rect.center.x, -Field.rect.yMax);
+        /// <summary>Where a float's letters and their ink edge are, its bottom middle being at <paramref name="foot"/>.</summary>
+        public static Rect LettersOf(Text label, Vector2 foot)
+        {
+            float half = label.preferredWidth / 2 + NumberClear, air = LineAir * label.fontSize - NumberClear;
+            return Rect.MinMaxRect(foot.x - half, foot.y + air, foot.x + half, foot.y + label.preferredHeight - air);
+        }
 
         void FloatNumber(HeroFigure figure, FloatingText number)
         {
@@ -1532,14 +1530,12 @@ namespace HeroHQ.Screens
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
             rect.pivot = new Vector2(0.5f, 0);
             rect.sizeDelta = new Vector2(NumberWidth, 220);
-            // B42 (UI Kit *B42 float rule*): on the hit hero's body, a 20 px rise, never into the turn track (the field's
-            // top is y 0). One float per hero: a new one ends the last, so two never stack into one smudge.
-            var feet = figure.Stands;   // B93: placed from where the hero stands, its step included (17.16: so it clears the bars there); Floater.Carry adds the lunge
-            var (start, scale) = NumberPlace(figure, label.preferredWidth, label.preferredHeight);
-            rect.anchoredPosition = new Vector2(feet.x, start);
-            rect.localScale = new Vector3(scale, scale, 1);
-            if (floats.TryGetValue(figure, out var last) && last != null) Mover.Remove(last.gameObject);
-            floats[figure] = label;
+            // B42: one float per hero: a new one ends the last, so two never stack into one smudge.
+            var feet = figure.Stands;   // B93: from where the hero stands, its step included; Floater.Carry adds the lunge
+            var foot = NumberPlace(figure, label);
+            rect.anchoredPosition = foot - new Vector2(0, NumberRise);
+            if (floats.TryGetValue(figure, out var last) && last.label != null) Mover.Remove(last.label.gameObject);
+            floats[figure] = (label, LettersOf(label, foot));
             var floater = label.gameObject.AddComponent<Floater>();
             floater.seconds = NumberSeconds;
             floater.rise = NumberRise;
@@ -1548,23 +1544,49 @@ namespace HeroHQ.Screens
             LastNumber = label;
         }
 
-        /// <summary>B42: how far a float rises over its second (was 70, which crossed the plates above and the turn track).</summary>
-        public const float NumberRise = 20;
-        readonly Dictionary<HeroFigure, Text> floats = new Dictionary<HeroFigure, Text>();
+        /// <summary>17.17: how far a float rises over its second.</summary>
+        public const float NumberRise = 18;
+        readonly Dictionary<HeroFigure, (Text label, Rect box)> floats = new Dictionary<HeroFigure, (Text, Rect)>();
 
         /// <summary>
         /// The banner just under the turn bar (R20): "Strix uses Mark" for an enemy action, "&lt;name&gt; is stunned:
-        /// turn skipped". It replaces the one before and goes by itself after <see cref="BannerSeconds"/>.
+        /// turn skipped". It replaces the one before and goes by itself after <see cref="BannerSeconds"/>. A strip only as wide as
+        /// its words (B124), placed once: in the middle, else up to <see cref="BannerSlide"/> px to a side where no hero's bar or
+        /// icon is, else in smaller words, else where it is covered least.
         /// </summary>
         public void ShowBanner(string text)
         {
             Clear(Banner);
-            var box = Panel("Banner box", Banner, new Color(0, 0, 0, 0.75f));
-            BannerText = Label("Text", box.rectTransform, text, 48, Color.white, TextAnchor.MiddleCenter);
+            var box = Panel("Banner box", Banner, HeroFigure.Ink, Rounded);
+            box.type = Image.Type.Sliced;
+            BannerText = Label("Text", box.rectTransform, text, BannerSizes[0], Color.white, TextAnchor.MiddleCenter);
+            var taken = figures.Values.Where(f => !f.KnockedOut).SelectMany(f => f.PlateBoxes()).ToList();
+            var best = (cover: float.MaxValue, x: 0f, size: 0);
+            foreach (var size in BannerSizes)
+            {
+                BannerText.fontSize = size;
+                var width = BannerText.preferredWidth + 2 * BannerPad;
+                for (var slide = 0; slide <= BannerSlide && best.cover > 0; slide += 10)
+                    foreach (var x in new[] { slide, -slide })
+                    {
+                        var strip = new Rect(x - width / 2, FieldTop - BannerTop - BannerHeight, width, BannerHeight);
+                        var cover = taken.Sum(t => Overlap(strip, t));
+                        if (cover < best.cover) best = (cover, x, size);
+                    }
+            }
+            BannerText.fontSize = best.size;
+            var rect = box.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
+            rect.sizeDelta = new Vector2(BannerText.preferredWidth + 2 * BannerPad, BannerHeight);
+            rect.anchoredPosition = new Vector2(best.x, FieldTop - BannerTop - BannerHeight / 2);
             var floater = box.gameObject.AddComponent<Floater>();
             floater.seconds = BannerSeconds;
             floater.fade = false;
         }
+
+        /// <summary>17.17's strip: its top and height on the screen, its reach past the words, how far it may slide, and its text sizes.</summary>
+        public const float BannerTop = 176, BannerHeight = 60, BannerPad = 36, BannerSlide = 200;
+        static readonly int[] BannerSizes = { 44, 40, 36 };
 
         /// <summary>
         /// An enemy is about to act (17.7): the banner says what it does and its target is outlined in red; the screen
@@ -1880,7 +1902,8 @@ namespace HeroHQ.Screens
             BarTrack.gameObject.SetActive(false);   // B33: no empty track on the result screen
             ShowActing(null);
             if (ButtonsShown) HideButtons();
-            Layers?.Plates.gameObject.SetActive(false);   // B39: plates and effect icons go with the field, none over the letters
+            // B39: plates, effect icons and the strip go with the field, none over the letters.
+            if (Layers != null) foreach (var layer in new[] { Banner, Layers.Icons, Layers.Plates }) layer.gameObject.SetActive(false);
             BottomBand.gameObject.SetActive(false);   // B34: the rail hides, the field runs the full height (no black strip)
             GroupForResult();
             var faces = Fight?.Players.Select(h => (FaceOf(h.Hero, HeroFace.Shape.Square), !h.KnockedOut)).ToList();
@@ -1893,7 +1916,7 @@ namespace HeroHQ.Screens
         /// <summary>B73/B75: every hero's half-width this far from the panel's rim and from the screen's edge.</summary>
         public const float ResultRimClear = 24, ResultEdgeClear = 24;
         /// <summary>A figure's half-width on screen, as a share of its height (the picture is 640/700 H wide; the body fills about 0.6 of it).</summary>
-        public const float ResultHalfWidth = 0.3f;
+        public const float ResultHalfWidth = 0.36f;
 
         /// <summary>
         /// Card 70's field on the result: only standing heroes show (the fallen go, B34); each squad is grouped towards its
@@ -2121,6 +2144,27 @@ namespace HeroHQ.Screens
             }
         }
 
+        /// <summary>A white shape drawn by code: <paramref name="inside"/> says how many pixels in from the edge a pixel (from the top left) is.</summary>
+        internal static Sprite DrawnShape(string name, int width, int height, Func<float, float, float> inside) =>
+            DrawnPicture(name, width, height, (x, y) => new Color(1, 1, 1, Mathf.Clamp01(inside(x, y) + 0.5f)));
+
+        /// <summary>A picture drawn by code, pixel by pixel from the top left.</summary>
+        internal static Sprite DrawnPicture(string name, int width, int height, Func<float, float, Color> colour)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = name + " (made by code)", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+            };
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++) pixels[(height - 1 - y) * width + x] = colour(x + 0.5f, y + 0.5f);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            var made = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect);
+            made.hideFlags = HideFlags.DontSave;
+            return made;
+        }
+
         static Sprite faceDisc, floorDisc;
         /// <summary>The mask of every face in a round frame (B101). A mask shows each pixel its picture touches at all, so the
         /// small <see cref="Rounded"/>, stretched, let the face out past the ring; this one is fine enough not to.</summary>
@@ -2128,7 +2172,7 @@ namespace HeroHQ.Screens
 
         /// <summary>The flat oval under a standing hero (B102), in the floor disc's own shape, its edge fading inside the picture.</summary>
         public static Sprite FloorDisc => floorDisc != null ? floorDisc
-            : floorDisc = Oval("Floor disc", 256, Mathf.RoundToInt(256 * HeroFigure.RingFlat), 2);
+            : floorDisc = Oval("Floor disc", 256, Mathf.RoundToInt(256 * HeroFigure.DiscFlat), 2);
 
         // A white oval filling the picture, its edge fading over the last <soft> pixels.
         static Sprite Oval(string name, int width, int height, float soft)

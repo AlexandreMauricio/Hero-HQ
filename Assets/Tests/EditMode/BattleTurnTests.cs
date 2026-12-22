@@ -288,10 +288,6 @@ namespace HeroHQ.Tests
             screen.TapButton(Button.Basic);
             screen.TapHero(fight.Enemies[0]);
             Assert.IsFalse(mine.Pointer.activeSelf, "gone once you commit");
-            var pointer = (RectTransform)mine.Pointer.transform;
-            var plate = (RectTransform)mine.Plate.transform;
-            Assert.Greater(pointer.anchoredPosition.y, plate.anchoredPosition.y + plate.sizeDelta.y, "over the plate");
-
             View.ShowActing(fight.Enemies[0]);
             var rival = View.Figures[fight.Enemies[0]];
             Assert.IsTrue(rival.Ring.activeSelf, "the enemy keeps the outline");

@@ -13,6 +13,7 @@
   "reward_coins": 250,
   "reward_crystals": 10,
   "reward_shards": 5,
+  "figure_size": 1.15,
   "anim_breathe_seconds": 2.4,
   "anim_breathe_squash": 0.015,
   "anim_lunge_seconds": 0.5,

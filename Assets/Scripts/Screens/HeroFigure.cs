@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using HeroHQ.Rules;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,34 +22,35 @@ namespace HeroHQ.Screens
     /// </summary>
     public sealed class HeroFigure
     {
-        /// <summary>A figure is 330 x scale tall (17.3.1) and its body box 0.38 of that wide.</summary>
-        public const float BaseHeight = 330, BodyShare = 0.38f;
-        /// <summary>The compact plate (02 GDD 17.3.1, OWNER 2026-12-04 "B: compact bars"; D1e): no box, no words, one size near
-        /// and far, 132 x 28 with its bottom (the charge line's) 20 px above the head (UI Kit B22, OWNER 2026-12-10).</summary>
-        public const float PlateWidth = 132, PlateHeight = 28, PlateGap = 20;
-        /// <summary>Plate rows, down from its top: Health bar 0–20, 2 px gap, charge line 22–28 (B22); a dark backing 3 px round both.</summary>
-        public const float HealthTop = 0, HealthBottom = 20, ChargeTop = 22, ChargeBottom = 28, BackingPad = 3;
-        /// <summary>The Health bar's ten cells, 2 px dark gaps (a cell is 10 % of max Health; B22), kept 2 px inside the
-        /// trough's steel rim so the framed box ends show (B35).</summary>
-        public const int Cells = 10;
-        public const float CellGap = 2, CellInset = 2, CellWidth = (PlateWidth - 2 * CellInset - (Cells - 1) * CellGap) / Cells;
-        /// <summary>The backing's corner radius (B22: 5 px; the code-made rounded sprite has 15 px corners).</summary>
-        public const float BackingRadius = 5;
-        /// <summary>The "+N" on the third icon: white bold, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
-        public const int TextSize = 32, MoreSize = 24;
-        /// <summary>The crown's gap to the bar (4 px), its size (24) and the hit chip.</summary>
-        public const float IconGap = 4, CrownSize = 24, HitChipWidth = 156, HitChipHeight = 38;
+        /// <summary>A hero of <see cref="AverageCm"/> is 330 x scale x figure_size tall (02 GDD 17.17); the body box is 0.38 of the height wide.</summary>
+        public const float BaseHeight = 330, BodyShare = 0.38f, AverageCm = 180;
+        /// <summary>The plate (17.17, OWNER 2026-12-22): one size near and far, 96 x 31 with its bottom 20 px above the head.
+        /// Down from its top: Health 0–20, a thin divider, the charge line 23–30.</summary>
+        public const float PlateWidth = 96, PlateHeight = 31, PlateGap = 20, HealthHeight = 20, ChargeTop = 23, ChargeHeight = 7;
+        /// <summary>How far the plate's ink edge and the acting hero's gold frame reach past it.</summary>
+        public const float EdgeReach = 6.5f, FrameReach = 8;
+        /// <summary>The Health bar's four parts, and the bone mark where Health ends.</summary>
+        public const int HealthParts = 4;
+        public const float HurtMark = 3;
+        /// <summary>The rival's bars end in points; the fills run between them, so they show the true share.</summary>
+        public const float HealthPoint = 5, ChargePoint = 8;
+        /// <summary>The "+N" on the third icon: white, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
+        public const int MoreSize = 24;
+        public const float HitChipWidth = 156, HitChipHeight = 38;
         /// <summary>
-        /// UI Kit B22 (OWNER 2026-12-10): 40 px coloured discs on a 44 px ink edge, a 32 px white symbol, the turns number at the
-        /// slot's right; slots 56 px apart in a row above the bar (disc bottoms 8 px over it), its left edge at bar left + 70.
+        /// The icon row (17.17): from the bar's left edge, 9 px above it (14 over the gold frame): the pointer (your acting hero),
+        /// the crown, then up to three effects. Each has a place wider than its picture.
         /// </summary>
-        public const float IconSize = 40, IconEdge = 44, SymbolSize = 32, IconPitch = 56, IconRowLeft = 70, IconRise = 8, TurnsRight = 51;
-        /// <summary>Three slots; with four or more effects the third reads "+N" (17.3.1).</summary>
+        public const float IconRise = 9, IconRiseActing = 14, PointerPlace = 56, CrownPlace = 44, BadgePlace = 57, BadgePlaceNoNumber = 44;
+        public const float BadgeWidth = 46, BadgeWidthNoNumber = 38, BadgeHeight = 38, CrownSize = 34;
+        public static readonly Vector2 PointerSize = new Vector2(44, 33);
+        const int BadgeNumberSize = 35;
+        /// <summary>Three effects; with four or more the third reads "+N" (17.3.1).</summary>
         public const int MaxIcons = 3;
-        /// <summary>The shield sticker's size; where it and the hit chip sit, as a share of the height above the feet (17.3.1).</summary>
+        /// <summary>Where the hit chip sits, as a share of the height above the feet (17.3.1).</summary>
         public const float LegsShare = 0.22f;
-        /// <summary>The ground ring: 0.55 x the height wide, 0.28 as tall as wide, a 3 px line (17.3.1).</summary>
-        public const float RingShare = 0.55f, RingFlat = 0.28f, RingLine = 3;
+        /// <summary>The floor under a hero, in shares of the height: yours a round disc, the rival's a diamond; how flat each is; the acting hero's is bigger (17.17).</summary>
+        public const float DiscShare = 0.6f, DiamondShare = 0.67f, DiscFlat = 0.32f, DiamondFlat = 0.34f, ActingFloorGrow = 1.14f;
         /// <summary>The glow, aim and acting outlines: 6 px round the figure (17.5, 17.3.1).</summary>
         public const float OutlineWidth = 6;
         const int MarkSize = 18;
@@ -78,10 +80,10 @@ namespace HeroHQ.Screens
             public float Stands = 700;
         }
 
-        /// <summary>The four drawing layers of the field, back to front (17.3.1's order).</summary>
+        /// <summary>The drawing layers of the field, back to front (17.3.1's order; 17.17: every icon row under every bar).</summary>
         public sealed class Layers
         {
-            public RectTransform Rings, Bodies, Plates;
+            public RectTransform Rings, Bodies, Icons, Plates;
         }
 
         /// <summary>One effect icon: its frame, the short mark and the turns left in the corner; or the "+N" slot.</summary>
@@ -99,19 +101,17 @@ namespace HeroHQ.Screens
             public bool IsMore => Kind == null;
         }
 
-        readonly RectTransform iconRow;
         readonly List<Icon> icons = new List<Icon>();
-        IReadOnlyList<Effect> shownEffects;
+        IReadOnlyList<Effect> shownEffects = new Effect[0];
         int shownTurns;
-        /// <summary>The steel tint of the cover shield's frame without the B22 discs (UI Kit B14: 150, 175, 225).</summary>
-        public static readonly Color ShieldSteel = new Color32(150, 175, 225, 255);
-        /// <summary>B22 disc tints: buff green, harmful red, cover slate; the ink edge under each disc.</summary>
-        public static readonly Color DiscGreen = new Color32(0x34, 0xBE, 0x54, 0xFF), DiscRed = new Color32(0xE2, 0x30, 0x38, 0xFF),
-                                     DiscSlate = new Color32(0x54, 0x66, 0x8E, 0xFF), DiscInk = new Color32(0x0A, 0x10, 0x22, 0xE6);
-        RectTransform shieldRect;
+        /// <summary>17.17's colours: Health yours and theirs, charge and full charge, the empty part, the bone line, the ink; the badges' fills.</summary>
+        public static readonly Color HealthYours = new Color32(0x3E, 0x84, 0xE8, 0xFF), HealthTheirs = new Color32(0xDE, 0x3A, 0x36, 0xFF),
+                                     ChargePale = new Color32(0x78, 0xD6, 0xFF, 0xFF), ChargeGold = new Color32(0xF4, 0xBA, 0x48, 0xFF),
+                                     Slate = new Color32(0x52, 0x58, 0x66, 0xFF), Bone = new Color32(0xE2, 0xD8, 0xC4, 0xFF), Ink = new Color32(0x18, 0x19, 0x21, 0xFF),
+                                     BadgeGood = new Color32(0x18, 0x70, 0x38, 0xFF), BadgeBad = new Color32(0xB0, 0x1C, 0x22, 0xFF), BadgeCover = new Color32(0x34, 0x42, 0x68, 0xFF);
         readonly List<(Image image, Color colour)> painted = new List<(Image, Color)>();   // the figure's pieces, for dimming
-        readonly Image chargeLine;
-        readonly Pulse readyGlow;
+        readonly Image healthFill, barrierFill, hurtMark, chargeFill;
+        readonly GameObject frame;
         readonly ArtLook art;
         readonly List<(Image image, Vector2 at)> pictures = new List<(Image, Vector2)>();   // the figure and its lights: every copy of the picture
         readonly Color side;
@@ -119,28 +119,24 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// Draws the hero standing with their feet at <paramref name="feet"/> (a place in the layers, which all share the
-        /// field's top middle as their origin) and <paramref name="scale"/> (the square's, 17.3.1).
+        /// field's top middle as their origin) and <paramref name="scale"/> (the square's, 17.3.1); <paramref name="size"/> is
+        /// the tuning number figure_size, the same for every hero.
         /// </summary>
-        public HeroFigure(Fighter who, Layers layers, Vector2 feet, float scale, ArtLook art = null)
+        public HeroFigure(Fighter who, Layers layers, Vector2 feet, float scale, float size = 1, ArtLook art = null)
         {
             Who = who;
             this.art = art;
             Scale = scale;
-            Height = BaseHeight * scale;
+            Height = BaseHeight * scale * size * (float)who.Hero.HeightCm / AverageCm;
             var mine = who.Side == Side.Player;
             facing = mine ? 1 : -1;
             side = mine ? BattleView.Blue : BattleView.Red;
             Rest = feet;
 
-            // ---- the ring on the ground (a knockout leaves nothing: OWNER 2026-12-03) ----
+            // ---- the floor under the hero (a knockout leaves nothing: OWNER 2026-12-03) ----
             Ground = Part(who.Hero.Name, layers.Rings, feet);
-            Shadow = GroundRing("Shadow", Ground, side, Height).gameObject;
-            // 17.15 fix 1: your acting hero's floor disc becomes a soft gold ring (under the hero, in the rings layer), pulsing.
-            var floor = BattleView.Panel("Acting floor", Ground, Color.white, FloorGlowSprite());
-            floor.rectTransform.anchorMin = floor.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            floor.rectTransform.sizeDelta = RingSize(Height) * FloorGlowGrow;
-            floor.gameObject.AddComponent<Pulse>().Low = FloorPulseLow;
-            ActingFloor = floor.gameObject;
+            Shadow = Floor("Floor", mine ? BattleView.Blue : BattleView.Red, 1);
+            ActingFloor = Floor("Acting floor", ChargeGold, ActingFloorGrow);
             ActingFloor.SetActive(false);
 
             // ---- the figure: its box is the body (0.38 H by H), standing on the feet ----
@@ -219,83 +215,52 @@ namespace HeroHQ.Screens
             HitChip = chip.gameObject;
             HitChip.SetActive(false);
 
-            // ---- the compact plate over the head (132 x 58, its bottom 34 px above the head; D1e, 17.3.1) ----
+            // ---- the plate over the head (17.17), and its icon row in the layer under every bar ----
             PlateRoot = Part(who.Hero.Name, layers.Plates, feet);
             var plate = BattleView.NewRect("Plate", PlateRoot);
             At(plate, new Vector2(0, Height + PlateGap), new Vector2(PlateWidth, PlateHeight), new Vector2(0.5f, 0));
             Plate = plate.gameObject;
-            // 17.15 fix 1: the gold down-arrow over your choosing hero's plate (and its effect icons).
-            var pointer = BattleView.Panel("Pointer", PlateRoot, Color.white, PointerSprite());
-            At(pointer.rectTransform, new Vector2(0, Height + PlateGap + PlateHeight + PointerRise), PointerSize, new Vector2(0.5f, 0));
-            Pointer = pointer.gameObject;
-            Pointer.SetActive(false);
-
-            // B108: a ready Ultimate's glow lies behind the plate, round its charge line, so only a soft edge shows outside it.
-            var glow = BattleView.Panel("Ready glow", plate, BattleView.Gold, SoftBox());
-            glow.type = Image.Type.Sliced;
-            glow.rectTransform.Band(ChargeTop - ReadyGlowReach, ChargeBottom + ReadyGlowReach, left: -ReadyGlowReach, right: -ReadyGlowReach);
-            readyGlow = glow.gameObject.AddComponent<Pulse>();
-            glow.gameObject.SetActive(false);
-            var backing = BattleView.Panel("Backing", plate, new Color32(0x04, 0x08, 0x14, 214), BattleView.Rounded);
-            backing.type = Image.Type.Sliced;
-            backing.pixelsPerUnitMultiplier = 15f / BackingRadius;   // B35: a framed box with 5 px corners, not a pill
-            backing.rectTransform.Inset(-BackingPad);
-            // The Health bar: the trough (lost Health shows dark), then ten cells in the side colour. The cells sit in a box
-            // that spans 0 → Health and clips them, so the last cell drains part-way (exact, not stepped).
-            var health = BattleView.Kit("Health bar", plate, "bar_trough", 0, BattleView.Track).rectTransform;
-            health.Band(HealthTop, HealthBottom, left: 0, right: 0);
-            var cellArea = BattleView.NewRect("Cells", health);   // B35: inside the rim
-            cellArea.Inset(0); cellArea.offsetMin = new Vector2(CellInset, 0); cellArea.offsetMax = new Vector2(-CellInset, 0);
-            HealthFill = BattleView.NewRect("Health", cellArea);
-            HealthFill.gameObject.AddComponent<RectMask2D>();
-            Tubes(HealthFill, side);
-            // B38: the Barrier in the same cells, light blue: a clip box from Health's end, its cells laid out on the whole
-            // row (shifted back by ShowHealth), so they line up with the Health cells.
-            BarrierFill = BattleView.NewRect("Barrier", cellArea);
-            BarrierFill.gameObject.AddComponent<RectMask2D>();
-            barrierCells = BattleView.NewRect("Barrier cells", BarrierFill);
-            barrierCells.anchorMin = Vector2.zero; barrierCells.anchorMax = new Vector2(0, 1); barrierCells.pivot = new Vector2(0, 0.5f);
-            barrierCells.sizeDelta = new Vector2(PlateWidth - 2 * CellInset, 0);
-            Tubes(barrierCells, BattleView.LightBlue);
-            HealthRow = health;
-
-            // The charge line under it: light blue, solid gold with a pulsing glow at 100 (no ULT word, OWNER 2026-12-04).
-            var charge = BattleView.Kit("Charge line", plate, "bar_trough", 0, BattleView.Track).rectTransform;   // B35: framed like Health
-            charge.Band(ChargeTop, ChargeBottom, left: 0, right: 0);
-            chargeLine = BattleView.Panel("Charge", charge, ChargeCyan, BattleView.Ui("bar_fill"));   // B35: the kit's fill, tinted
-            ChargeFill = chargeLine.rectTransform;
-
-            // The leader's crown: 24 px gold, above the Health bar's inner end (right on yours, left on the rival's), in the
-            // icon row's free inner corner, so it never covers an icon. Off unless told.
-            var crown = BattleView.Panel("Crown", plate, BattleView.Gold, BattleView.Ui("crown") ?? BattleView.Spiked);
-            if (BattleView.Ui("crown") != null) crown.color = Color.white;
-            // Before the bar's outer end, 4 px gap (B7 option A), its top 2 px above the bar (B22).
-            crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(mine ? 0 : 1, 1);
-            crown.rectTransform.pivot = new Vector2(mine ? 1 : 0, 1);
-            crown.rectTransform.sizeDelta = new Vector2(CrownSize, CrownSize);
-            crown.rectTransform.anchoredPosition = new Vector2(mine ? -IconGap : IconGap, 2);   // B22: its top 2 px above the bar
-            Crown = crown.gameObject;
-            Crown.SetActive(false);
-
-            // B22 (OWNER 2026-12-10, replaces B7): the icons sit above the bar, from just right of its middle, both sides alike.
-            iconRow = IconRow("Effect icons", plate);
-
-            // B14 option B (OWNER 2026-12-08, UI Kit "Cover shield"): a covered hero's shield is effect slot 0, in the round
-            // disc tinted slate (B22; cover is not a buff), the white shield inside. Its own row so ShowEffects keeps it.
-            shieldRect = BattleView.NewRect("Shield", IconRow("Cover shield row", plate));
-            Place(shieldRect, 0);
-            var disc = BattleView.Ui("fx_disc_buff");
-            if (disc != null) Disc(shieldRect, disc, DiscSlate, BattleView.Ui("shield_w"));
-            else
+            Image Shape(string name, Color colour, float grow, float top = 0, float height = PlateHeight)
             {
-                var shieldFrame = BattleView.Panel("Frame", shieldRect, BattleView.ShieldColor, BattleView.Rounded);
-                shieldFrame.type = Image.Type.Sliced;
-                var shieldPicture = BattleView.Panel("Picture", shieldRect, Color.white, BattleView.ShieldShape);
-                shieldPicture.preserveAspect = true;
-                shieldPicture.rectTransform.Inset(5);
+                var image = BattleView.Panel(name, plate, colour, BarShape(mine, height));
+                image.rectTransform.Band(top - grow, top + height + grow, -grow, -grow);
+                return image;
             }
-            Shield = shieldRect.gameObject;
-            Shield.SetActive(false);
+            Shape("Edge", Ink, EdgeReach);
+            Shape("Bone line", Bone, 3);
+            Shape("Inside", Ink, 1.5f);
+            HealthRow = Shape("Health bar", Slate, 0, 0, HealthHeight).rectTransform;
+            // One shape under another: the mark shows only where it runs past the colour above it, so it keeps the bar's ends.
+            hurtMark = Fill(Shape("Hurt mark", Color.white, 0, 0, HealthHeight));
+            barrierFill = Fill(Shape("Barrier", BattleView.LightBlue, 0, 0, HealthHeight));
+            healthFill = Fill(Shape("Health", mine ? HealthYours : HealthTheirs, 0, 0, HealthHeight));
+            for (var i = 1; i < HealthParts; i++)
+            {
+                var line = BattleView.Panel("Part line", plate, Ink).rectTransform;
+                line.anchorMin = line.anchorMax = new Vector2(0, 1);
+                line.sizeDelta = new Vector2(1.6f, HealthHeight);
+                line.anchoredPosition = new Vector2(Along(HealthPoint, (float)i / HealthParts) * PlateWidth, -HealthHeight / 2);
+            }
+            chargeFill = Fill(Shape("Charge", ChargePale, 0, ChargeTop, ChargeHeight));
+            // B108: a full charge pulses, inside the plate: a pale light over the gold.
+            ReadyGlow = Shape("Ready glow", ReadyPale, 0, ChargeTop, ChargeHeight).gameObject;
+            ReadyGlow.AddComponent<Pulse>().Low = 0;
+            ReadyGlow.SetActive(false);
+            var gold = Shape("Acting frame", Color.white, FrameReach);
+            gold.sprite = FrameShape();
+            frame = gold.gameObject;
+            frame.SetActive(false);
+
+            IconRoot = Part(who.Hero.Name, layers.Icons, feet);
+            IconRow = BattleView.NewRect("Icon row", IconRoot);
+            At(IconRow, Vector2.zero, Vector2.zero, Vector2.zero);
+            Pointer = InRow("Pointer", IconRow, PointerSize, BattleView.Ui("pointer") ?? PointerSprite(), Color.white).gameObject;
+            var crown = BattleView.Ui("crown");
+            Crown = InRow("Crown", IconRow, new Vector2(CrownSize, CrownSize), crown ?? BattleView.Spiked, crown != null ? Color.white : BattleView.Gold).gameObject;
+            Shield = Badge("Shield", BadgeCover, false, BadgeWidthNoNumber, BattleView.Ui("shield_w") ?? BattleView.ShieldShape).gameObject;
+            effectRow = BattleView.NewRect("Effects", IconRow);
+            At(effectRow, Vector2.zero, Vector2.zero, Vector2.zero);
+            foreach (var part in new[] { Pointer, Crown, Shield }) part.SetActive(false);
 
             ShowHealth(who.MaxHealth, who.MaxHealth, 0);   // a fight starts at full Health and no charge (reading R22)
             ShowCharge(0);
@@ -421,28 +386,29 @@ namespace HeroHQ.Screens
             return image;
         }
 
-        // ---- rings on the ground ---------------------------------------------------------------------------------------
+        // ---- the floor under the feet ----------------------------------------------------------------------------------------
 
-        /// <summary>The ground ring's size for a figure of height <paramref name="height"/>: 0.55 H wide, 0.28 as tall as wide.</summary>
-        public static Vector2 RingSize(float height) => new Vector2(RingShare * height, RingShare * height * RingFlat);
+        /// <summary>The floor's size under a hero of height <paramref name="height"/>.</summary>
+        public static Vector2 FloorSize(float height, bool mine) => new Vector2(1, mine ? DiscFlat : DiamondFlat) * ((mine ? DiscShare : DiamondShare) * height);
 
-        // Under a standing hero: a dark ellipse with a 3 px line in the side's colour (an outer ellipse, a dark one inside).
-        static RectTransform GroundRing(string name, RectTransform parent, Color colour, float height)
+        // Filled with the colour, a brighter line round it and ink outside.
+        GameObject Floor(string name, Color colour, float grow)
         {
-            var size = RingSize(height);
-            var line = BattleView.Panel(name, parent, colour, BattleView.FloorDisc);
-            line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            line.rectTransform.sizeDelta = size;
-            line.rectTransform.anchoredPosition = Vector2.zero;
-            var fill = BattleView.Panel("Fill", line.rectTransform, new Color(0.06f, 0.07f, 0.1f, 0.8f), BattleView.FloorDisc);
-            fill.rectTransform.Inset(RingLine);
-            return line.rectTransform;
+            var mine = Who.Side == Side.Player;
+            var shape = mine ? BattleView.FloorDisc : BattleView.Diamond;
+            var dark = Color.Lerp(Color.black, colour, 0.62f);
+            var floor = BattleView.Panel(name, Ground, Ink, shape);
+            floor.rectTransform.anchorMin = floor.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            floor.rectTransform.sizeDelta = FloorSize(Height, mine) * grow;
+            BattleView.Panel("Line", floor.rectTransform, colour, shape).rectTransform.Inset(2);
+            BattleView.Panel("Fill", floor.rectTransform, dark, shape).rectTransform.Inset(5);
+            return floor.gameObject;
         }
 
         // ---- what it shows -----------------------------------------------------------------------------------------------
 
         public Fighter Who { get; }
-        /// <summary>The square's scale, and the figure's height on screen (330 x scale).</summary>
+        /// <summary>The square's scale, and the figure's height on screen.</summary>
         public float Scale { get; }
         public float Height { get; }
         /// <summary>The figure's box: the body (0.38 H by H), its pivot on the feet. Moves for the step and the shake.</summary>
@@ -453,11 +419,15 @@ namespace HeroHQ.Screens
         public RectTransform Marks { get; }
         /// <summary>The plate's part (in the plates layer).</summary>
         public RectTransform PlateRoot { get; }
-        /// <summary>The plate: Health, charge, name and icons. Hidden when the hero falls.</summary>
+        /// <summary>The plate: Health and charge. Hidden when the hero falls.</summary>
         public GameObject Plate { get; }
-        /// <summary>The Health bar of the plate (the trough with the ten cells).</summary>
+        /// <summary>The Health bar of the plate (its empty part).</summary>
         public RectTransform HealthRow { get; }
-        /// <summary>The solid ring under a standing hero.</summary>
+        /// <summary>The icon row's part, in the layer under every bar, and the row itself: a point at the bar's left edge, over it.</summary>
+        public RectTransform IconRoot { get; }
+        public RectTransform IconRow { get; }
+        readonly RectTransform effectRow;
+        /// <summary>The floor in the side's colour under a standing hero.</summary>
         public GameObject Shadow { get; }
         /// <summary>The gold outline of the acting hero (17.3.1).</summary>
         public GameObject Ring { get; }
@@ -469,194 +439,208 @@ namespace HeroHQ.Screens
         public GameObject Crown { get; }
         /// <summary>The Health the bar shows (the plate has no number since D1e; the hero card has it).</summary>
         public int ShownHealth { get; private set; }
-        public RectTransform HealthFill { get; }
-        public RectTransform BarrierFill { get; }
-        public RectTransform ChargeFill { get; }
-        /// <summary>The effect icons in the order the effects were put on, the "+N" slot last when there are more than four.</summary>
+        /// <summary>The effect icons in the order the effects were put on, the "+N" slot last when there are more than fit.</summary>
         public IReadOnlyList<Icon> Icons => icons;
         public bool KnockedOut { get; private set; }
-        /// <summary>The charge line's colour: light blue, or gold when the ultimate is ready.</summary>
-        public Color ChargeColour => chargeLine.color;
-        // B22: ten cells, each a small tube: the colour, a top light (28 % of the height) and a bottom shade (22 %).
-        static void Tubes(RectTransform row, Color colour)
+        /// <summary>The charge line's colour: pale blue, or gold when the ultimate is ready.</summary>
+        public Color ChargeColour => chargeFill.color;
+        /// <summary>The shares of the bars that show as Health, as Health and Barrier together, and as charge (0 to 1).</summary>
+        public float HealthShown { get; private set; }
+        public float BarrierShown { get; private set; }
+        public float ChargeShown { get; private set; }
+        /// <summary>The light over a full charge line, pulsing while the ultimate is ready.</summary>
+        public GameObject ReadyGlow { get; }
+        static readonly Color ReadyPale = new Color32(0xFF, 0xDE, 0x8C, 0xFF);
+        /// <summary>The gold frame round your acting hero's plate (17.17).</summary>
+        public GameObject ActingFrame => frame;
+
+        static Image Fill(Image image)
         {
-            var tubeLight = Color.Lerp(colour, Color.white, 0.55f); tubeLight.a = 0.8f;
-            var tubeShade = colour * 0.55f; tubeShade.a = 1;
-            for (int i = 0; i < Cells; i++)
-            {
-                var r = BattleView.Panel("Cell " + (i + 1), row, colour).rectTransform;
-                r.anchorMin = new Vector2(0, 0);
-                r.anchorMax = new Vector2(0, 1);
-                r.pivot = new Vector2(0, 0.5f);
-                r.sizeDelta = new Vector2(CellWidth, -2);
-                r.anchoredPosition = new Vector2(i * (CellWidth + CellGap), 0);
-                var top = BattleView.Panel("Light", r, tubeLight).rectTransform;
-                top.anchorMin = new Vector2(0, 0.72f); top.anchorMax = Vector2.one; top.offsetMin = top.offsetMax = Vector2.zero;
-                var bottom = BattleView.Panel("Shade", r, tubeShade).rectTransform;
-                bottom.anchorMin = Vector2.zero; bottom.anchorMax = new Vector2(1, 0.22f); bottom.offsetMin = bottom.offsetMax = Vector2.zero;
-            }
+            image.type = Image.Type.Filled;
+            image.fillMethod = Image.FillMethod.Horizontal;
+            return image;
         }
 
-        readonly RectTransform barrierCells;
-
-        /// <summary>The gold glow round the charge line, pulsing while the ultimate is ready.</summary>
-        public GameObject ReadyGlow => readyGlow.gameObject;
-        /// <summary>The charge line's light blue (17.3.1; B22 still's #6EBEFF, B35).</summary>
-        public static readonly Color ChargeCyan = new Color32(0x6E, 0xBE, 0xFF, 0xFF);   // B35: the B22 still's light blue
+        // A share of a bar as a share of the plate's width: the rival's bars count between their points.
+        float Along(float point, float share)
+        {
+            if (Who.Side == Side.Player) point = 0;
+            return (point + (PlateWidth - 2 * point) * share) / PlateWidth;
+        }
 
         /// <summary>
-        /// The Health bar: the number is the Health; a Barrier is a light-blue stretch right after the Health. When
-        /// Health and Barrier together are more than max Health, the bar stands for both, so the stretch always shows.
+        /// The Health bar: a Barrier is a light-blue stretch right after the Health. When Health and Barrier together are more
+        /// than max Health, the bar stands for both, so the stretch always shows. A bone mark stands where they end.
         /// </summary>
         public void ShowHealth(int health, int maxHealth, int barrier)
         {
             ShownHealth = health;
             float whole = Mathf.Max(maxHealth, health + barrier);
-            float end = whole > 0 ? health / whole : 0;
-            HealthFill.Span(0, end);
-            BarrierFill.gameObject.SetActive(barrier > 0);
-            BarrierFill.Span(end, whole > 0 ? (health + barrier) / whole : 0);
-            barrierCells.anchoredPosition = new Vector2(-end * (PlateWidth - 2 * CellInset), 0);   // cells stay on the row's grid
+            HealthShown = whole > 0 ? health / whole : 0;
+            BarrierShown = whole > 0 ? (health + barrier) / whole : 0;
+            float End(float share) => share <= 0 ? 0 : share >= 1 ? 1 : Along(HealthPoint, share);
+            healthFill.fillAmount = End(HealthShown);
+            barrierFill.gameObject.SetActive(barrier > 0);
+            barrierFill.fillAmount = End(BarrierShown);
+            hurtMark.fillAmount = BarrierShown <= 0 ? 0 : End(BarrierShown) + HurtMark / PlateWidth;
         }
 
-        /// <summary>The charge line, 0–100; at 100 solid gold with a pulsing gold glow (both sides, 17.3.1).</summary>
+        /// <summary>The charge line, 0–100; at 100 gold with a pulsing light (both sides, 17.3.1).</summary>
         public void ShowCharge(double charge)
         {
-            ChargeFill.Span(0, Mathf.Clamp01((float)(charge / 100)));
+            ChargeShown = Mathf.Clamp01((float)(charge / 100));
+            chargeFill.fillAmount = ChargeShown <= 0 ? 0 : Along(ChargePoint, ChargeShown);
             var ready = charge >= 100;
-            // B108: full, it is a flat gold line with round ends; the kit's shaded tube turns olive under gold at 6 px.
-            chargeLine.sprite = ready ? BattleView.Rounded : BattleView.Ui("bar_fill");
-            chargeLine.type = chargeLine.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            chargeLine.pixelsPerUnitMultiplier = ready ? 15f / ((ChargeBottom - ChargeTop) / 2) : 1;
-            chargeLine.color = ready ? BattleView.Gold : ChargeCyan;
+            chargeFill.color = ready ? ChargeGold : ChargePale;
             ReadyGlow.SetActive(ready);
         }
 
         /// <summary>The leader's crown on the plate (17.3.1).</summary>
-        public void ShowCrown(bool leader) => Crown.SetActive(leader);
+        public void ShowCrown(bool leader)
+        {
+            Crown.SetActive(leader);
+            LayOutRow();
+        }
 
         /// <summary>
-        /// The effect icons (02 GDD 17.3.1; UI Kit B22, OWNER 2026-12-10), in the order the effects were put on, above the bar:
-        /// a green round disc for a buff, a red spiked one for a bad effect (a shape, not only a colour), the white symbol
-        /// inside and the turns left at the slot's right (none for an effect with no end). Slot 0 is at the outer end. Up to
-        /// three slots; with four or more effects the third reads "+N" (24 px, OWNER 2026-12-04), N being the effects not shown.
+        /// The effect icons (02 GDD 17.17), in the order the effects were put on: a green round-cornered badge for a buff, a red
+        /// jagged one for a bad effect (a shape, not only a colour), the white symbol and the turns left inside. A covered hero's
+        /// shield takes the first of the three places; with more effects than fit, the last place reads "+N", N being the effects
+        /// not shown.
         /// </summary>
         public void ShowEffects(IReadOnlyList<Effect> effects, int turnsStarted)
         {
             shownEffects = effects;
             shownTurns = turnsStarted;
-            BattleView.Clear(iconRow);
+            BattleView.Clear(effectRow);
             icons.Clear();
-            // B14: the cover shield takes slot 0; the row still shows three at most (shield + two effects).
-            var first = Shield.activeSelf ? 1 : 0;
-            var room = MaxIcons - first;
-            var overflow = effects.Count > room;
-            var shown = overflow ? room - 1 : effects.Count;
-            var slots = shown + (overflow ? 1 : 0);
-            var count = slots + first;
-            if (first == 1) Place(shieldRect, Position(0, count));
-
-            for (int i = 0; i < slots; i++)
-            {
-                var at = Position(i + first, count);
-                icons.Add(i < shown ? EffectIcon(effects[i], turnsStarted, at) : MoreIcon(effects.Count - shown, at));
-            }
+            var room = MaxIcons - (Shield.activeSelf ? 1 : 0);
+            var shown = effects.Count > room ? room - 1 : effects.Count;
+            for (var i = 0; i < shown; i++) icons.Add(EffectIcon(effects[i], turnsStarted));
+            if (shown < effects.Count) icons.Add(MoreIcon(effects.Count - shown));
+            LayOutRow();
         }
 
-        // Slot k of n, in pitches from the row's left: yours count from the left (outer end), the rival's from the right.
-        int Position(int k, int n) => facing > 0 ? k : n - 1 - k;
-
-        Icon EffectIcon(Effect effect, int turnsStarted, int at)
+        // Pointer, crown, shield, effects, from the bar's left edge. The acting hero's pointer keeps its place while it is hidden.
+        void LayOutRow()
         {
-            var look = EffectLook.For(effect.Kind);
-            var rect = BattleView.NewRect(effect.Kind, iconRow);
-            Place(rect, at);
-
-            // The kit's disc when loaded; without it (tests), the code-drawn rounded / spiked shapes in green / red and a mark.
-            var disc = BattleView.Ui(look.Bad ? "fx_disc_bad" : "fx_disc_buff");
-            Image frame;
-            Text mark = null;
-            if (disc != null)
-                frame = Disc(rect, disc, look.Bad ? DiscRed : DiscGreen, BattleView.Ui("fx_" + effect.Kind + "_w"));
-            else
+            var yours = Acting && Who.Side == Side.Player;
+            IconRow.anchoredPosition = new Vector2(-PlateWidth / 2, Height + PlateGap + PlateHeight + (yours ? IconRiseActing : IconRise));
+            var x = 0f;
+            void Next(RectTransform rect, float place, float inset, float up)
             {
-                frame = BattleView.Panel("Frame", rect, look.Bad ? BattleView.Red : BattleView.Green, look.Bad ? BattleView.Spiked : BattleView.Rounded);
-                if (!look.Bad) frame.type = Image.Type.Sliced;
-                var inside = BattleView.Panel("Inside", rect, BattleView.Body, BattleView.Rounded);
-                inside.rectTransform.Inset(look.Bad ? 7 : 3);
-                if (!look.Bad) inside.type = Image.Type.Sliced;
-                mark = BattleView.Label("Mark", rect, look.Mark, MarkSize, Color.white, TextAnchor.MiddleCenter);
+                rect.anchoredPosition = new Vector2(x + inset, up);
+                x += place;
             }
-
-            // The turns left, 32 px white with a 3 px ink edge, its right at the slot's x + 51, its foot on the disc's bottom.
-            var turns = HeroCard.EffectChip(effect, turnsStarted).Count;
-            Text number = null;
-            if (turns.Length > 0)
-            {
-                number = BattleView.Label("Turns", rect, turns, TextSize, Color.white, TextAnchor.LowerRight);
-                number.horizontalOverflow = HorizontalWrapMode.Overflow;
-                number.verticalOverflow = VerticalWrapMode.Overflow;
-                var r = number.rectTransform;
-                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 0);
-                r.sizeDelta = new Vector2(TurnsRight, TextSize);
-                r.anchoredPosition = new Vector2(0, -TurnsDrop);
-                BattleView.InkEdge(number, 3);
-            }
-            return new Icon { Kind = effect.Kind, Rect = rect, Frame = frame, Mark = mark, Turns = number, Bad = look.Bad };
+            if (yours) Next((RectTransform)Pointer.transform, PointerPlace, 2, 3);
+            if (Crown.activeSelf) Next((RectTransform)Crown.transform, CrownPlace, 1, 3);
+            if (Shield.activeSelf) Next((RectTransform)Shield.transform, BadgePlaceNoNumber, 0, 0);
+            foreach (var icon in icons) Next(icon.Rect, icon.Turns != null ? BadgePlace : BadgePlaceNoNumber, 0, 0);
         }
 
-        /// <summary>How far the turns label's box sits below the disc, so the digits' foot lands about 1 px under it (Barlow's descent).</summary>
-        public const float TurnsDrop = 6;
-
-        // A B22 disc: the ink edge (the disc drawn 44 px, ink), the disc tinted, the white symbol 32 px in the middle.
-        static Image Disc(RectTransform rect, Sprite disc, Color tint, Sprite symbol)
+        // A picture in the icon row, its bottom left on the row until LayOutRow places it.
+        static Image InRow(string name, RectTransform row, Vector2 size, Sprite sprite, Color colour)
         {
-            var edge = BattleView.Panel("Edge", rect, DiscInk, disc);
-            edge.rectTransform.Inset(-(IconEdge - IconSize) / 2);
-            var frame = BattleView.Panel("Frame", rect, tint, disc);
+            var image = BattleView.Panel(name, row, colour, sprite);
+            At(image.rectTransform, Vector2.zero, size, Vector2.zero);
+            return image;
+        }
+
+        // The badge: an ink edge, the whole of it filled, the symbol on its left or in its middle.
+        RectTransform Badge(string name, Color colour, bool jagged, float width, Sprite symbol, RectTransform row = null)
+        {
+            var rect = BattleView.NewRect(name, row != null ? row : IconRow);
+            At(rect, Vector2.zero, new Vector2(width, BadgeHeight), Vector2.zero);
+            var shape = jagged ? BattleView.Spiked : BattleView.Rounded;
+            foreach (var (part, paint, grow) in new[] { ("Edge", Ink, jagged ? 6 : 2), ("Frame", colour, jagged ? 3 : -1) })
+            {
+                var image = BattleView.Panel(part, rect, paint, shape);
+                if (!jagged) image.type = Image.Type.Sliced;
+                image.rectTransform.Inset(-grow);
+            }
             if (symbol != null)
             {
                 var picture = BattleView.Panel("Picture", rect, Color.white, symbol);
                 picture.preserveAspect = true;
-                picture.rectTransform.Inset((IconSize - SymbolSize) / 2);
+                At(picture.rectTransform, new Vector2(width > BadgeWidthNoNumber ? 15 - width / 2 : 0, BadgeHeight / 2), new Vector2(29, 29), new Vector2(0.5f, 0.5f));
             }
-            return frame;
+            return rect;
         }
 
-        Icon MoreIcon(int more, int at)
+        Icon EffectIcon(Effect effect, int turnsStarted)
         {
-            var rect = BattleView.NewRect("More", iconRow);
-            Place(rect, at);
-            var frame = BattleView.Panel("Frame", rect, BattleView.Body, BattleView.Rounded);   // a dark chip
+            var look = EffectLook.For(effect.Kind);
+            var turns = HeroCard.EffectChip(effect, turnsStarted).Count;
+            var symbol = BattleView.Ui("fx_" + effect.Kind + "_w");
+            var rect = Badge(effect.Kind, look.Bad ? BadgeBad : BadgeGood, look.Bad, turns.Length > 0 ? BadgeWidth : BadgeWidthNoNumber, symbol, effectRow);
+            Text mark = null, number = null;
+            if (symbol == null) mark = BattleView.Label("Mark", rect, look.Mark, MarkSize, Color.white, TextAnchor.MiddleCenter);   // no kit (tests)
+            if (turns.Length > 0)
+            {
+                number = BattleView.Label("Turns", rect, turns, BadgeNumberSize, Color.white, TextAnchor.MiddleCenter);
+                At(number.rectTransform, new Vector2(BadgeWidth / 2 - 10, BadgeHeight / 2), new Vector2(20, BadgeHeight), new Vector2(0.5f, 0.5f));
+                BattleView.InkEdge(number, 2);
+            }
+            return new Icon { Kind = effect.Kind, Rect = rect, Frame = rect.Find("Frame").GetComponent<Image>(), Mark = mark, Turns = number, Bad = look.Bad };
+        }
+
+        Icon MoreIcon(int more)
+        {
+            var frame = InRow("More", effectRow, new Vector2(BadgeWidthNoNumber, BadgeHeight), BattleView.Rounded, BattleView.Body);   // a dark chip
             frame.type = Image.Type.Sliced;
-            var mark = BattleView.Label("Mark", rect, "+" + more, MoreSize, Color.white, TextAnchor.MiddleCenter);
-            mark.horizontalOverflow = HorizontalWrapMode.Overflow;
-            return new Icon { Rect = rect, Frame = frame, Mark = mark };
+            var mark = BattleView.Label("Mark", frame.rectTransform, "+" + more, MoreSize, Color.white, TextAnchor.MiddleCenter);
+            return new Icon { Rect = frame.rectTransform, Frame = frame, Mark = mark };
         }
 
-        // The row: a point above the plate's top-left, 70 px in and 8 px up (B22); slots go right from it.
-        static RectTransform IconRow(string name, RectTransform plate)
+        /// <summary>The plate and everything in the icon row where the hero stands (<see cref="Stands"/>), as places on the field (y up): what
+        /// damage numbers and the skill strip keep clear of.</summary>
+        public IEnumerable<Rect> PlateBoxes()
         {
-            var row = BattleView.NewRect(name, plate);
-            row.anchorMin = row.anchorMax = new Vector2(0, 1);
-            row.pivot = Vector2.zero;
-            row.sizeDelta = Vector2.zero;
-            row.anchoredPosition = new Vector2(IconRowLeft, IconRise);
-            return row;
+            var feet = Stands;
+            yield return new Rect(feet.x - PlateWidth / 2, feet.y + Height + PlateGap, PlateWidth, PlateHeight);
+            var row = feet + IconRow.anchoredPosition;
+            foreach (var part in icons.Select(i => i.Rect).Concat(new[] { Pointer, Crown, Shield }.Where(p => p.activeSelf).Select(p => (RectTransform)p.transform)))
+                yield return new Rect(row + part.anchoredPosition, part.sizeDelta);
         }
 
-        // An icon IconSize square, its bottom-left on the row, at pitches along.
-        static void Place(RectTransform rect, int at)
+        static readonly Dictionary<(bool, float), Sprite> barShapes = new Dictionary<(bool, float), Sprite>();
+        // A white bar as wide as the plate, drawn by code at four times its size: round ends for yours, points for the rival's.
+        static Sprite BarShape(bool mine, float height)
         {
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
-            rect.sizeDelta = new Vector2(IconSize, IconSize);
-            rect.anchoredPosition = new Vector2(at * IconPitch, 0);
+            if (barShapes.TryGetValue((mine, height), out var made) && made != null) return made;
+            const int k = 4;
+            float half = height / 2, round = Mathf.Min(half, 7);
+            return barShapes[(mine, height)] = BattleView.DrawnShape(mine ? "Bar, round ends" : "Bar, pointed ends", (int)PlateWidth * k, (int)height * k, (px, py) =>
+            {
+                float x = PlateWidth / 2 - Mathf.Abs(px / k - PlateWidth / 2), v = Mathf.Abs(py / k - half);   // in from the nearer end; off the middle line
+                var inside = mine ? round - new Vector2(Mathf.Max(round - x, 0), Mathf.Max(v - (half - round), 0)).magnitude
+                                  : Mathf.Min(half - v, (x - v * 0.85f) * 0.762f);
+                return inside * k;
+            });
+        }
+
+        static Sprite frameShape;
+        // The gold frame: 4 px of gold with ink both sides, drawn by code in colour.
+        static Sprite FrameShape()
+        {
+            if (frameShape != null) return frameShape;
+            const int k = 4;
+            float w = PlateWidth + 2 * FrameReach, h = PlateHeight + 2 * FrameReach, round = 7 + FrameReach;
+            return frameShape = BattleView.DrawnPicture("Acting frame", (int)w * k, (int)h * k, (px, py) =>
+            {
+                float x = w / 2 - Mathf.Abs(px / k - w / 2), y = h / 2 - Mathf.Abs(py / k - h / 2);
+                var inside = round - new Vector2(Mathf.Max(round - x, 0), Mathf.Max(round - y, 0)).magnitude;   // px in from the frame's outside
+                float On(float from, float to) => Mathf.Clamp01((inside - from) * k + 0.5f) * Mathf.Clamp01((to - inside) * k + 0.5f);
+                var colour = Color.Lerp(Ink, ChargeGold, On(1, 5));
+                colour.a = On(0, 5.8f);
+                return colour;
+            });
         }
 
         // ---- the movements (P2b-04; 02 GDD 17.6) -----------------------------------------------------------------------------
 
-        /// <summary>How far the acting rival steps toward the middle, and yours toward you (down; 17.16), and how long that takes; the shake's size and length; the knocked-out figure's slide (its own beat).</summary>
-        public const float StepPixels = 30, StepDown = 40, StepSeconds = 0.15f, ShakePixels = 14, ShakeSeconds = 0.3f, FallPixels = 180, FallSeconds = 0.4f;
+        /// <summary>How far the acting rival steps toward the middle, and yours toward you (down; 17.17), and how long that takes; the shake's size and length; the knocked-out figure's slide (its own beat).</summary>
+        public const float StepPixels = 30, StepDown = 24, StepSeconds = 0.15f, ShakePixels = 14, ShakeSeconds = 0.3f, FallPixels = 180, FallSeconds = 0.4f;
 
         /// <summary>Where the figure stands (its square's feet); a step goes out from here and comes back to it.</summary>
         public Vector2 Rest { get; }
@@ -668,28 +652,29 @@ namespace HeroHQ.Screens
         public Vector2 Stands => stepped ? Rest + Step : Rest;
 
         // Every part moves together (figure, ring, marks, plate), each by its own Mover on the same time, so they stay together.
-        IEnumerable<RectTransform> Parts => new[] { Root, Ground, Marks, PlateRoot };
+        IEnumerable<RectTransform> Parts => new[] { Root, Ground, Marks, PlateRoot, IconRoot };
 
         static Mover MoverOf(RectTransform part) =>
             part.TryGetComponent<Mover>(out var mover) ? mover : part.gameObject.AddComponent<Mover>();
 
-        /// <summary>The acting hero: a gold outline and a step while it acts. Yours steps 40 px down, toward you, and its plate and
-        /// pointer stay, so no Health bar covers its face (17.16); the rival steps 30 px toward the middle, plate too. The plate keeps
-        /// its place in the drawing order (17.3.1).</summary>
+        /// <summary>The acting hero: a gold outline and a step while it acts, plate and icons too. Yours steps 24 px down, toward you,
+        /// with a gold floor and a gold frame round its plate (17.17); the rival steps 30 px toward the middle. The plate keeps its
+        /// place in the drawing order (17.3.1).</summary>
         public void ShowActing(bool acting)
         {
             var on = acting && !KnockedOut;
             Ring.SetActive(on);
-            // The gold floor ring on your heroes' turns only; enemies keep the outline alone (17.15, 17.7).
+            // The gold floor and frame on your heroes' turns only; enemies keep the outline alone (17.15, 17.7).
             var gold = on && Who.Side == Side.Player;
             ActingFloor.SetActive(gold);
             Shadow.SetActive(!gold && !KnockedOut);
+            frame.SetActive(gold);
             if (!on) ShowPointer(false);
             Acting = on;
+            LayOutRow();
             if (on == stepped) return;
             stepped = on;
-            foreach (var part in Parts)
-                if (Who.Side != Side.Player || part != PlateRoot) MoverOf(part).MoveTo(Stands, StepSeconds);
+            foreach (var part in Parts) MoverOf(part).MoveTo(Stands, StepSeconds);
         }
 
         /// <summary>The breathe, flash and wind-up of this hero (01 Vision <i>Battle animation</i>).</summary>
@@ -815,7 +800,7 @@ namespace HeroHQ.Screens
         {
             var from = new Vector2(Stands.x + facing * ThrowHand.x * Height, Stands.y);
             float Side(Vector2 p) => (p.x - Gap.far.x) * (Gap.near.y - Gap.far.y) - (p.y - Gap.far.y) * (Gap.near.x - Gap.far.x);
-            var share = Mathf.Clamp(Side(from) / (Side(from) - Side(target.Rest)) * 0.9f, 0.15f, 0.85f);
+            var share = Mathf.Clamp(Side(from) / (Side(from) - Side(target.Rest)) * 0.85f, 0.15f, 0.85f);
             return Vector2.Lerp(from, target.Rest, share) + new Vector2(0, FloorLift * Height) - Stands;
         }
 
@@ -843,10 +828,11 @@ namespace HeroHQ.Screens
         // A step's place from the feet. On the way to a target the hero also takes its size: the field shrinks into the distance.
         (Vector2 at, float size) PlaceOf(FigureMoves.Step step)
         {
-            var at = new Vector2(facing * step.X * Scale, 0);
+            var at = new Vector2(facing * step.X * Height / BaseHeight, 0);
             if (step.Way == 0) return (at, 1);
-            var beside = target.Stands - new Vector2(facing * StrikeReach * target.Height, 0) - Stands;
-            return (at + beside * step.Way, Mathf.Lerp(1, target.Scale / Scale, step.Way));
+            var there = target.Scale / Scale;   // how much smaller or bigger the hero is on the target's square
+            var beside = target.Stands - new Vector2(facing * StrikeReach * Height * there, 0) - Stands;
+            return (at + beside * step.Way, Mathf.Lerp(1, there, step.Way));
         }
 
         /// <summary>A new step of a move: its drawing, on the figure and every light round it, or on the fallen copy.</summary>
@@ -915,100 +901,32 @@ namespace HeroHQ.Screens
             else ShowStep(new FigureMoves.Step(FigureMoves.Ready, 0, 0), default);
         }
 
-        /// <summary>17.15: the soft gold floor ring in place of the blue disc while your hero acts.</summary>
+        /// <summary>The gold floor in place of the blue one while your hero acts.</summary>
         public GameObject ActingFloor { get; }
-        /// <summary>17.15: the gold down-arrow over the plate, only while you choose for this hero.</summary>
+        /// <summary>The gold pointer in the icon row's first place, only while you choose for this hero; its place stays while a skill plays (17.17).</summary>
         public GameObject Pointer { get; }
         public void ShowPointer(bool on) => Pointer.SetActive(on && Acting);
 
-        /// <summary>17.15: the floor ring's edge against the disc (B96: 1.4, measured on the passed still), the glow's whole size (the bloom outside the edge); its pulse's low;
-        /// the pointer's size and its gap over the plate (room for the effect icons).</summary>
-        public const float FloorRingGrow = 1.4f, FloorGlowGrow = 1.75f, FloorPulseLow = 0.85f, PointerRise = 62;
-        public static readonly Vector2 PointerSize = new Vector2(60, 38);
-
-        /// <summary>B108: how far the ready glow reaches past the charge line.</summary>
-        public const float ReadyGlowReach = 12;
-
-        static Sprite softBox;
-        // B108: a soft-edged box, drawn once: full in the middle, fading to nothing at the edge; sliced, so any length keeps the fade.
-        static Sprite SoftBox()
-        {
-            if (softBox != null) return softBox;
-            const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Soft box (made by code)", hideFlags = HideFlags.DontSave };
-            var px = new Color32[n * n];
-            for (var y = 0; y < n; y++)
-                for (var x = 0; x < n; x++)
-                {
-                    var d = new Vector2(x + 0.5f - n / 2f, y + 0.5f - n / 2f).magnitude / (n / 2f);
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(1.2f * (1 - d))));
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            // Its corners drawn 15 px: half the glow's 30 px height.
-            softBox = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100 * (n / 2f - 1) / (ReadyGlowReach + (ChargeBottom - ChargeTop) / 2),
-                                    0, SpriteMeshType.FullRect, Vector4.one * (n / 2f - 1));
-            softBox.hideFlags = HideFlags.DontSave;
-            return softBox;
-        }
-
-        static Sprite floorGlow, pointerArrow;
-        static readonly Color32 GlowGold = new Color32(0xF5, 0xA8, 0x14, 0xFF), GlowCore = new Color32(0xFF, 0xF2, 0xB8, 0xFF),
-                                FloorFill = new Color32(0xDC, 0xAC, 0x30, 0xFF), FloorBloom = new Color32(0xFF, 0xCC, 0x3C, 0xFF);   // B96: the still's yellow gold
-
-        // The floor glow, drawn once: a yellow-gold pool, a warm-gold edge with a thin pale core at 0.8 of the radius, and a
-        // yellow bloom fading outside it. No hard line anywhere (17.15's look, made exact).
-        static Sprite FloorGlowSprite()
-        {
-            if (floorGlow != null) return floorGlow;
-            const int n = 256;
-            const float edge = FloorRingGrow / FloorGlowGrow, band = 0.09f;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Acting floor" };
-            var px = new Color32[n * n];
-            for (var y = 0; y < n; y++)
-                for (var x = 0; x < n; x++)
-                {
-                    var dx = (x + 0.5f) / n * 2 - 1; var dy = (y + 0.5f) / n * 2 - 1;
-                    var d = Mathf.Sqrt(dx * dx + dy * dy);
-                    var rim = Mathf.Exp(-Mathf.Pow((d - edge) / band, 2));                  // the bright edge
-                    var ground = d < edge ? 0.97f : Mathf.Pow(Mathf.Clamp01((1 - d) / (1 - edge)), 1.6f);   // the pool; the bloom
-                    var a = Mathf.Max(ground, rim);
-                    var c = Color32.Lerp(d < edge ? FloorFill : FloorBloom, GlowGold, rim);
-                    c = Color32.Lerp(c, GlowCore, Mathf.Exp(-Mathf.Pow((d - edge) / (band * 0.3f), 2)));
-                    c.a = (byte)(255 * a);
-                    px[y * n + x] = c;
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return floorGlow = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
-        }
-
-        // The pointer, drawn once: a gold down-pointing triangle with a lighter top and a dark ink edge, smooth edges.
+        static Sprite pointerArrow;
+        // The pointer, drawn once: a solid gold down-pointing triangle with a dark ink edge.
         static Sprite PointerSprite()
         {
             if (pointerArrow != null) return pointerArrow;
-            const int w = 120, h = 76; const float ink = 5;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Pointer" };
-            var px = new Color32[w * h];
-            // Each pixel's distance inside the triangle (corners anticlockwise: tip, top right, top left): the nearest edge.
-            var corners = new[] { new Vector2(w / 2f, 0), new Vector2(w, h), new Vector2(0, h) };
-            for (var y = 0; y < h; y++)
-                for (var x = 0; x < w; x++)
+            const int w = 132, h = 99;
+            const float ink = 9;
+            var corners = new[] { new Vector2(w / 2f, h), new Vector2(w, 0), new Vector2(0, 0) };   // y down: tip, top right, top left
+            return pointerArrow = BattleView.DrawnPicture("Pointer", w, h, (x, y) =>
+            {
+                var inside = float.MaxValue;   // px in from the nearest side
+                for (var i = 0; i < 3; i++)
                 {
-                    var p = new Vector2(x + 0.5f, y + 0.5f);
-                    var inside = float.MaxValue;
-                    for (var i = 0; i < 3; i++)
-                    {
-                        var e = corners[(i + 1) % 3] - corners[i]; var q = p - corners[i];
-                        inside = Mathf.Min(inside, (e.x * q.y - e.y * q.x) / e.magnitude);
-                    }
-                    Color c = inside < ink ? new Color(0.06f, 0.06f, 0.1f) : Color.Lerp(GlowGold, GlowCore, Mathf.Clamp01(p.y / h - 0.35f));
-                    c.a = Mathf.Clamp01(inside + 0.5f);
-                    px[y * w + x] = c;
+                    var side = corners[(i + 1) % 3] - corners[i]; var q = new Vector2(x, y) - corners[i];
+                    inside = Mathf.Min(inside, (side.y * q.x - side.x * q.y) / side.magnitude);
                 }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return pointerArrow = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+                var colour = Color.Lerp(Ink, ChargeGold, Mathf.Clamp01(inside - ink));
+                colour.a = Mathf.Clamp01(inside + 0.5f);
+                return colour;
+            });
         }
 
         // 17.15: the acting outline as a soft glow, not a stepped edge: the silhouette drawn in rings of copies, faint and
@@ -1059,7 +977,7 @@ namespace HeroHQ.Screens
         public GameObject AimOutline { get; }
         /// <summary>The navy edge behind <see cref="Glow"/> and <see cref="AimOutline"/>, on when either is (17.3.1).</summary>
         public GameObject AimEdge { get; }
-        /// <summary>A back hero still covered (02 GDD 2): a 40 px shield on the waist, both sides, all fight long.</summary>
+        /// <summary>A back hero still covered (02 GDD 2): a navy badge with a shield, both sides, all fight long.</summary>
         public GameObject Shield { get; }
         /// <summary>The amber "Hit N %" chip on the legs (17.5).</summary>
         public GameObject HitChip { get; }
@@ -1098,13 +1016,13 @@ namespace HeroHQ.Screens
         /// </summary>
         public static string HitWords(double hitChance) => $"Hit {Mathf.FloorToInt((float)hitChance)} %";
 
-        /// <summary>The cover shield as effect slot 0 (B14 option B); the effects move one slot along while it shows.</summary>
+        /// <summary>The cover shield, before the effects (B14 option B).</summary>
         public void ShowShield(bool covered)
         {
             var on = covered && !KnockedOut;
             if (on == Shield.activeSelf) return;
             Shield.SetActive(on);
-            if (shownEffects != null) ShowEffects(shownEffects, shownTurns);
+            ShowEffects(shownEffects, shownTurns);
         }
 
         /// <summary>
@@ -1119,6 +1037,7 @@ namespace HeroHQ.Screens
             Root.localScale = Vector3.one;
             Box.SetActive(false);
             Plate.SetActive(false);
+            IconRow.gameObject.SetActive(false);
             Shadow.SetActive(false);
             if (stepped)
             {
@@ -1128,7 +1047,6 @@ namespace HeroHQ.Screens
             Acting = false;
             Ring.SetActive(false);
             ActingFloor.SetActive(false);
-            Pointer.SetActive(false);
             TargetRing.SetActive(false);
             SpotRing.SetActive(false);
             ShowChoosing(false, false, false, null);
