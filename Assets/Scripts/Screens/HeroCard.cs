@@ -260,11 +260,12 @@ namespace HeroHQ.Screens
             Sketches = BattleView.Panel("Sketches", root, Color.white);
             foreach (var picture in new[] { Paint, Sketches })
             {
-                // saved from 160 px outside the screen's left edge (phones with a camera hole), 1360 wide
+                // saved from 160 px outside the screen's left edge (phones with a camera hole), 1360 wide; a little larger,
+                // so the picture's outermost pixels, which the phone's compression can spoil, stay off the screen
                 picture.rectTransform.anchorMax = new Vector2(0, 1);
                 picture.rectTransform.pivot = new Vector2(0, 0.5f);
-                picture.rectTransform.sizeDelta = new Vector2(1360, 0);
-                picture.rectTransform.anchoredPosition = new Vector2(-160, 0);
+                picture.rectTransform.sizeDelta = new Vector2(1370, 8);
+                picture.rectTransform.anchoredPosition = new Vector2(-165, 0);
             }
             Hero = BattleView.Panel("Hero", root, Color.white);
 
