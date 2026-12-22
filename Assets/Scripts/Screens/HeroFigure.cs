@@ -34,7 +34,7 @@ namespace HeroHQ.Screens
         public const float HurtMark = 3, HurtMarkInk = 6;
         /// <summary>A living hero's bar always shows this much Health colour before the mark's ink (B132).</summary>
         public const float LeastHealth = 5;
-        /// <summary>However little a Barrier still holds, this much of its light blue shows (B138).</summary>
+        /// <summary>However little a Barrier still holds, this much of it shows (B138).</summary>
         public const float LeastBarrier = 10;
         /// <summary>The rival's bars end in points; the fills run between them, so they show the true share.</summary>
         public const float HealthPoint = 5, ChargePoint = 8;
@@ -248,9 +248,6 @@ namespace HeroHQ.Screens
             healthFill.type = Image.Type.Filled;
             healthFill.fillMethod = Image.FillMethod.Horizontal;
             var inside = BarShape(mine, HealthHeight, 0.6f);
-            barrierFill = Slice("Barrier", plate, BattleView.LightBlue, inside, 0, HealthHeight);
-            markInk = Slice("Hurt mark ink", plate, Ink, inside, 0, HealthHeight);
-            hurtMark = Slice("Hurt mark", plate, Color.white, inside, 0, HealthHeight);
             for (var i = 1; i < HealthParts; i++)
             {
                 var line = BattleView.Panel("Part line", plate, Ink).rectTransform;
@@ -258,6 +255,9 @@ namespace HeroHQ.Screens
                 line.sizeDelta = new Vector2(1.6f, HealthHeight);
                 line.anchoredPosition = new Vector2(0, -HealthHeight / 2);
             }
+            barrierFill = Slice("Barrier", plate, Color.white, BarrierShape(mine), 0, HealthHeight);   // over the dividers, in one piece
+            markInk = Slice("Hurt mark ink", plate, Ink, inside, 0, HealthHeight);
+            hurtMark = Slice("Hurt mark", plate, Color.white, inside, 0, HealthHeight);
             // The charge line is a row of the whole plate's shape, so its ends follow the frame's slope.
             var whole = BarShape(mine, PlateHeight, 1.4f);
             chargeFill = Slice("Charge", plate, ChargePale, whole, ChargeTop, ChargeHeight);
@@ -471,9 +471,8 @@ namespace HeroHQ.Screens
         public bool KnockedOut { get; private set; }
         /// <summary>The charge line's colour: pale blue, or gold when the ultimate is ready.</summary>
         public Color ChargeColour => chargeFill.color;
-        /// <summary>The shares of the bars that show as Health, as Health and Barrier together, and as charge (0 to 1).</summary>
+        /// <summary>The shares of the bars that show as Health and as charge (0 to 1).</summary>
         public float HealthShown { get; private set; }
-        public float BarrierShown { get; private set; }
         public float ChargeShown { get; private set; }
         /// <summary>The light over a full charge line, pulsing while the ultimate is ready.</summary>
         public GameObject ReadyGlow { get; }
@@ -515,30 +514,35 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// The Health bar: a white mark stands where Health ends, a Barrier is a light-blue stretch right after it. When Health and
-        /// Barrier together are more than max Health, the bar stands for both. However little Health is left,
-        /// <see cref="LeastHealth"/> of its colour shows until the hero is knocked out; a Barrier shows at least <see cref="LeastBarrier"/>.
+        /// The Health bar always stands for max Health, so a Barrier never makes Health look smaller. The Barrier is a striped
+        /// light-blue stretch from where Health ends; where it doesn't fit it lies back over the end of Health, at its full width
+        /// (B138, OWNER "Keep one bar"). A white mark stands where Health ends, or on the Barrier's left edge. However little Health
+        /// is left, <see cref="LeastHealth"/> shows until the hero is knocked out; a Barrier shows at least <see cref="LeastBarrier"/>.
         /// </summary>
         public void ShowHealth(int health, int maxHealth, int barrier)
         {
             ShownHealth = health;
-            float whole = Mathf.Max(maxHealth, health + barrier);
-            HealthShown = whole > 0 ? health / whole : 0;
-            BarrierShown = whole > 0 ? (health + barrier) / whole : 0;
-            float healthEnd = End(HealthPoint, HealthShown), end = End(HealthPoint, BarrierShown);
+            HealthShown = maxHealth > 0 ? (float)health / maxHealth : 0;
             const float markHalf = HurtMarkInk / 2 / PlateWidth, leastBarrier = LeastBarrier / PlateWidth;
             var point = Who.Side == Side.Player ? 0 : HealthPoint / PlateWidth;
+            var healthEnd = End(HealthPoint, HealthShown);
             if (health > 0) healthEnd = Mathf.Max(healthEnd, point + LeastHealth / PlateWidth + markHalf);
+            float mark = healthEnd, end = healthEnd;
             if (barrier > 0)
             {
-                healthEnd = Mathf.Min(healthEnd, 1 - point - leastBarrier - markHalf);
-                end = Mathf.Max(end, healthEnd + markHalf + leastBarrier);
+                var share = (float)barrier / maxHealth;
+                end = Mathf.Max(End(HealthPoint, HealthShown + share), healthEnd + markHalf + leastBarrier);
+                if (HealthShown + share > 1 || end > 1 - point)   // no room after Health: back over its end, at its full width
+                {
+                    end = 1;
+                    mark = Mathf.Min(healthEnd, End(HealthPoint, 1 - share), 1 - point - leastBarrier - markHalf);
+                }
             }
             healthFill.fillAmount = healthEnd;
-            ShowPart(barrierFill, healthEnd, barrier > 0 ? end : healthEnd);
-            var hurt = healthEnd > 0 && healthEnd < 1 ? 0.5f / PlateWidth : 0;   // no mark on a full or an empty bar
-            ShowPart(markInk, healthEnd - HurtMarkInk * hurt, healthEnd + HurtMarkInk * hurt);
-            ShowPart(hurtMark, healthEnd - HurtMark * hurt, healthEnd + HurtMark * hurt);
+            ShowPart(barrierFill, mark, end);
+            var hurt = mark > 0 && mark < 1 ? 0.5f / PlateWidth : 0;   // no mark on a full or an empty bar
+            ShowPart(markInk, mark - HurtMarkInk * hurt, mark + HurtMarkInk * hurt);
+            ShowPart(hurtMark, mark - HurtMark * hurt, mark + HurtMark * hurt);
         }
 
         /// <summary>The charge line, 0–100; at 100 gold with a pulsing light (both sides, 17.3.1).</summary>
@@ -676,13 +680,32 @@ namespace HeroHQ.Screens
         {
             if (barShapes.TryGetValue((mine, height, inset), out var made) && made != null) return made;
             const int k = BarDetail;
-            float half = height / 2, round = Mathf.Min(half, 7);
             return barShapes[(mine, height, inset)] = BattleView.DrawnShape(mine ? "Bar, round ends" : "Bar, pointed ends", (int)PlateWidth * k, (int)height * k, (px, py) =>
+                (Inside(mine, height, px / k, py / k) - inset) * k);
+        }
+
+        // How far inside the bar's outline a point of it is, in px: round ends for yours, points for the rival's.
+        static float Inside(bool mine, float height, float px, float py)
+        {
+            float half = height / 2, round = Mathf.Min(half, 7);
+            float x = PlateWidth / 2 - Mathf.Abs(px - PlateWidth / 2), v = Mathf.Abs(py - half);   // in from the nearer end; off the middle line
+            return mine ? round - new Vector2(Mathf.Max(round - x, 0), Mathf.Max(v - (half - round), 0)).magnitude
+                        : Mathf.Min(half - v, (x - 1.2f - v * 0.85f) * 0.762f);   // the ink pictures' slope
+        }
+
+        static readonly Dictionary<bool, Sprite> barrierShapes = new Dictionary<bool, Sprite>();
+        // The Barrier's part of the bar, drawn by code in colour: slanted white stripes on light blue, so it never passes for Health.
+        static Sprite BarrierShape(bool mine)
+        {
+            if (barrierShapes.TryGetValue(mine, out var made) && made != null) return made;
+            const int k = BarDetail;
+            const float step = 11, stripe = 4.8f;   // px along the bar: from one stripe to the next, and a stripe's width
+            return barrierShapes[mine] = BattleView.DrawnPicture(mine ? "Barrier, round ends" : "Barrier, pointed ends", (int)PlateWidth * k, (int)HealthHeight * k, (px, py) =>
             {
-                float x = PlateWidth / 2 - Mathf.Abs(px / k - PlateWidth / 2), v = Mathf.Abs(py / k - half);   // in from the nearer end; off the middle line
-                var inside = mine ? round - new Vector2(Mathf.Max(round - x, 0), Mathf.Max(v - (half - round), 0)).magnitude
-                                  : Mathf.Min(half - v, (x - 1.2f - v * 0.85f) * 0.762f);   // the ink pictures' slope
-                return (inside - inset) * k;
+                var off = Mathf.Abs(Mathf.Repeat((px + py) / k, step) - step / 2);   // from the middle of the nearest stripe
+                var colour = Color.Lerp(BattleView.LightBlue, Color.white, (stripe / 2 - off) * k * 0.7f + 0.5f);   // 0.7: the slant's soft edge
+                colour.a = Mathf.Clamp01((Inside(mine, HealthHeight, px / k, py / k) - 0.6f) * k + 0.5f);
+                return colour;
             });
         }
 

@@ -426,7 +426,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheHealthBar_ShowsTheNumber_AndABarrierAsALightBlueStretchAtItsEnd()
+        public void TheHealthBar_ShowsTheNumber_AndABarrierAsAStretchAtItsEnd()
         {
             var fight = TestFight();
             Show(fight);
@@ -441,11 +441,11 @@ namespace HeroHQ.Tests
             Assert.AreEqual(InField(figure.HealthRow).x + 0.6f * 96, mark.center.x, 1e-2, "where Health ends");
             Assert.IsFalse(figure.Plate.transform.Find("Barrier").gameObject.activeSelf, "no Barrier, no stretch");
 
-            figure.ShowHealth(1000, 1000, 250);   // full Health plus a Barrier: the bar counts both, 1250
-            Assert.AreEqual(0.8f, figure.HealthShown, 1e-4);
+            figure.ShowHealth(1000, 1000, 250);   // full Health plus a Barrier: Health stays full, the Barrier lies over its end
+            Assert.AreEqual(1f, Fill(figure, "Health"), 1e-4);
             Assert.IsTrue(figure.Plate.transform.Find("Barrier").gameObject.activeSelf);
-            Assert.AreEqual(InField(figure.HealthRow).x + 0.8f * 96, InField(Part(figure, "Hurt mark")).center.x, 1e-2, "the mark where Health ends (B138)");
-            Assert.AreEqual(0.8f, Part(figure, "Barrier").anchorMin.x, 1e-4, "the stretch runs on from where Health ends");
+            Assert.AreEqual(InField(figure.HealthRow).x + 0.75f * 96, InField(Part(figure, "Hurt mark")).center.x, 1e-2, "the mark on the Barrier's left edge (B138)");
+            Assert.AreEqual(0.75f, Part(figure, "Barrier").anchorMin.x, 1e-4, "its full width: 25 % of the bar");
             Assert.AreEqual(1f, Part(figure, "Barrier").anchorMax.x, 1e-4);
 
             // The rival's bar counts between its two points: 5 px in from each end.
@@ -491,7 +491,28 @@ namespace HeroHQ.Tests
                 Rect bar = InField(figure.HealthRow), blue = InField(Part(figure, "Barrier")), ink = InField(Part(figure, "Hurt mark ink"));
                 Assert.GreaterOrEqual(Mathf.Min(blue.xMax, bar.xMax - point) - ink.xMax, 10 - 1e-2f, $"{hero.Side}: light blue you can see");
                 Assert.LessOrEqual(blue.xMax, bar.xMax + 1e-2f, $"{hero.Side}: inside the bar");
-                Assert.GreaterOrEqual(ink.xMin - bar.x - point, 5 - 1e-2f, $"{hero.Side}: Health too");
+                if (barrier < 3000) Assert.GreaterOrEqual(ink.xMin - bar.x - point, 5 - 1e-2f, $"{hero.Side}: Health too");   // one as big as max Health fills the bar
+            }
+        }
+
+        [Test]
+        public void B138_ABarrier_KeepsItsWidth_AndNeverShrinksHealth_HoweverFullTheBar(
+            [Values(1350, 1950, 2100, 2250, 3000)] int health, [Values(600, 900, 1080)] int barrier)   // 1350 with 900 is Halvard before Doc Nefer's Ultimate, 2250 after it
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var (hero, point) in new[] { (fight.Players[0], 0f), (fight.Enemies[0], 5f) })
+            {
+                var figure = view.Figures[hero];
+                figure.ShowHealth(health, 3000, 0);
+                var alone = Fill(figure, "Health");
+                figure.ShowHealth(health, 3000, barrier);
+                Assert.AreEqual(alone, Fill(figure, "Health"), 1e-4, $"{hero.Side}: Health as without a Barrier");
+                Rect bar = InField(figure.HealthRow), part = InField(Part(figure, "Barrier"));
+                Assert.AreEqual((96 - 2 * point) * barrier / 3000, Mathf.Min(part.xMax, bar.xMax - point) - part.xMin, 1e-2, $"{hero.Side}: its share of max Health");
+                Assert.IsTrue(Part(figure, "Hurt mark").gameObject.activeSelf, $"{hero.Side}: with its mark");
+                Assert.AreEqual(part.xMin, InField(Part(figure, "Hurt mark")).center.x, 1e-2, $"{hero.Side}: on its left edge");
+                Assert.Greater(Part(figure, "Barrier").GetSiblingIndex(), figure.Plate.transform.Cast<Transform>().Last(t => t.name == "Part line").GetSiblingIndex(), "over the dividers");
             }
         }
 

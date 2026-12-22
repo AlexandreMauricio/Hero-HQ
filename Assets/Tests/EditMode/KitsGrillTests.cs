@@ -80,6 +80,34 @@ namespace HeroHQ.Tests
             if (healthPercent < 100) Assert.Greater(halvard.Health, before, "healed");
         }
 
+        [Test]
+        public void B138_InPlayedFights_DocNefersUltimate_NeverTakesABarrierAway([Values("hero_squad", "outlaw_burn")] string team)
+        {
+            var data = Real();
+            var crews = data.Teams.Values.Where(t => t.Kind == "enemy").ToList();
+            var kept = 0;
+            for (var seed = 1; seed <= 300; seed++)
+            {
+                var before = new Dictionary<Fighter, int>();
+                TestFights.Play(data, data.Teams[team], crews[seed % crews.Count], seed, after: (fight, batch) =>
+                {
+                    var hers = batch.FirstOrDefault(e => e.Kind == FightEventKind.SkillUsed && e.Button == Button.Ultimate && e.Who.Hero.Id == "doc_nefer");
+                    if (hers != null)
+                        foreach (var pair in before)
+                        {
+                            var ranOut = pair.Key == hers.Who && batch.Any(e => e.Kind == FightEventKind.EffectExpired && e.Who == pair.Key && e.Effect == "barrier");
+                            if (ranOut) continue;
+                            Assert.AreEqual(pair.Value, BarrierOf(pair.Key), $"{team}, seed {seed}: {pair.Key.Hero.Id}'s Barrier after Doc Nefer's Ultimate");
+                            kept++;
+                        }
+                    before = fight.Players.Concat(fight.Enemies).Where(h => BarrierOf(h) > 0).ToDictionary(h => h, BarrierOf);
+                });
+            }
+            Assert.Greater(kept, 100, "the case comes up often enough to mean something");
+        }
+
+        static int BarrierOf(Fighter hero) => hero.Effects.FirstOrDefault(e => e.Kind == "barrier")?.Amount ?? 0;
+
         // ---- P3-02: Halvard charges double while Shield Wall's Taunt lasts (Kits grill round 3 Q4; 02 GDD 4) ----------
 
         /// <summary>p0 hits all five enemies once with a 100 % Basic (182 each); the enemies have 1,000 Health.</summary>

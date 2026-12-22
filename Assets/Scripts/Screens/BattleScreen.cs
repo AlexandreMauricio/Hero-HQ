@@ -362,9 +362,13 @@ namespace HeroHQ.Screens
                 View.ShowSeed(seed);
                 yield return StartCoroutine(Play(fight.StartEvents));   // the fight-start leader skills and passives
 #if UNITY_EDITOR || HEROHQ_DEBUG_START
-                if (debugState != null)   // the plates' charge lines show what Prepare gave
+                if (debugState != null)   // the plates show the charge and Health that Prepare gave
                 {
-                    foreach (var h in fight.Players.Concat(fight.Enemies)) playback.SetCharge(h, h.Charge);
+                    foreach (var h in fight.Players.Concat(fight.Enemies))
+                    {
+                        playback.SetCharge(h, h.Charge);
+                        playback.SetHealth(h, h.Health);
+                    }
                     View.SyncAfterAction(fight, playback);
                 }
 #endif

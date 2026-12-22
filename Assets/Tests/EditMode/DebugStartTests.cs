@@ -90,6 +90,21 @@ namespace HeroHQ.Tests.EditMode
             Assert.Less(DebugStart.FreezeAfter(DebugStart.State.Result), 0, "the result panel waits by itself");
         }
 
+        [Test]
+        public void Shielded_HalvardIsHurtBehindABarrier_AndDocNefersUltimateIsReady()
+        {
+            var data = Data();
+            var fight = Fight.Create(data, data.Teams[DebugStart.Team], BattleScreen.CrewFor(data, 1), 1);
+            DebugStart.Prepare(fight, DebugStart.State.Shielded);
+            fight.AdvanceToChoice();
+            Assert.AreEqual("doc_nefer", fight.Acting.Hero.Id);
+            Assert.AreEqual(100, fight.Acting.Charge);
+            Assert.IsFalse(DebugStart.PlaysYourSide(DebugStart.State.Shielded), "you tap it");
+            var halvard = fight.Players.Single(h => h.Hero.Id == "halvard");
+            Assert.AreEqual(0.45f, (float)halvard.Health / halvard.MaxHealth, 0.01f);
+            Assert.AreEqual(0.3f, (float)halvard.Effects.Single(e => e.Kind == "barrier").Amount / halvard.MaxHealth, 0.01f);
+        }
+
         [TestCase(DebugStart.State.Miss)]
         [TestCase(DebugStart.State.Barrier)]
         [TestCase(DebugStart.State.Result)]

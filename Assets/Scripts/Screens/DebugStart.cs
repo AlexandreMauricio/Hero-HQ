@@ -22,6 +22,7 @@ namespace HeroHQ.Screens
     //   barrier   your heroes start behind a Barrier; played until a hit (not a crit) is soaked whole, then frozen the same way
     //   broken    both sides start behind a Barrier of 5 % of max Health; frozen 0.3 s after the first one breaks (B138);
     //             broken:<hero id>[:enemy or :player]: that hero's
+    //   shielded  as ultimate:doc_nefer, Halvard hurt to 45 % of max Health behind a fresh Barrier of 30 %: tap her Ultimate (B138)
     //   result    every enemy has 1 Health; played to the end, so the result screen shows
     //   defeat    every hero of yours has 1 Health; played to the end, so the Defeat result shows (card 76)
     //   windup    as ultimate, the computer playing both sides; frozen in the first Ultimate's wind-up (card 84)
@@ -36,7 +37,7 @@ namespace HeroHQ.Screens
     // comes up every time. Nothing of the rules changes: only the starting numbers.
     public static class DebugStart
     {
-        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst, Fight, Roster, Broken }
+        public enum State { Ultimate, Miss, Barrier, Result, Defeat, Waiting, Windup, Lunge, Hit, Charging, Knockout, Burst, Fight, Roster, Broken, Shielded }
 
         public const string Team = "hero_squad";
         const int Actions = 12;  // the state must show within this many actions of the start
@@ -137,6 +138,13 @@ namespace HeroHQ.Screens
                 case State.Barrier:
                     foreach (var h in fight.Players) Effects.Apply(h, "barrier", 2, h.MaxHealth / 2);
                     break;
+                case State.Shielded:
+                    fight.Players.Single(h => h.Hero.Id == "doc_nefer").Charge = 100;
+                    fight.Players.Single(h => h.Hero.Id == "doc_nefer").Meter = 1000000;
+                    var halvard = fight.Players.Single(h => h.Hero.Id == "halvard");
+                    halvard.Health = halvard.MaxHealth * 45 / 100;
+                    Effects.Apply(halvard, "barrier", 2, halvard.MaxHealth * 30 / 100);
+                    break;
                 case State.Broken:
                     foreach (var h in fight.Players.Concat(fight.Enemies)) Effects.Apply(h, "barrier", 2, h.MaxHealth / 20);
                     break;
@@ -151,7 +159,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>True while the computer should also choose for your side.</summary>
-        public static bool PlaysYourSide(State state) => state != State.Ultimate && state != State.Waiting && state != State.Charging && state != State.Burst;
+        public static bool PlaysYourSide(State state) => state != State.Ultimate && state != State.Waiting && state != State.Charging && state != State.Burst && state != State.Shielded;
 
         // The hero asked for by id (and side), or anybody.
         static bool Meant(Fighter who) => Hero == null || (who?.Hero.Id == Hero && (OnSide == null || who.Side == OnSide));
