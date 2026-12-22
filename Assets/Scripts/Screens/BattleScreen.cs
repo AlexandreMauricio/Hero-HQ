@@ -130,6 +130,11 @@ namespace HeroHQ.Screens
         void Start()
         {
             Application.targetFrameRate = FramesPerSecond;
+            // Android's back button arrives as Escape: it does what the panel's cross does (card 133), and nothing without the panel.
+            // An action and not a look at the key each frame: that lost the first press, since the phone's keyboard only exists from then on.
+            back = new InputAction("Back", InputActionType.Button, "<Keyboard>/escape");
+            back.performed += _ => Resume();
+            back.Enable();
             var events = UnityEngine.EventSystems.EventSystem.current;
             if (events != null) events.pixelDragThreshold = DragThreshold(Screen.dpi);
 
@@ -264,8 +269,11 @@ namespace HeroHQ.Screens
         }
 
         // The panel pauses the game; if the screen goes while it is open (the scene closes), time must not stay stopped.
+        InputAction back;
+
         void OnDestroy()
         {
+            back?.Dispose();
             if (SettingsOpen) Time.timeScale = 1;
         }
 
@@ -274,8 +282,6 @@ namespace HeroHQ.Screens
             // The phone turns between its two landscape sides, which moves the notch: keep the boxes clear of it.
             View?.FitSafeArea();
             View?.ShowGearUnlessCutIn();
-            // Android's back button arrives as Escape: it does what the panel's cross does (card 133), and nothing without the panel.
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Resume();
             StepSound(Mathf.Min(Time.unscaledDeltaTime, 0.1f));   // the first frame after a pause would count the whole pause
         }
 
