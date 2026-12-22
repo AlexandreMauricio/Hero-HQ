@@ -42,10 +42,10 @@ namespace HeroHQ.Screens
         public const int MoreSize = 24;
         public const float HitChipWidth = 156, HitChipHeight = 38;
         /// <summary>
-        /// The icon row (17.17): from the bar's left edge, 9 px above it (14 over the gold frame): the pointer (your acting hero),
+        /// The icon row (17.17): from the bar's left edge, 9 px above it (over the gold frame 14, a rival's 12: they don't step down, away from the turn bar): the pointer (your acting hero),
         /// the crown, then up to three effects. Each has a place wider than its picture.
         /// </summary>
-        public const float IconRise = 9, IconRiseActing = 14, PointerPlace = 56, CrownPlace = 44, BadgePlace = 57, BadgePlaceNoNumber = 44;
+        public const float IconRise = 9, IconRiseActing = 14, IconRiseRivalActing = 12, PointerPlace = 56, CrownPlace = 44, BadgePlace = 57, BadgePlaceNoNumber = 44;
         public const float BadgeWidth = 46, BadgeWidthNoNumber = 38, BadgeHeight = 38, CrownSize = 34;
         public static readonly Vector2 PointerSize = new Vector2(44, 33);
         const int BadgeNumberSize = 35;
@@ -266,8 +266,9 @@ namespace HeroHQ.Screens
             ReadyGlow.AddComponent<Pulse>().Low = 0;
             ReadyGlow.SetActive(false);
             var gold = Shape("Acting frame", Color.white, FrameReach);
-            gold.sprite = BattleView.Ui("ink_bar_frame") ?? FrameShape();
-            if (inkBar != null) gold.rectTransform.Band(-InkBarOver, InkBarHeight - InkBarOver, -InkBarSide, -InkBarSide);
+            var inkFrame = mine ? BattleView.Ui("ink_bar_frame") : null;   // the rival's, with points, is drawn by code
+            gold.sprite = inkFrame ?? FrameShape(mine);
+            if (inkFrame != null) gold.rectTransform.Band(-InkBarOver, InkBarHeight - InkBarOver, -InkBarSide, -InkBarSide);
             frame = gold.gameObject;
             frame.SetActive(false);
 
@@ -477,7 +478,7 @@ namespace HeroHQ.Screens
         /// <summary>The light over a full charge line, pulsing while the ultimate is ready.</summary>
         public GameObject ReadyGlow { get; }
         static readonly Color ReadyPale = new Color32(0xFF, 0xDE, 0x8C, 0xFF);
-        /// <summary>The gold frame round your acting hero's plate (17.17).</summary>
+        /// <summary>The gold frame round the acting hero's plate (17.17).</summary>
         public GameObject ActingFrame => frame;
 
         // A row of a bar's shape, `top` px down and `height` high, as wide as the plate until ShowPart cuts it.
@@ -580,7 +581,7 @@ namespace HeroHQ.Screens
         void LayOutRow()
         {
             var yours = Acting && Who.Side == Side.Player;
-            IconRow.anchoredPosition = new Vector2(-PlateWidth / 2, Height + PlateGap + PlateHeight + (yours ? IconRiseActing : IconRise));
+            IconRow.anchoredPosition = new Vector2(-PlateWidth / 2, Height + PlateGap + PlateHeight + (!Acting ? IconRise : yours ? IconRiseActing : IconRiseRivalActing));
             var x = 0f;
             void Next(RectTransform rect, float place, float inset, float up)
             {
@@ -685,17 +686,18 @@ namespace HeroHQ.Screens
             });
         }
 
-        static Sprite frameShape;
-        // The gold frame: 4 px of gold with ink both sides, drawn by code in colour.
-        static Sprite FrameShape()
+        static readonly Dictionary<bool, Sprite> frameShapes = new Dictionary<bool, Sprite>();
+        // The gold frame: 4 px of gold with ink both sides, drawn by code in colour: round corners for yours, points for the rival's.
+        static Sprite FrameShape(bool mine)
         {
-            if (frameShape != null) return frameShape;
+            if (frameShapes.TryGetValue(mine, out var made) && made != null) return made;
             const int k = 4;
             float w = PlateWidth + 2 * FrameReach, h = PlateHeight + 2 * FrameReach, round = 7 + FrameReach;
-            return frameShape = BattleView.DrawnPicture("Acting frame", (int)w * k, (int)h * k, (px, py) =>
+            return frameShapes[mine] = BattleView.DrawnPicture(mine ? "Acting frame, round" : "Acting frame, pointed", (int)w * k, (int)h * k, (px, py) =>
             {
                 float x = w / 2 - Mathf.Abs(px / k - w / 2), y = h / 2 - Mathf.Abs(py / k - h / 2);
-                var inside = round - new Vector2(Mathf.Max(round - x, 0), Mathf.Max(round - y, 0)).magnitude;   // px in from the frame's outside
+                var inside = mine ? round - new Vector2(Mathf.Max(round - x, 0), Mathf.Max(round - y, 0)).magnitude   // px in from the frame's outside
+                                  : Mathf.Min(y, (x - (h / 2 - y) * 0.85f) * 0.762f);   // BarShape's slope
                 float On(float from, float to) => Mathf.Clamp01((inside - from) * k + 0.5f) * Mathf.Clamp01((to - inside) * k + 0.5f);
                 var colour = Color.Lerp(Ink, ChargeGold, On(1, 5));
                 colour.a = On(0, 5.8f);
@@ -723,18 +725,16 @@ namespace HeroHQ.Screens
         static Mover MoverOf(RectTransform part) =>
             part.TryGetComponent<Mover>(out var mover) ? mover : part.gameObject.AddComponent<Mover>();
 
-        /// <summary>The acting hero: a gold outline and a step while it acts, plate and icons too. Yours steps 24 px down, toward you,
-        /// with a gold floor and a gold frame round its plate (17.17); the rival steps 30 px toward the middle. The plate keeps its
-        /// place in the drawing order (17.3.1).</summary>
+        /// <summary>The acting hero, either side: a gold outline, floor and frame round the plate (17.17), and a step while it acts, plate
+        /// and icons too: yours 24 px down, toward you, the rival 30 px toward the middle. Only yours has the pointer. The plate keeps
+        /// its place in the drawing order (17.3.1).</summary>
         public void ShowActing(bool acting)
         {
             var on = acting && !KnockedOut;
             Ring.SetActive(on);
-            // The gold floor and frame on your heroes' turns only; enemies keep the outline alone (17.15, 17.7).
-            var gold = on && Who.Side == Side.Player;
-            ActingFloor.SetActive(gold);
-            Shadow.SetActive(!gold && !KnockedOut);
-            frame.SetActive(gold);
+            ActingFloor.SetActive(on);
+            Shadow.SetActive(!on && !KnockedOut);
+            frame.SetActive(on);
             if (!on) ShowPointer(false);
             Acting = on;
             LayOutRow();

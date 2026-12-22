@@ -290,8 +290,9 @@ namespace HeroHQ.Tests
             Assert.IsFalse(mine.Pointer.activeSelf, "gone once you commit");
             View.ShowActing(fight.Enemies[0]);
             var rival = View.Figures[fight.Enemies[0]];
-            Assert.IsTrue(rival.Ring.activeSelf, "the enemy keeps the outline");
-            Assert.IsFalse(rival.ActingFloor.activeSelf, "no gold ring on enemy turns");
+            Assert.IsTrue(rival.Ring.activeSelf && rival.ActingFloor.activeSelf && rival.ActingFrame.activeSelf, "an acting rival: outline, gold floor and frame (card 142)");
+            Assert.IsFalse(rival.Pointer.activeSelf, "the pointer is yours alone");
+            Assert.IsFalse(rival.Shadow.activeSelf, "gold in place of the red floor");
             Assert.IsTrue(mine.Shadow.activeSelf, "the blue disc comes back");
         }
 

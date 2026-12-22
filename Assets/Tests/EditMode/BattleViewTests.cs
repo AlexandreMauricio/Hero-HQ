@@ -212,6 +212,7 @@ namespace HeroHQ.Tests
                             Assert.LessOrEqual(Mathf.Max(Mathf.Abs(plate.xMin), Mathf.Abs(plate.xMax)), width / 2 - 90, at + ": in the side margins");
                             // The icons (38 tall, 9 over the bar) and your acting hero's pointer (33 tall, 14 + 3 over it, 24 lower).
                             Assert.LessOrEqual(plate.yMax + 9 + 38, FieldTop - 146, at + ": the icons under the turn bar's faces");
+                            if (side == Side.Enemy) Assert.LessOrEqual(plate.yMax + HeroFigure.IconRiseRivalActing + 38, FieldTop - 146, at + ": and over an acting rival's gold frame");
                             if (side == Side.Player) Assert.LessOrEqual(plate.yMax - 24 + 14 + 3 + 33, FieldTop - 178, at + ": the pointer under the NOW tag");
                             var floor = HeroFigure.FloorSize(h, side == Side.Player) * HeroFigure.ActingFloorGrow;
                             Assert.LessOrEqual(FieldTop - (feet.y - floor.y / 2), 964, at + ": the floor clear of the rail");
@@ -315,7 +316,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheGoldFrame_IsRoundYourActingHerosPlateOnly_AllTurnLong()
+        public void TheGoldFrame_IsRoundTheActingHerosPlateOnly_AllTurnLong_InTheirSidesShape()
         {
             var fight = TestFight();
             Show(fight);
@@ -327,7 +328,12 @@ namespace HeroHQ.Tests
             mine.ShowPointer(false);   // the skill plays
             Assert.IsTrue(mine.ActingFrame.activeSelf, "steady while the skill plays");
             view.ShowActing(fight.Enemies[0]);
-            Assert.IsFalse(view.Figures.Values.Any(f => f.ActingFrame.activeSelf), "none on the rival's turn");
+            var rival = view.Figures[fight.Enemies[0]];
+            Assert.AreSame(rival, view.Figures.Values.Single(f => f.ActingFrame.activeSelf));
+            Assert.AreEqual(new Vector2(112, 47), InField((RectTransform)rival.ActingFrame.transform).size);
+            StringAssert.Contains("pointed", rival.ActingFrame.GetComponent<UnityEngine.UI.Image>().sprite.texture.name);
+            view.ShowActing(null);
+            Assert.IsFalse(view.Figures.Values.Any(f => f.ActingFrame.activeSelf || f.ActingFloor.activeSelf));
         }
 
         [Test]
@@ -560,7 +566,7 @@ namespace HeroHQ.Tests
                 var bodies = view.Figures.Values.OrderBy(f => f.Root.GetSiblingIndex()).ToList();
                 CollectionAssert.AreEqual(bodies.OrderByDescending(f => f.Rest.y), bodies, $"{acting.Side} {acting.Square} acting");
                 var actor = view.Figures[acting];
-                Assert.AreEqual(acting.Side == Side.Player, actor.ActingFloor.activeSelf, "a gold floor on your turns");
+                Assert.IsTrue(actor.ActingFloor.activeSelf, "a gold floor");
                 Assert.IsTrue(actor.ActingFloor.transform.IsChildOf(actor.Ground), "on the floors' layer");
                 CollectionAssert.AreEqual(bodies, view.Figures.Values.OrderBy(f => f.Ground.GetSiblingIndex()), "the floors in the same order");
                 Assert.Less(actor.Ground.parent.GetSiblingIndex(), actor.Root.parent.GetSiblingIndex(), "every floor under every body");
@@ -720,7 +726,7 @@ namespace HeroHQ.Tests
         [Test]
         public void TheIconRow_IsPointerCrownShieldEffects_FromTheBarsLeftEdge_BothSides()
         {
-            // 17.17: places 56, 44, 57 (44 without a number), 9 px over the bar, 14 over the acting hero's gold frame.
+            // 17.17: places 56, 44, 57 (44 without a number), 9 px over the bar, over the acting hero's gold frame 14 (yours), 12 (a rival).
             var fight = TestFight();
             Show(fight);
             foreach (var hero in new[] { fight.Players[0], fight.Enemies[0] })
@@ -746,7 +752,7 @@ namespace HeroHQ.Tests
                 foreach (var on in new[] { true, false })   // B121: hidden while a skill plays, but it keeps its place
                 {
                     figure.ShowPointer(on && mine);
-                    Close(mine ? new Vector2(57, 17) : new Vector2(1, 12), At((RectTransform)figure.Crown.transform), $"{hero.Side} acting, pointer {on}");
+                    Close(mine ? new Vector2(57, 17) : new Vector2(1, 15), At((RectTransform)figure.Crown.transform), $"{hero.Side} acting, pointer {on}");
                 }
                 if (mine) Close(new Vector2(2, 17), At((RectTransform)figure.Pointer.transform), "the pointer's place");
             }
