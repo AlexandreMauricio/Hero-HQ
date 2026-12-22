@@ -303,37 +303,50 @@ PlayerSettings:
   m_BuildTargetPlatformIcons:
   - m_BuildTarget: Android
     m_Icons:
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 6b130823ff62416418358cb088af9c8a, type: 3}
+      - {fileID: 2800000, guid: 8f36411089c2d6640a5ed4d6e4fe5d75, type: 3}
       m_Width: 432
       m_Height: 432
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 6e69aca496e0b944eb3ea5ca54015120, type: 3}
+      - {fileID: 2800000, guid: def6a5e4f82c2ef4c8290aa76ff9a713, type: 3}
       m_Width: 324
       m_Height: 324
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 65c9792878a21714c8e8d887307bea68, type: 3}
+      - {fileID: 2800000, guid: 2858c220427a4f145931a1fe2249852e, type: 3}
       m_Width: 216
       m_Height: 216
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 3d3fe6a339e437b40a27027dcb8dad4a, type: 3}
+      - {fileID: 2800000, guid: d290d1410032d5a4c800974ea73457e6, type: 3}
       m_Width: 162
       m_Height: 162
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: c47586323660429428dd6b03a322c9aa, type: 3}
+      - {fileID: 2800000, guid: 1dfcb5bc3189c1140bcec8d1135e9383, type: 3}
       m_Width: 108
       m_Height: 108
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 511bef23a64a6064cad44ced9b4884c1, type: 3}
+      - {fileID: 2800000, guid: bfd2015c0e7648a4eb9c8ed9762cd839, type: 3}
       m_Width: 81
       m_Height: 81
       m_Kind: 2
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 97f6cd7ffc480f942a91b3de784e2ad0, type: 3}
       m_Width: 192
       m_Height: 192
       m_Kind: 1
@@ -363,7 +376,8 @@ PlayerSettings:
       m_Height: 36
       m_Kind: 1
       m_SubKind: 
-    - m_Textures: []
+    - m_Textures:
+      - {fileID: 2800000, guid: 5dc4e8a2ccdb2e34d832f63e2b13de53, type: 3}
       m_Width: 192
       m_Height: 192
       m_Kind: 0
