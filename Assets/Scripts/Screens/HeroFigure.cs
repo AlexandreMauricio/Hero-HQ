@@ -49,8 +49,8 @@ namespace HeroHQ.Screens
         const int BadgeNumberSize = 35;
         /// <summary>Three effects; with four or more the third reads "+N" (17.3.1).</summary>
         public const int MaxIcons = 3;
-        /// <summary>Where the hit chip sits, as a share of the height above the feet (17.3.1).</summary>
-        public const float LegsShare = 0.22f;
+        /// <summary>Where the hit chip sits, as a share of the height above the feet (17.17, B133).</summary>
+        public const float BeltShare = 0.4f;
         /// <summary>The floor under a hero, in shares of the height: yours a round disc, the rival's a diamond; how flat each is; the acting hero's is bigger (17.17).</summary>
         public const float DiscShare = 0.6f, DiamondShare = 0.67f, DiscFlat = 0.32f, DiamondFlat = 0.34f, ActingFloorGrow = 1.14f;
         /// <summary>The glow, aim and acting outlines: 6 px round the figure (17.5, 17.3.1).</summary>
@@ -209,7 +209,7 @@ namespace HeroHQ.Screens
             Motion = Root.gameObject.AddComponent<FigureMotion>();
             Motion.Setup(overlay, BreathePhase * who.Slot + (mine ? 0 : BreathePhase / 2), Moves == null ? null : new[] { art.Bending, art.Silhouette, art.Dimmed });
 
-            // ---- the hit chip on the legs (the cover shield is effect slot 0 on the plate, B14) ----
+            // ---- the hit chip on the belt (the cover shield is effect slot 0 on the plate, B14) ----
             Marks = Part(who.Hero.Name, layers.Plates, feet);   // 17.14.1: the chip draws with its plate, far to near, so a nearer body never hides it
             var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
             chip.type = Image.Type.Sliced;
@@ -660,6 +660,10 @@ namespace HeroHQ.Screens
                 yield return new Rect(row + part.anchoredPosition, part.sizeDelta);
         }
 
+        /// <summary>The head where the hero stands, up to the bar over it, as a place on the field.</summary>
+        public Rect HeadBox => new Rect(Stands.x - HeadWide / 2 * Height, Stands.y + (1 - HeadTall) * Height, HeadWide * Height, HeadTall * Height + PlateGap);
+        const float HeadWide = 0.14f, HeadTall = 0.2f;
+
         const int BarDetail = 4;
         static readonly Dictionary<(bool, float, float), Sprite> barShapes = new Dictionary<(bool, float, float), Sprite>();
         // A white bar as wide as the plate, drawn by code at BarDetail times its size: round ends for yours, points for the rival's; `inset` px smaller all round.
@@ -1046,8 +1050,8 @@ namespace HeroHQ.Screens
         /// <summary>A back hero still covered (02 GDD 2): a navy badge with a shield, both sides, all fight long.</summary>
         public GameObject Shield { get; }
         /// <summary>The middle of the hit chip, from the feet, where nothing is in its way (BattleView.PlaceHitChips).</summary>
-        public Vector2 HitChipPlace => new Vector2(0, LegsShare * Height);
-        /// <summary>The amber "Hit N %" chip on the legs (17.5).</summary>
+        public Vector2 HitChipPlace => new Vector2(0, BeltShare * Height);
+        /// <summary>The amber "Hit N %" chip on the belt (17.5).</summary>
         public GameObject HitChip { get; }
         public Text HitText { get; }
         /// <summary>You can't tap this hero for the armed skill: the figure's colours are halfway to grey.</summary>

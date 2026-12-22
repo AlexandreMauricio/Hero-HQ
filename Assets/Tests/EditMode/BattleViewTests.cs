@@ -113,9 +113,9 @@ namespace HeroHQ.Tests
                 // The floor: yours a disc 0.6 H wide, the rival's a diamond 0.67 H, centred on the feet (17.17).
                 var floor = hero.Side == Side.Player ? new Vector2(0.6f * h, 0.6f * h * 0.32f) : new Vector2(0.67f * h, 0.67f * h * 0.34f);
                 Near(new Rect(feet - floor / 2, floor), InField((RectTransform)figure.Shadow.transform), name + " floor");
-                // Hit chip on the legs (22 %), centred on the body; the cover shield is no longer on the body (B14).
+                // Hit chip on the belt (40 %), centred on the body; the cover shield is no longer on the body (B14).
                 Assert.AreNotEqual(figure.Marks, figure.Shield.transform.parent, name + ": the shield is not on the body");
-                Close(new Vector2(feet.x, feet.y + 0.22f * h), InField((RectTransform)figure.HitChip.transform).center, name + " chip");
+                Close(new Vector2(feet.x, feet.y + 0.4f * h), InField((RectTransform)figure.HitChip.transform).center, name + " chip");
                 Assert.IsTrue(figure.Shadow.activeSelf, name + ": a standing hero has a floor");
             }
         }
@@ -546,8 +546,31 @@ namespace HeroHQ.Tests
             }
         }
 
+        // B133. At 1920 one of these hundred places has no room: Skipjack on F2 behind Halvard on F5, Halvard's bar beside Skipjack's.
         [Test]
-        public void B128_EveryHitChip_IsClearOfBarsIconsAndOtherChips_OnlyEverLower_AndOverTheBand([Values(1920, 2340)] int width,
+        public void B133_NoHitChip_IsOnTheHeadOfAnotherHero_InAFullFrontRow([Values(1920, 2340)] int width, [Values(Front, FrontTurned)] string yours, [Values(Front, Back)] string theirs)
+        {
+            var fight = Crowd(width, yours, theirs);
+            var onHeads = new List<string>();
+            foreach (var acting in fight.Players)
+            {
+                view.ShowActing(acting);
+                view.Figures[acting].ShowPointer(true);
+                foreach (var enemy in fight.Enemies) view.Figures[enemy].ShowChoosing(true, false, false, 95);
+                view.PlaceHitChips();
+                foreach (var enemy in fight.Enemies)
+                {
+                    var chip = (RectTransform)view.Figures[enemy].HitChip.transform;
+                    var box = new Rect(view.Figures[enemy].Stands + chip.anchoredPosition - chip.sizeDelta / 2, chip.sizeDelta);
+                    onHeads.AddRange(view.Figures.Values.Where(f => f.Who != enemy && box.Overlaps(f.HeadBox))
+                        .Select(f => $"{acting.Square} acting: chip of {enemy.Square} on the head of {f.Who.Side} {f.Who.Square}"));
+                }
+            }
+            Assert.LessOrEqual(onHeads.Count, width == 1920 ? 1 : 0, string.Join("; ", onHeads));
+        }
+
+        [Test]
+        public void B128_B133_EveryHitChip_IsClearOfEveryBarIconAndOtherChip_BetweenTheBandAndTheTurnBar_NoHigherThanJustOverItsHero([Values(1920, 2340)] int width,
             [Values(Front, FrontTurned, Back, Mixed)] string yours, [Values(Front, FrontTurned, Back, Mixed)] string theirs)
         {
             var fight = Crowd(width, yours, theirs);
@@ -574,9 +597,10 @@ namespace HeroHQ.Tests
                     var chip = Chip(enemy);
                     var what = $"{acting.Square} acting, chip of {enemy.Square}";
                     Assert.AreEqual(figure.Stands.x, chip.center.x, 0.01f, what + ": never sideways");
-                    Assert.LessOrEqual(chip.center.y, figure.Stands.y + HeroFigure.LegsShare * figure.Height + 0.01f, what + ": never up");
                     Assert.Greater(chip.yMin, FieldTop - 960, what + ": over the bottom band");
-                    foreach (var other in view.Figures.Values.Where(f => f != figure))
+                    Assert.LessOrEqual(chip.yMax, 0, what + ": under the turn bar");
+                    Assert.Less(chip.yMin, figure.PlateBoxes().Max(b => b.yMax) + 10, what + ": on its hero, or just over the hero's bar and icons");
+                    foreach (var other in view.Figures.Values)
                         foreach (var box in other.PlateBoxes()) Assert.IsFalse(chip.Overlaps(box), $"{what}: under {other.Who.Side} {other.Who.Square}'s bar or icon");
                     foreach (var other in fight.Enemies.Where(e => e != enemy)) Assert.IsFalse(chip.Overlaps(Chip(other)), $"{what}: on {other.Square}'s chip");
                 }
@@ -720,7 +744,7 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheHitChip_IsOnTheLegs_156By38_WithThirtyTwoPixelText()
+        public void TheHitChip_IsOnTheBelt_156By38_WithThirtyTwoPixelText()
         {
             var fight = TestFight();
             Show(fight);
@@ -729,7 +753,7 @@ namespace HeroHQ.Tests
             var chip = figure.HitChip.GetComponent<RectTransform>();
 
             Assert.AreEqual(new Vector2(156, 38), chip.sizeDelta);
-            Assert.AreEqual(new Vector2(0, HeroFigure.LegsShare * figure.Height), chip.anchoredPosition, "22 % of the height above the feet (17.3.1)");
+            Assert.AreEqual(new Vector2(0, HeroFigure.BeltShare * figure.Height), chip.anchoredPosition, "40 % of the height above the feet (17.17)");
             Assert.AreEqual(32, figure.HitText.fontSize, "17.3.1: text 32 px");
             Assert.AreEqual("Hit 85 %", figure.HitText.text);
         }

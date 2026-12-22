@@ -1326,40 +1326,49 @@ namespace HeroHQ.Screens
             var foot = figure.Stands + new Vector2(0, NumberUp * figure.Height - LineMiddle * label.fontSize);
             var taken = figures.Values.Where(f => f != figure && !f.KnockedOut).SelectMany(f => f.PlateBoxes())
                                .Concat(floats.Where(f => f.Key != figure && f.Value.label != null).Select(f => f.Value.box)).ToList();
-            return foot + new Vector2(0, SlideDown(LettersOf(label, foot), taken));
+            return foot + new Vector2(0, Slide(LettersOf(label, foot), taken, up: false));
         }
 
-        // How far a box moves straight down (0 or less) until it is clear of every taken place.
-        static float SlideDown(Rect box, List<Rect> taken)
+        // How far a box moves straight up, or down (less than 0), until it is clear of every taken place.
+        static float Slide(Rect box, List<Rect> taken, bool up)
         {
             var from = box.y;
-            while (true)   // every slide goes down, so it ends
+            while (true)   // every slide goes the same way, so it ends
             {
                 var under = taken.FindIndex(box.Overlaps);
                 if (under < 0) return box.y - from;
-                box.y = taken[under].yMin - box.height - 0.5f;
+                box.y = up ? taken[under].yMax + 0.5f : taken[under].yMin - box.height - 0.5f;
             }
         }
 
         /// <summary>
-        /// Every hit chip on show stands on its hero's legs, or straight down from there until it is clear of the other heroes' bars
-        /// and icons and of the farther heroes' chips (B128; the damage numbers' rule, 02 GDD 17.17).
+        /// Every hit chip on show stands on its hero's belt, or straight up from there until it is clear of every bar and icon,
+        /// of the nearer heroes' chips (B128) and of the other heroes' heads: on a head it reads as that hero's (B133, 02 GDD 17.17).
+        /// It goes no higher than just over its own hero's bar and icons, and never into the turn bar: with no room up to there it may
+        /// cover a head, and with still none it slides down.
         /// </summary>
         public void PlaceHitChips()
         {
+            var standing = figures.Values.Where(f => !f.KnockedOut).ToList();
             var chips = new List<Rect>();
-            foreach (var figure in figures.Values.Where(f => f.HitChip.activeSelf).OrderByDescending(f => f.Rest.y))
+            foreach (var figure in standing.Where(f => f.HitChip.activeSelf).OrderBy(f => f.Rest.y))
             {
-                var taken = figures.Values.Where(f => f != figure && !f.KnockedOut).SelectMany(f => f.PlateBoxes()).Concat(chips).ToList();
+                var taken = standing.SelectMany(f => f.PlateBoxes()).Concat(chips).ToList();
                 var chip = (RectTransform)figure.HitChip.transform;
                 var box = new Rect(figure.Stands + figure.HitChipPlace - chip.sizeDelta / 2, chip.sizeDelta);
-                // Taller at its top by the gold frame's reach, which hangs under a bar.
-                var down = SlideDown(new Rect(box.position, box.size + new Vector2(0, HeroFigure.FrameReach)), taken);
-                chip.anchoredPosition = figure.HitChipPlace + new Vector2(0, down);
-                box.y += down;
+                var room = new Rect(box.x, box.y - ChipGap, box.width, box.height + 2 * ChipGap);
+                var up = Slide(room, taken.Concat(standing.Where(f => f != figure).Select(f => f.HeadBox)).ToList(), up: true);
+                var highest = Mathf.Min(figure.PlateBoxes().Max(b => b.yMax) + 1, -room.height);   // the field's top is 0
+                if (room.y + up > highest) up = Slide(room, taken, up: true);
+                if (room.y + up > highest) up = Slide(room, taken, up: false);
+                chip.anchoredPosition = figure.HitChipPlace + new Vector2(0, up);
+                box.y += up;
                 chips.Add(box);
             }
         }
+
+        // Between a hit chip and a bar, icon or head over or under it.
+        const float ChipGap = 5;
 
         /// <summary>Where a float's letters and their ink edge are, its bottom middle being at <paramref name="foot"/>.</summary>
         public static Rect LettersOf(Text label, Vector2 foot)
