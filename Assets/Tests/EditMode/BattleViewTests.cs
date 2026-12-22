@@ -759,14 +759,17 @@ namespace HeroHQ.Tests
             var tag = view.NowTag;
             Assert.IsNotNull(tag, "NOW is drawn");
             Assert.IsTrue(tag.gameObject.activeInHierarchy);
-            Assert.AreSame(view.Bar[0].Rect, tag.transform.parent, "on the first entry itself, outside the face's mask");
+            Assert.AreSame(view.Bar[0].Rect, tag.transform.parent.parent, "on the first entry itself, outside the face's mask");
             Assert.IsNull(tag.GetComponentInParent<UnityEngine.UI.RectMask2D>(), "nothing clips it");
             foreach (var entry in view.Bar)
             {
-                var inside = entry.Rect.Find("Inside");
+                var inside = entry.Rect.Find("Portrait/Inside");
                 var mask = inside.GetComponent<UnityEngine.UI.Mask>();
-                Assert.AreEqual(entry.Rect.sizeDelta.x * (entry.Diamond ? BattleView.DiamondFaceInset : BattleView.FaceInset), ((RectTransform)inside).offsetMin.x, 0.01f,
-                                $"{entry.Who}: B27, the face reaches under the frame's line, no gap");
+                var ring = (RectTransform)entry.Rect.Find("Portrait/Ring");
+                StringAssert.StartsWith("ink_ring", ring.GetComponent<UnityEngine.UI.Image>().sprite.name);
+                var (face, line) = (((RectTransform)inside).rect.width / 2, ring.rect.width / 130 * (entry.Diamond ? 55 : 51));   // the ring's line: its middle in the drawing
+                Assert.That(face, Is.InRange(line * 0.92f, line * 1.02f), $"{entry.Who}: B27, the face ends under the ring's line, no gap");
+                Assert.Less(face, ((RectTransform)entry.Rect.Find("Portrait/Edge")).rect.width / 2, "B101: and inside the ink behind it");
                 if (entry.Diamond)
                 {
                     Assert.IsNotNull(mask, $"{entry.Who}: a diamond mask");
@@ -780,7 +783,8 @@ namespace HeroHQ.Tests
                     Assert.IsNull(inside.GetComponent<UnityEngine.UI.RectMask2D>(), "not the square clip");
                 }
                 Assert.IsNull(inside.Find("Badge"), $"{entry.Who}: B19, no team dot on the face");
-                Assert.AreEqual(entry.Diamond ? BattleView.Red : BattleView.Blue, entry.Rect.Find("Kit frame").GetComponent<UnityEngine.UI.Image>().color, "B19: the ring says the side");
+                var colour = entry.Rect.Find("Portrait/Ring").GetComponent<UnityEngine.UI.Image>().color;
+                Assert.IsTrue(entry.Diamond ? colour.r > 2 * colour.b : colour.b > 2 * colour.r, "B19: the ring says the side");
             }
             Assert.AreEqual(BattleView.TrackWidth(view.Bar.Count), view.BarTrack.sizeDelta.x, 0.01f, "B19: one track behind the row");
             Assert.Less(view.BarTrack.GetSiblingIndex(), view.BarRow.GetSiblingIndex(), "the track behind the faces");
@@ -1027,22 +1031,18 @@ namespace HeroHQ.Tests
 
         // B101: a Mask shows every pixel its picture touches at all, so each face's mask, even its faintest pixel, must end
         // under the frame's solid line: inside its outer edge, outside its inner one. Measured on the real frame pictures.
-        [TestCase("frame_round", false)]
-        [TestCase("frame_diamond", true)]
-        [TestCase("ring_graded", false)]
-        public void AFacesMask_EndsUnderItsFramesLine_AllTheWayRound(string frame, bool diamond)
+        [TestCase("frame_round")]
+        [TestCase("ring_graded")]
+        public void AFacesMask_EndsUnderItsFramesLine_AllTheWayRound(string frame)
         {
             var art = new Texture2D(2, 2);
             art.LoadImage(System.IO.File.ReadAllBytes($"{Application.dataPath}/Art/UI/Kit/{frame}.png"));
-            var mask = (diamond ? BattleView.Diamond : BattleView.FaceDisc).texture;
+            var mask = BattleView.FaceDisc.texture;
             // Each place's inset from the frame picture's edge, as a share of that picture's width.
             float ringGrow = 156f / 144f, grown = (ringGrow - 1) / 2;
-            var insets = diamond ? new[] { ("turn bar", BattleView.DiamondFaceInset) }
-                : frame == "ring_graded" ? new[] { ("team select", TeamSelectView.RingRim / TeamSelectView.Ring) } : new[]
+            var insets = frame == "ring_graded" ? new[] { ("team select", TeamSelectView.RingRim / TeamSelectView.Ring) } : new[]
             {
-                ("turn bar", BattleView.FaceInset),
                 ("team select, held", (TeamSelectView.RingRim + TeamSelectView.HeldRingGrow) / (TeamSelectView.Ring + 2 * TeamSelectView.HeldRingGrow)),
-                ("rail", ((BattleView.FaceRing - BattleView.FacePicture) / 2 / BattleView.FaceRing + grown) / ringGrow),
                 ("result", (9f / 150f + grown) / ringGrow),
             };
             float Along(Texture2D t, Vector2 dir, float r) => t.GetPixelBilinear(0.5f + dir.x * r, 0.5f + dir.y * r).a;

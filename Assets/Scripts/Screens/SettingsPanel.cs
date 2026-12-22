@@ -90,12 +90,12 @@ namespace HeroHQ.Screens
             button.targetGraphic = face;
             button.transition = Selectable.Transition.None;
             button.onClick.AddListener(() => GearTapped?.Invoke());
-            if (BattleView.Ui("btn_square_graphite") != null && BattleView.Ui("gear") != null)
+            if (BattleView.Ui("ink_gear_plate") != null)
             {
-                // D1d: the square kit button (pad 10 outside the 120 px touch area) with the gear icon on top; shrinks when pressed (Q2).
+                // The torn ink plate with the gear on it (01 Vision *Ink look*); shrinks when pressed (Q2).
                 face.color = Color.clear;
-                BattleView.Kit("Button", Gear, "btn_square_graphite", 10, BattleView.Grey);
-                BattleView.Panel("Icon", Gear, Color.white, BattleView.Ui("gear")).rectTransform.Inset(28);
+                BattleView.Inked("Plate", Gear, "ink_gear_plate");
+                BattleView.Panel("Icon", Gear, BattleView.InkBone, BattleView.Ui("ink_gear")).rectTransform.Inset(26);
                 Gear.gameObject.AddComponent<PressShrink>();
             }
             else

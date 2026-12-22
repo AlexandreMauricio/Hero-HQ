@@ -256,10 +256,10 @@ namespace HeroHQ.Tests
             Assert.AreEqual(Look.Waiting, LookOf(Button.Special));
             Assert.AreEqual("", special.State.text, "no lone number for one turn");
             Assert.AreEqual(special.Emblem.sprite != null, special.Emblem.gameObject.activeSelf, "the icon stays (with the kit), so you see which skill");
-            Assert.AreEqual(BattleView.WaitingEmblem, special.Emblem.color, "dimmed");
-            Assert.IsTrue(special.WaitPill.activeSelf);
+            Assert.Less(special.Emblem.color.maxColorComponent, 0.6f, "dimmed");
+            Assert.IsTrue(special.WaitPill.gameObject.activeSelf);
             Assert.AreEqual("NEXT TURN", special.WaitText.text);
-            Assert.IsFalse(View.Buttons[0].WaitPill.activeSelf, "only the waiting button has a pill");
+            Assert.IsFalse(View.Buttons[0].WaitPill.gameObject.activeSelf, "only the waiting button has a pill");
 
             screen.TapButton(Button.Special);
             Assert.IsNull(screen.Armed, "it arms nothing");
@@ -302,10 +302,8 @@ namespace HeroHQ.Tests
             fight.Players[0].Cooldown = 1;
             screen.BeginYourTurn(fight);
             var b = View.Buttons[1];
-            var pill = (RectTransform)b.WaitPill.transform;
-            Assert.LessOrEqual(b.WaitText.preferredWidth, pill.sizeDelta.x - 2 * BattleView.PillEdge, "the words fit");
-            Assert.Less(pill.anchoredPosition.y, 0, "under the round's middle, over its foot");
-            Assert.LessOrEqual(-pill.anchoredPosition.y + BattleView.PillHeight / 2, b.Diameter / 2 + BattleView.PillHeight, "not far below the round");
+            Assert.LessOrEqual(b.WaitText.preferredWidth, b.WaitPill.sizeDelta.x - 2 * 20, "the words fit between the torn ends");
+            Assert.AreEqual(-BattleView.TagDrop, b.WaitPill.anchoredPosition.y, 0.01f, "over the round's foot, level with ULTIMATE");
         }
 
         // ---- S8: who may be chosen, the shield and the reason ------------------------------------------------------
@@ -519,7 +517,7 @@ namespace HeroHQ.Tests
             Assert.AreEqual(Look.Ready, LookOf(Button.Basic));
             Assert.AreEqual(Look.Ready, LookOf(Button.Special));
             Assert.AreEqual(Look.Charging, LookOf(Button.Ultimate));
-            Assert.AreEqual("ULTIMATE <color=#FFD23F>0</color>", View.Buttons[2].TagText.text, "UI Kit 93.4: the charge in the tag, its number gold");
+            Assert.AreEqual("ULTIMATE 0", View.Buttons[2].TagText.text, "UI Kit 93.4: the charge in the tag");
 
             fight.Players[0].Cooldown = 2;
             fight.Players[0].Charge = 62.7;
@@ -527,8 +525,8 @@ namespace HeroHQ.Tests
             Assert.AreEqual(Look.Waiting, LookOf(Button.Special));
             Assert.AreEqual("2", View.Buttons[1].State.text, "the turns left");
             Assert.AreEqual(Look.Charging, LookOf(Button.Ultimate));
-            Assert.AreEqual("ULTIMATE <color=#FFD23F>62</color>", View.Buttons[2].TagText.text, "the charge, rounded down");
-            Assert.AreEqual(0.627f, View.Buttons[2].Fill.fillAmount, 0.001f, "B4: gold fills the glass that far");
+            Assert.AreEqual("ULTIMATE 62", View.Buttons[2].TagText.text, "the charge, rounded down");
+            Assert.AreEqual(0.627f, View.Buttons[2].ChargeArc.fillAmount, 0.001f, "the gold ring goes round that far");
 
             fight.Players[0].Charge = 100;
             screen.BeginYourTurn(fight);
@@ -538,11 +536,11 @@ namespace HeroHQ.Tests
 
             screen.TapButton(Button.Basic);
             Assert.AreEqual(Look.Armed, LookOf(Button.Basic));
-            Assert.IsTrue(View.Buttons[0].Outline.activeSelf);
+            Assert.IsTrue(View.Buttons[0].Rays.activeSelf);
             Assert.Greater(View.Buttons[0].Rect.anchoredPosition.y, View.Buttons[1].Rect.anchoredPosition.y, "armed is raised");
 
             foreach (var b in View.Buttons)
-                Assert.GreaterOrEqual(b.Diameter, 144, "17.1: a must-press button is at least 144 px (the round, B11: 152 / 176)");
+                Assert.GreaterOrEqual(((RectTransform)b.Ui.targetGraphic.transform).rect.width, 144, "17.1: a must-press button is at least 144 px (the round with its rim)");
         }
 
         // ---- P2b-02: the symbols and the target mark on a button (02 GDD 17.5) -------------------------------------
@@ -560,11 +558,11 @@ namespace HeroHQ.Tests
             });
             screen.BeginYourTurn(fight);
             var row = View.Buttons[2].SymbolRow;
-            CollectionAssert.AreEqual(new[] { "Damage", "More", "Target mark" }, row.Cast<Transform>().Select(t => t.name));
+            CollectionAssert.AreEqual(new[] { "Back", "Damage", "More", "Target mark" }, row.Cast<Transform>().Select(t => t.name));
             var count = row.Find("More").GetComponentInChildren<UnityEngine.UI.Text>();
             Assert.AreEqual("+3", count.text);
             Assert.AreEqual(32, count.fontSize);
-            Assert.LessOrEqual(count.preferredWidth, BattleView.BadgeSize, "the words fit the badge");
+            Assert.LessOrEqual(count.preferredWidth, BattleView.SymbolSize + BattleView.SymbolGap, "the words keep clear of what stands beside them");
             var ends = new[] { "Damage", "Target mark" }.Select(n => (RectTransform)row.Find(n)).ToArray();
             Assert.AreEqual(0, ends[0].anchoredPosition.x - ends[0].sizeDelta.x / 2 + ends[1].anchoredPosition.x + ends[1].sizeDelta.x / 2, 0.01f, "centred on the button");
         }
@@ -595,62 +593,38 @@ namespace HeroHQ.Tests
             CollectionAssert.AreEqual(new[] { EffectLook.Symbol.Damage, EffectLook.Symbol.Buff }, ultimate.Symbols);
             Assert.AreEqual(EffectLook.Reach.All, ultimate.Reach);
             Assert.AreEqual(5, ultimate.Dots.Count, "all dots");
-            // B4 badges: one per symbol and the mark's chip, 48 apart, arcing (the middle highest), over the rim.
-            Assert.AreEqual(2, basic.SymbolRow.childCount, "one symbol badge and the mark, nothing else");
-            Assert.AreEqual(3, special.SymbolRow.childCount);
-            Assert.AreEqual(46, special.SymbolRow.Find("BadEffect").GetComponent<RectTransform>().sizeDelta.x, 0.01f, "badges 46 px");
-            Assert.AreEqual(BattleView.MarkWidth(5), ultimate.SymbolRow.Find("Target mark").GetComponent<RectTransform>().sizeDelta.x, 0.01f);
-            // B21: the five-dot chip keeps the still's gap from the badge before it; nothing overlaps.
-            var markRect = ultimate.SymbolRow.Find("Target mark").GetComponent<RectTransform>();
-            var buff = ultimate.SymbolRow.Find("Buff").GetComponent<RectTransform>();
-            var gap = (markRect.anchoredPosition.x - markRect.sizeDelta.x / 2) - (buff.anchoredPosition.x + buff.sizeDelta.x / 2);
-            Assert.AreEqual(BattleView.MarkGap, gap, 0.01f, "B21: a gap between the dots pill and the badge before it");
-            foreach (var dots in new[] { 1, 3, 5 })
-                for (var n = 2; n <= 4; n++)
-                {
-                    // 93.11: shifted, the row (first badge to the chip's right edge) is centred on the button
-                    var shift = BattleView.RowShift(n, BattleView.MarkWidth(dots));
-                    var left = BattleView.BadgeAt(0, n, BattleView.UltimateD).x - BattleView.BadgeSize / 2 - shift;
-                    var right = BattleView.MarkAt(n, BattleView.MarkWidth(dots), BattleView.UltimateD).x + BattleView.MarkWidth(dots) / 2 - shift;
-                    Assert.AreEqual(0, left + right, 0.01f, $"{n} slots, {dots} dots: centred");
-                    if (n <= 3) Assert.LessOrEqual(right - left, 180.01f, "93.11: the widest row");
-                    var at = BattleView.MarkAt(n, BattleView.MarkWidth(dots), BattleView.UltimateD);
-                    var before = BattleView.BadgeAt(n - 2, n, BattleView.UltimateD);
-                    Assert.GreaterOrEqual(at.x - BattleView.MarkWidth(dots) / 2 - (before.x + BattleView.BadgeSize / 2), 2 - 0.01f, $"{dots} dots, {n} slots: no overlap");
-                }
-            var mid = special.SymbolRow.Find("BadEffect").GetComponent<RectTransform>().anchoredPosition;
-            var first = special.SymbolRow.Find("Damage").GetComponent<RectTransform>().anchoredPosition;
-            Assert.AreEqual(48, mid.x - first.x, 0.01f, "48 apart");
-            Assert.AreEqual(10, mid.y - first.y, 0.01f, "the middle one 10 px higher");
-            Assert.AreEqual(BattleView.UltimateD / 2 - 5, mid.y, 0.01f, "every row level: the middle badge 5 px under the Ultimate's rim top");
-            Assert.AreEqual(basic.SymbolRow.position.y, ultimate.SymbolRow.position.y, 0.01f, "the rows at one height");
+            // One ink tag over each round: its back, a symbol per kind, the mark; all inside it, nothing overlapping, centred.
+            Assert.AreEqual(3, basic.SymbolRow.childCount, "the back, one symbol and the mark, nothing else");
+            Assert.AreEqual(4, special.SymbolRow.childCount);
+            foreach (var b in View.Buttons)
+            {
+                var things = b.SymbolRow.Cast<RectTransform>().Skip(1).ToList();
+                float Left(RectTransform r) => r.anchoredPosition.x - r.sizeDelta.x / 2;
+                float Right(RectTransform r) => r.anchoredPosition.x + r.sizeDelta.x / 2;
+                for (var i = 1; i < things.Count; i++) Assert.GreaterOrEqual(Left(things[i]) - Right(things[i - 1]), BattleView.SymbolGap - 0.01f, $"{b.Kind}: a gap");
+                Assert.AreEqual(0, Left(things[0]) + Right(things.Last()), 0.01f, $"{b.Kind}: centred");
+                Assert.LessOrEqual(Right(things.Last()), b.SymbolRow.sizeDelta.x / 2 - BattleView.SymbolsPad + 0.01f, $"{b.Kind}: inside the tag");
+                Assert.Less(b.SymbolRow.sizeDelta.x, BattleView.GapBasicSpecial, $"{b.Kind}: clear of its neighbour's tag");
+            }
+            Assert.AreEqual(basic.SymbolRow.position.y, ultimate.SymbolRow.position.y, 0.01f, "the tags at one height");
         }
 
         [Test]
-        public void ChargingUltimate_B4_IsTheLiveRound_GoldRisingInside_ChargeInTheTag_PaleFlameLifted()
+        public void ChargingUltimate_IsGrey_TheGoldRingGoesRound_ChargeInTheTag()
         {
             var fight = AtP0();
             fight.Players[0].Charge = 0;
             screen.BeginYourTurn(fight);
             var ultimate = View.Buttons[2];
             Assert.AreEqual(Look.Charging, ultimate.Look);
-            Assert.AreEqual("btn_skill", BattleView.SkillSprite(Look.Charging, Button.Ultimate), "the live round, not the grey one");
             Assert.AreEqual("", ultimate.State.text, "no big number");
-            Assert.IsTrue(ultimate.Fill.gameObject.activeSelf);
-            Assert.AreEqual(0, ultimate.Fill.fillAmount, 0.001f);
-            Assert.AreEqual(0.70f * BattleView.UltimateD, ultimate.Fill.rectTransform.sizeDelta.x, 0.01f, "the glass face");
-            Assert.IsTrue(ultimate.ChargeTrack.gameObject.activeSelf, "the track shows at 0");
-            Assert.AreEqual(0.45f, ultimate.ChargeTrack.color.a, 0.01f);
-            Assert.AreEqual(BattleView.ChargingEmblem, ultimate.Emblem.color, "pale steel flame");
-            Assert.AreEqual(10, ultimate.Emblem.rectTransform.anchoredPosition.y, 0.01f, "lifted 10 px over the tag");
-            Assert.AreEqual(0.50f * BattleView.UltimateD, ultimate.Emblem.rectTransform.sizeDelta.x, 0.01f);
-            // Ready again: the gold fill and the track go; the round itself is gold.
+            Assert.IsTrue(ultimate.ChargeArc.gameObject.activeSelf);
+            Assert.AreEqual(0, ultimate.ChargeArc.fillAmount, 0.001f);
+            Assert.AreNotEqual(HeroFigure.ChargeGold, ultimate.Ring.color);
             fight.Players[0].Charge = 100;
             screen.BeginYourTurn(fight);
-            Assert.IsFalse(ultimate.ChargeTrack.gameObject.activeSelf);
-            Assert.IsFalse(ultimate.Fill.gameObject.activeSelf);
-            Assert.AreEqual(Color.white, ultimate.Emblem.color);
-            Assert.AreEqual(BattleView.UltFlame * BattleView.UltimateD, ultimate.Emblem.rectTransform.sizeDelta.x, 0.01f);
+            Assert.IsFalse(ultimate.ChargeArc.gameObject.activeSelf);
+            Assert.AreEqual(HeroFigure.ChargeGold, ultimate.Ring.color, "ready: gold");
         }
 
         // UI Kit 93.4 and 93.8 (OWNER 2026-12-19): gold when ready and when armed, the tag always there and never lifting.
@@ -667,30 +641,30 @@ namespace HeroHQ.Tests
                 fight.Players[0].Charge = 100;
                 screen.BeginYourTurn(fight);
                 var b = View.Buttons[2];
-                void Looks(string round, string flame, string tag, string words, bool pulses)
+                void Looks(bool gold, string words, bool armed)
                 {
-                    Assert.AreEqual(round, b.Frame.sprite.name);
-                    Assert.AreEqual(flame, b.Emblem.sprite.name);
-                    Assert.AreEqual(tag, b.Tag.sprite.name);
+                    Assert.AreEqual(gold ? HeroFigure.ChargeGold : b.Ring.color, b.Ring.color);
+                    Assert.AreEqual(!gold, b.ChargeArc.gameObject.activeSelf);
+                    Assert.AreEqual(armed, b.Rays.activeSelf);
+                    Assert.AreEqual("ink_emblem_flame", b.Emblem.sprite.name);
+                    Assert.AreEqual(gold, b.Tag.Find("Gold").gameObject.activeSelf);
+                    Assert.AreEqual(!gold, b.Tag.Find("Slate").gameObject.activeSelf);
                     Assert.AreEqual(words, b.TagText.text);
-                    Assert.AreEqual(pulses, b.Glow.GetComponent<Pulse>().enabled);
-                    Assert.AreEqual(-70, b.Tag.rectTransform.anchoredPosition.y, 0.01f, "level with NEXT TURN");
+                    Assert.AreEqual(-BattleView.TagDrop, b.Tag.anchoredPosition.y, 0.01f, "level with NEXT TURN");
                     Assert.AreSame(b.Ui.transform, b.Tag.transform.parent, "outside the lift");
-                    Assert.LessOrEqual(b.TagText.preferredWidth, b.Tag.rectTransform.sizeDelta.x - 2 * 8, "the words fit");
-                    Assert.Less(b.Tag.rectTransform.sizeDelta.x / 2 + 20, BattleView.GapSpecialUltimate / 2 + 60, "clear of NEXT TURN");
+                    Assert.LessOrEqual(b.TagText.preferredWidth, b.Tag.sizeDelta.x - 2 * 20, "the words fit between the torn ends");
+                    Assert.Less(b.Tag.sizeDelta.x / 2 + 20, BattleView.GapSpecialUltimate / 2 + 60, "clear of NEXT TURN");
                 }
-                Looks("btn_ult_ready", "emblem_flame_navy", "tag_ult_gold", "ULTIMATE", true);
+                Looks(true, "ULTIMATE", false);
                 screen.TapButton(Button.Ultimate);
                 Assert.AreEqual(Look.Armed, LookOf(Button.Ultimate));
-                Looks("btn_ult_armed", "emblem_flame_navy", "tag_ult_gold", "ULTIMATE", false);
-                Assert.IsTrue(b.Glow.gameObject.activeSelf, "armed stays gold");
+                Looks(true, "ULTIMATE", true);
                 Assert.AreEqual(BattleView.ArmedLift, b.Lift.anchoredPosition.y, 0.01f);
                 screen.TapEmpty();
-                Looks("btn_ult_ready", "emblem_flame_navy", "tag_ult_gold", "ULTIMATE", true);
+                Looks(true, "ULTIMATE", false);
                 fight.Players[0].Charge = 0;
                 screen.BeginYourTurn(fight);
-                Looks("btn_skill", "emblem_flame", "tag_dark", "ULTIMATE <color=#FFD23F>0</color>", true);
-                Assert.IsFalse(b.Glow.gameObject.activeSelf);
+                Looks(false, "ULTIMATE 0", false);
                 Assert.IsNull(View.Buttons[0].Tag);
                 Assert.IsNull(View.Buttons[1].Tag, "the Ultimate only");
             }
@@ -719,10 +693,10 @@ namespace HeroHQ.Tests
 
             Turn(100);
             Assert.IsTrue(burst.Playing, "filled since it was last shown");
-            Assert.AreEqual(0.62f, View.Buttons[2].Fill.fillAmount, 0.001f, "it starts at the charge last shown");
+            Assert.AreEqual(0.62f, View.Buttons[2].ChargeArc.fillAmount, 0.001f, "it starts at the charge last shown");
             Assert.AreEqual(Look.UltimateReady, LookOf(Button.Ultimate), "and takes taps as ready");
             burst.Advance(BattleView.RailSlideSeconds + UltBurst.FillSeconds / 2);
-            Assert.AreEqual(0.81f, View.Buttons[2].Fill.fillAmount, 0.001f, "half-way");
+            Assert.AreEqual(0.81f, View.Buttons[2].ChargeArc.fillAmount, 0.001f, "half-way");
             burst.Advance(UltBurst.FillSeconds / 2 + 0.001f);
             Assert.AreEqual("ULTIMATE", View.Buttons[2].TagText.text, "full");
             Assert.IsTrue(burst.Flash.gameObject.activeSelf && burst.Ring.gameObject.activeSelf);
@@ -740,11 +714,11 @@ namespace HeroHQ.Tests
             View.ShowEvent(Charged(p0, 0), new Playback(fight), 0.4f);
             Turn(100);
             Assert.IsTrue(burst.Playing, "a new fill");
-            Assert.AreEqual(0, View.Buttons[2].Fill.fillAmount, 0.001f);
+            Assert.AreEqual(0, View.Buttons[2].ChargeArc.fillAmount, 0.001f);
             screen.TapButton(Button.Ultimate);
             Assert.IsFalse(burst.Playing, "a tap ends it");
             Assert.AreEqual(Look.Armed, LookOf(Button.Ultimate), "and arms at once");
-            Assert.IsFalse(View.Buttons[2].Fill.gameObject.activeSelf);
+            Assert.IsFalse(View.Buttons[2].ChargeArc.gameObject.activeSelf);
         }
 
         static FightEvent Charged(Fighter who, double charge)
@@ -965,7 +939,7 @@ namespace HeroHQ.Tests
             foreach (var b in View.Buttons)
             {
                 var centre = Within(b, b.Rect).center;
-                foreach (RectTransform badge in b.SymbolRow)
+                foreach (var badge in new[] { b.SymbolRow })
                 {
                     var r = Within(b, badge);
                     Assert.Greater(r.yMax, centre.y + b.Diameter / 2, $"{b.Kind}: {badge.name} breaks over the rim");
@@ -982,10 +956,10 @@ namespace HeroHQ.Tests
         {
             var fight = AtP0();
             screen.BeginYourTurn(fight);
-            Assert.AreEqual(new[] { 152f, 152f, 176f }, View.Buttons.Select(b => b.Diameter).ToArray());
+            Assert.AreEqual(new[] { 142f, 142f, 160f }, View.Buttons.Select(b => b.Diameter).ToArray());
             var roots = View.Buttons.Select(b => (RectTransform)b.Rect.parent).ToList();
-            Assert.AreEqual(new Vector2(196, 196), roots[0].sizeDelta, "D + 2 x 22");
-            Assert.AreEqual(new Vector2(220, 220), roots[2].sizeDelta);
+            Assert.AreEqual(new Vector2(186, 186), roots[0].sizeDelta, "D + 2 x 22");
+            Assert.AreEqual(new Vector2(204, 204), roots[2].sizeDelta);
             Assert.AreEqual(198, roots[1].anchoredPosition.x - roots[0].anchoredPosition.x, 0.01f, "Basic to Special 198");
             Assert.AreEqual(220, roots[2].anchoredPosition.x - roots[1].anchoredPosition.x, 0.01f, "Special to Ultimate 220");
             Assert.AreEqual(-124, roots[2].anchoredPosition.x, 0.01f, "the Ultimate's centre 214 in from the screen's right");

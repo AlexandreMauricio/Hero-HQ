@@ -137,7 +137,9 @@ namespace HeroHQ.Tests
             {
                 Assert.IsNotNull(entry.Face, entry.Who.Hero.Id);
                 Assert.AreSame(screen.FaceOf(entry.Who.Hero, HeroFace.Shape.Square), entry.Face.sprite);
-                PortraitArtTests.AssertInsideItsMask(entry.Face.rectTransform, entry.Who.Hero.Id);
+                var mask = entry.Face.GetComponentInParent<UnityEngine.UI.Mask>();
+                Assert.IsNotNull(mask, entry.Who.Hero.Id + ": cut to the ring's shape");
+                Assert.AreEqual(((RectTransform)mask.transform).rect.size, entry.Face.rectTransform.rect.size, entry.Who.Hero.Id);
             }
         }
 

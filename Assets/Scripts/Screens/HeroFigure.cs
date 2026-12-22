@@ -105,6 +105,9 @@ namespace HeroHQ.Screens
         IReadOnlyList<Effect> shownEffects = new Effect[0];
         int shownTurns;
         /// <summary>17.17's colours: Health yours and theirs, charge and full charge, the empty part, the bone line, the ink; the badges' fills.</summary>
+        /// <summary>The ink look (01 Vision): how far the bar's picture reaches past the plate at the sides and top, its height, and the floor pictures' width without their torn edge.</summary>
+        const float InkBarSide = 22, InkBarOver = 14, InkBarHeight = 60, InkFloorWidth = 294;
+        public static readonly Color FloorYours = new Color32(0x28, 0x62, 0xBC, 0xFF), FloorTheirs = new Color32(0xB8, 0x24, 0x28, 0xFF);
         public static readonly Color HealthYours = new Color32(0x3E, 0x84, 0xE8, 0xFF), HealthTheirs = new Color32(0xDE, 0x3A, 0x36, 0xFF),
                                      ChargePale = new Color32(0x78, 0xD6, 0xFF, 0xFF), ChargeGold = new Color32(0xF4, 0xBA, 0x48, 0xFF),
                                      Slate = new Color32(0x52, 0x58, 0x66, 0xFF), Bone = new Color32(0xE2, 0xD8, 0xC4, 0xFF), Ink = new Color32(0x18, 0x19, 0x21, 0xFF),
@@ -135,7 +138,7 @@ namespace HeroHQ.Screens
 
             // ---- the floor under the hero (a knockout leaves nothing: OWNER 2026-12-03) ----
             Ground = Part(who.Hero.Name, layers.Rings, feet);
-            Shadow = Floor("Floor", mine ? BattleView.Blue : BattleView.Red, 1);
+            Shadow = Floor("Floor", mine ? FloorYours : FloorTheirs, 1);
             ActingFloor = Floor("Acting floor", ChargeGold, ActingFloorGrow);
             ActingFloor.SetActive(false);
 
@@ -226,14 +229,21 @@ namespace HeroHQ.Screens
                 image.rectTransform.Band(top - grow, top + height + grow, -grow, -grow);
                 return image;
             }
-            Shape("Edge", Ink, EdgeReach);
-            Shape("Bone line", Bone, 3);
-            Shape("Inside", Ink, 1.5f);
-            HealthRow = Shape("Health bar", Slate, 0, 0, HealthHeight).rectTransform;
+            var inkBar = BattleView.Ui(mine ? "ink_bar_you" : "ink_bar_them");
+            if (inkBar != null) BattleView.Panel("Ink bar", plate, Color.white, inkBar).rectTransform.Band(-InkBarOver, InkBarHeight - InkBarOver, -InkBarSide, -InkBarSide);
+            else
+            {
+                Shape("Edge", Ink, EdgeReach);
+                Shape("Bone line", Bone, 3);
+                Shape("Inside", Ink, 1.5f);
+            }
+            HealthRow = Shape("Health bar", inkBar != null ? Color.clear : Slate, 0, 0, HealthHeight).rectTransform;   // the ink bar draws its own empty part
             // One shape under another: the mark shows only where it runs past the colour above it, so it keeps the bar's ends.
             hurtMark = Fill(Shape("Hurt mark", Color.white, 0, 0, HealthHeight));
             barrierFill = Fill(Shape("Barrier", BattleView.LightBlue, 0, 0, HealthHeight));
             healthFill = Fill(Shape("Health", mine ? HealthYours : HealthTheirs, 0, 0, HealthHeight));
+            BattleView.SetKit(healthFill, mine ? "ink_health_you" : "ink_health_them");
+            Fill(healthFill);
             for (var i = 1; i < HealthParts; i++)
             {
                 var line = BattleView.Panel("Part line", plate, Ink).rectTransform;
@@ -247,17 +257,17 @@ namespace HeroHQ.Screens
             ReadyGlow.AddComponent<Pulse>().Low = 0;
             ReadyGlow.SetActive(false);
             var gold = Shape("Acting frame", Color.white, FrameReach);
-            gold.sprite = FrameShape();
+            gold.sprite = BattleView.Ui("ink_bar_frame") ?? FrameShape();
+            if (inkBar != null) gold.rectTransform.Band(-InkBarOver, InkBarHeight - InkBarOver, -InkBarSide, -InkBarSide);
             frame = gold.gameObject;
             frame.SetActive(false);
 
             IconRoot = Part(who.Hero.Name, layers.Icons, feet);
             IconRow = BattleView.NewRect("Icon row", IconRoot);
             At(IconRow, Vector2.zero, Vector2.zero, Vector2.zero);
-            Pointer = InRow("Pointer", IconRow, PointerSize, BattleView.Ui("pointer") ?? PointerSprite(), Color.white).gameObject;
-            var crown = BattleView.Ui("crown");
-            Crown = InRow("Crown", IconRow, new Vector2(CrownSize, CrownSize), crown ?? BattleView.Spiked, crown != null ? Color.white : BattleView.Gold).gameObject;
-            Shield = Badge("Shield", BadgeCover, false, BadgeWidthNoNumber, BattleView.Ui("shield_w") ?? BattleView.ShieldShape).gameObject;
+            Pointer = InRow("Pointer", IconRow, PointerSize, "ink_pointer", PointerSprite(), Color.white).gameObject;
+            Crown = InRow("Crown", IconRow, new Vector2(CrownSize, CrownSize), "ink_crown", BattleView.Spiked, BattleView.Gold).gameObject;
+            Shield = Badge("Shield", "cover", BadgeCover, false, BadgeWidthNoNumber, BattleView.Ui("ink_shield") ?? BattleView.ShieldShape).gameObject;
             effectRow = BattleView.NewRect("Effects", IconRow);
             At(effectRow, Vector2.zero, Vector2.zero, Vector2.zero);
             foreach (var part in new[] { Pointer, Crown, Shield }) part.SetActive(false);
@@ -391,15 +401,22 @@ namespace HeroHQ.Screens
         /// <summary>The floor's size under a hero of height <paramref name="height"/>.</summary>
         public static Vector2 FloorSize(float height, bool mine) => new Vector2(1, mine ? DiscFlat : DiamondFlat) * ((mine ? DiscShare : DiamondShare) * height);
 
-        // Filled with the colour, a brighter line round it and ink outside.
+        // The inked floor in the colour; without the kit, filled with it, a brighter line round it and ink outside.
         GameObject Floor(string name, Color colour, float grow)
         {
             var mine = Who.Side == Side.Player;
             var shape = mine ? BattleView.FloorDisc : BattleView.Diamond;
             var dark = Color.Lerp(Color.black, colour, 0.62f);
+            var size = FloorSize(Height, mine) * grow;
+            var inked = BattleView.Inked(name, Ground, mine ? "ink_floor_disc" : "ink_floor_diamond", size.x / InkFloorWidth);
+            if (inked != null)
+            {
+                inked.color = colour;
+                return inked.gameObject;
+            }
             var floor = BattleView.Panel(name, Ground, Ink, shape);
             floor.rectTransform.anchorMin = floor.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            floor.rectTransform.sizeDelta = FloorSize(Height, mine) * grow;
+            floor.rectTransform.sizeDelta = size;
             BattleView.Panel("Line", floor.rectTransform, colour, shape).rectTransform.Inset(2);
             BattleView.Panel("Fill", floor.rectTransform, dark, shape).rectTransform.Inset(5);
             return floor.gameObject;
@@ -538,21 +555,26 @@ namespace HeroHQ.Screens
             foreach (var icon in icons) Next(icon.Rect, icon.Turns != null ? BadgePlace : BadgePlaceNoNumber, 0, 0);
         }
 
-        // A picture in the icon row, its bottom left on the row until LayOutRow places it.
-        static Image InRow(string name, RectTransform row, Vector2 size, Sprite sprite, Color colour)
+        // A picture in the icon row, its bottom left on the row until LayOutRow places it: the inked piece (its torn edge past
+        // the size), or a plain shape without the kit (tests).
+        static Image InRow(string name, RectTransform row, Vector2 size, string piece, Sprite plain, Color colour)
         {
-            var image = BattleView.Panel(name, row, colour, sprite);
+            var inked = BattleView.Ui(piece) != null;
+            var image = BattleView.Panel(name, row, inked ? Color.clear : colour, inked ? null : plain);
             At(image.rectTransform, Vector2.zero, size, Vector2.zero);
+            if (inked) BattleView.Inked("Ink", image.rectTransform, piece);
             return image;
         }
 
-        // The badge: an ink edge, the whole of it filled, the symbol on its left or in its middle.
-        RectTransform Badge(string name, Color colour, bool jagged, float width, Sprite symbol, RectTransform row = null)
+        // The badge: the inked one of its kind (good, bad, cover) or a plain shape, the symbol on its left or in its middle.
+        RectTransform Badge(string name, string kind, Color colour, bool jagged, float width, Sprite symbol, RectTransform row = null)
         {
             var rect = BattleView.NewRect(name, row != null ? row : IconRow);
             At(rect, Vector2.zero, new Vector2(width, BadgeHeight), Vector2.zero);
             var shape = jagged ? BattleView.Spiked : BattleView.Rounded;
-            foreach (var (part, paint, grow) in new[] { ("Edge", Ink, jagged ? 6 : 2), ("Frame", colour, jagged ? 3 : -1) })
+            var piece = "ink_badge_" + kind + (width > BadgeWidthNoNumber ? "" : "_small");
+            if (BattleView.Ui(piece) != null) BattleView.Inked("Frame", rect, piece);
+            else foreach (var (part, paint, grow) in new[] { ("Edge", Ink, jagged ? 6 : 2), ("Frame", colour, jagged ? 3 : -1) })
             {
                 var image = BattleView.Panel(part, rect, paint, shape);
                 if (!jagged) image.type = Image.Type.Sliced;
@@ -560,7 +582,7 @@ namespace HeroHQ.Screens
             }
             if (symbol != null)
             {
-                var picture = BattleView.Panel("Picture", rect, Color.white, symbol);
+                var picture = BattleView.Panel("Picture", rect, BattleView.InkBone, symbol);
                 picture.preserveAspect = true;
                 At(picture.rectTransform, new Vector2(width > BadgeWidthNoNumber ? 15 - width / 2 : 0, BadgeHeight / 2), new Vector2(29, 29), new Vector2(0.5f, 0.5f));
             }
@@ -571,8 +593,8 @@ namespace HeroHQ.Screens
         {
             var look = EffectLook.For(effect.Kind);
             var turns = HeroCard.EffectChip(effect, turnsStarted).Count;
-            var symbol = BattleView.Ui("fx_" + effect.Kind + "_w");
-            var rect = Badge(effect.Kind, look.Bad ? BadgeBad : BadgeGood, look.Bad, turns.Length > 0 ? BadgeWidth : BadgeWidthNoNumber, symbol, effectRow);
+            var symbol = BattleView.Ui("ink_fx_" + effect.Kind);
+            var rect = Badge(effect.Kind, look.Bad ? "bad" : "good", look.Bad ? BadgeBad : BadgeGood, look.Bad, turns.Length > 0 ? BadgeWidth : BadgeWidthNoNumber, symbol, effectRow);
             Text mark = null, number = null;
             if (symbol == null) mark = BattleView.Label("Mark", rect, look.Mark, MarkSize, Color.white, TextAnchor.MiddleCenter);   // no kit (tests)
             if (turns.Length > 0)
@@ -586,7 +608,8 @@ namespace HeroHQ.Screens
 
         Icon MoreIcon(int more)
         {
-            var frame = InRow("More", effectRow, new Vector2(BadgeWidthNoNumber, BadgeHeight), BattleView.Rounded, BattleView.Body);   // a dark chip
+            var frame = BattleView.Panel("More", effectRow, BattleView.Body, BattleView.Rounded);   // a dark chip
+            At(frame.rectTransform, Vector2.zero, new Vector2(BadgeWidthNoNumber, BadgeHeight), Vector2.zero);
             frame.type = Image.Type.Sliced;
             var mark = BattleView.Label("Mark", frame.rectTransform, "+" + more, MoreSize, Color.white, TextAnchor.MiddleCenter);
             return new Icon { Rect = frame.rectTransform, Frame = frame, Mark = mark };

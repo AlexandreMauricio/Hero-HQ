@@ -164,9 +164,9 @@ namespace HeroHQ.Screens
             Field.pivot = new Vector2(0.5f, 1);
             BottomBand = Zone("Bottom band", 800, 1050);
 
-            // B19 (UI Kit row 4): one dark track behind the row, round-ended, sized to the entries in ShowBar.
-            BarTrack = Panel("Turn track", TopStrip, new Color(Track.r, Track.g, Track.b, 0.92f), Rounded).rectTransform;
-            BarTrack.GetComponent<Image>().type = Image.Type.Sliced;
+            // One ink stroke behind the row, its torn ends as drawn, sized to the entries in ShowBar.
+            BarTrack = NewRect("Turn track", TopStrip);
+            Kit("Stroke", BarTrack, "ink_turnbar", 0, HeroFigure.Ink);
             BarTrack.anchorMin = BarTrack.anchorMax = new Vector2(0.5f, 0.5f);
             BarTrack.gameObject.SetActive(false);   // B23: no track until the bar has entries (team select, before turn 1)
             BarRow = NewRect("Turn-order bar", TopStrip);
@@ -524,41 +524,36 @@ namespace HeroHQ.Screens
             public Image Frame;
             /// <summary>The big line: the turns left, the charge, READY, or nothing.</summary>
             public Text State;
-            /// <summary>D1e: the Ultimate's charge, a gold radial arc on the rim (filled 0–1).</summary>
+            /// <summary>The Ultimate's charge: a gold ring filled round from the top (0–1).</summary>
             public Image ChargeArc;
-            /// <summary>B12: the charge's track under the arc, a full gold ring at 32 % (shows at every charge, 0 included).</summary>
-            public Image ChargeTrack;
-            /// <summary>The emblem's black shadow (off while charging: B12's faint emblem has none).</summary>
-            public Image EmblemShadow;
-            /// <summary>D1e: the skill's emblem on top (fist, burst, flame).</summary>
+            /// <summary>The skill's picture in the round (01 Vision *Ink look*): the hero's inked one, darker and grey while it waits or charges, else a plain disc under the emblem.</summary>
+            public Image Picture;
+            /// <summary>The skill's emblem on a plain disc (fist, burst, flame); off when the hero has an inked picture.</summary>
             public Image Emblem;
-            /// <summary>UI Kit 93.4: the smooth gold glow behind a ready (pulsing) or armed (steady) Ultimate.</summary>
-            public Image Glow;
-            /// <summary>B11: the part that lifts 12 px when armed (pieces 1–7); the name plate stays.</summary>
+            /// <summary>The brush ring round the picture: bone, gold for a full Ultimate, grey while it waits or charges.</summary>
+            public Image Ring;
+            /// <summary>The part that lifts 12 px when armed; the tags stay.</summary>
             public RectTransform Lift;
-            /// <summary>B4: the charging Ultimate's gold glass face, filled from the bottom by the charge, and its lighter surface line.</summary>
-            public Image Fill, Surface;
             /// <summary>UI Kit 93.4 (OWNER 2026-12-19): the Ultimate's tag at the round's foot: gold "ULTIMATE" ready or armed,
-            /// dark "ULTIMATE 62" while it charges. It doesn't lift. Null on the other two buttons.</summary>
-            public Image Tag;
+            /// slate "ULTIMATE 62" while it charges. It doesn't lift. Null on the other two buttons.</summary>
+            public RectTransform Tag;
             public Text TagText;
             /// <summary>UI Kit 93.5: the Ultimate's fill burst. Null on the other two buttons.</summary>
             public UltBurst Burst;
-            /// <summary>17.15: the dark pill under a waiting Special, "NEXT TURN" or "N TURNS".</summary>
-            public GameObject WaitPill;
+            /// <summary>17.15: the slate tag under a waiting Special, "NEXT TURN" or "N TURNS".</summary>
+            public RectTransform WaitPill;
             public Text WaitText;
             public float Diameter;
-            public GameObject Outline;
-            public CanvasGroup Group;
+            /// <summary>The strokes round an armed button.</summary>
+            public GameObject Rays;
             public Hold Hold;
             public ButtonLook Look;
-            public float RestY;
-            /// <summary>B4 (17.5): the skill's symbols and target mark, each on its own round badge, arcing over the rim.</summary>
+            /// <summary>17.5: the skill's symbols and target mark, on one ink tag over the rim.</summary>
             public RectTransform SymbolRow;
             public SkillDef Shown;
             public readonly List<EffectLook.Symbol> Symbols = new List<EffectLook.Symbol>();
             public EffectLook.Reach? Reach;
-            /// <summary>The dots (or the one ring, for self) of the target mark, on the last badge.</summary>
+            /// <summary>The dots (or the one ring, for self) of the target mark, last on the tag.</summary>
             public readonly List<Image> Dots = new List<Image>();
         }
 
@@ -585,24 +580,21 @@ namespace HeroHQ.Screens
         /// <summary>17.5's hint on the rail while your hero chooses and nothing is armed.</summary>
         public const string StartHint = "Tap a skill, then a target.";
 
-        /// <summary>B4 (Hero HQ — UI Kit *Option B iterations*, OWNER 2026-12-08; make_hud_b_iter.py): round diameters, the
-        /// sprite's shadow pad, centre y in the band (952 on screen), centre gaps (Basic–Special 198, Special–Ultimate 220), the
+        /// <summary>The round diameters inside the rim (01 Vision *Ink look*; the rim reaches <see cref="SkillRim"/> px farther, and
+        /// all of it takes taps), and UI Kit B4's places (OWNER 2026-12-08): the pad to the button's box, centre y in the band (952 on screen), centre gaps (Basic–Special 198, Special–Ultimate 220), the
         /// Ultimate's centre from the band's right (the screen's right − 214), the armed lift.</summary>
-        public const float SkillD = 152, UltimateD = 176, SkillPad = 22, SkillCentreY = 152, GapBasicSpecial = 198, GapSpecialUltimate = 220,
+        public const float SkillD = 142, UltimateD = 160, SkillRim = 11, SkillPad = 22, SkillCentreY = 152, GapBasicSpecial = 198, GapSpecialUltimate = 220,
                            UltimateCentreFromRight = 124, ArmedLift = 12;
-        /// <summary>B4's rail, all down from the band's top (y 800 on screen) or in from its left (x 90): the rail's top (964),
-        /// the seam (962–965, 5 px clear of each round), the face's centre and ring (round face F1: 136, centre x 160, y 960),
-        /// the title's left (252) and centre (1022), the hint's centre (1024), the gaps after the title and the gold name, and
-        /// the words' right end (86 px before the Basic round).</summary>
-        public const float RailTop = 164, SeamTop = 162, SeamHeight = 3, SeamClear = 5, FaceCentreX = 70, FaceCentreY = 160, FaceRing = 136,
-                           FacePicture = 116, TitleLeft = 162, TitleCentreY = 222, HintCentreY = 224, TitleGap = 26, NameGap = 12,
-                           WordsEndBeforeBasic = 86, RailPastBottom = 40, RailPad = 8, BandBottom = 1050;
-        /// <summary>B4: the seam's bronze (decoration only, never "look here") and the rail's words (body #e6edfa).</summary>
-        public static readonly Color Bronze = new Color32(196, 150, 82, 255), RailWords = new Color32(230, 237, 250, 255);
-        public static readonly Color SkillGold = new Color32(0xFF, 0xD2, 0x3F, 0xFF), SkillPale = new Color32(0xD6, 0xE0, 0xF4, 0xFF),
-                                     SkillDim = new Color32(0xA9, 0xBC, 0xE0, 0xFF);
-        /// <summary>B4: the charging Ultimate's flame, pale steel (176, 196, 232).</summary>
-        public static readonly Color ChargingEmblem = new Color32(176, 196, 232, 255);
+        /// <summary>The rail, all down from the band's top (y 800 on screen) or in from its left (x 90): the ink band's top (its torn
+        /// edge starts at y 930) and height, the face's centre and size (centre x 160, y 960), the title's left (252) and centre
+        /// (1022), the hint's centre (1024), the gaps after the title and the gold name, and the words' right end (86 px before the
+        /// Basic round).</summary>
+        public const float RailTop = 130, RailHeight = 156, FaceCentreX = 70, FaceCentreY = 160, FaceSize = 118,
+                           TitleLeft = 162, TitleCentreY = 222, HintCentreY = 224, TitleGap = 26, NameGap = 12,
+                           WordsEndBeforeBasic = 86, RailPastBottom = 40, BandBottom = 1050;
+        /// <summary>The ink look's lettering and symbols on ink, and the band's black.</summary>
+        public static readonly Color InkBone = new Color32(242, 234, 216, 255), BandInk = new Color32(17, 15, 20, 255);
+        public static readonly Color SkillGold = new Color32(0xFF, 0xD2, 0x3F, 0xFF);
         static float BasicFromRight => UltimateCentreFromRight + GapSpecialUltimate + GapBasicSpecial;
 
         void BuildBottomBand()
@@ -613,72 +605,41 @@ namespace HeroHQ.Screens
             railGroup = railBox.gameObject.AddComponent<CanvasGroup>();
             railMover = railBox.gameObject.AddComponent<Mover>();
 
-            // B4: one slim graphite rail from y 964 to past the screen's bottom, past the safe area's sides to the screen's.
-            var rail = Kit("Rail", railBox, "rail", 0, Body).rectTransform;
-            rail.anchorMin = Vector2.zero;
-            rail.anchorMax = Vector2.one;
-            rail.offsetMin = new Vector2(-ReferenceWidth, -(ReferenceHeight - BandBottom) - RailPastBottom);
-            rail.offsetMax = new Vector2(ReferenceWidth, -RailTop + RailPad);   // the sprite's 8 px shadow pad sits above the edge
+            // The ink band across the whole screen, past the safe area's sides and bottom; its picture repeats sideways.
+            var band = Panel("Rail", railBox, Color.white, Ui("ink_band"));
+            if (band.sprite == null) band.color = BandInk;
+            band.type = Image.Type.Tiled;
+            band.rectTransform.anchorMin = new Vector2(0, 1);
+            band.rectTransform.Band(RailTop, RailTop + RailHeight, -ReferenceWidth, -ReferenceWidth);
+            var foot = Panel("Rail foot", railBox, BandInk).rectTransform;
+            foot.anchorMin = Vector2.zero;
+            foot.anchorMax = Vector2.one;
+            foot.offsetMin = new Vector2(-ReferenceWidth, -(ReferenceHeight - BandBottom) - RailPastBottom);
+            foot.offsetMax = new Vector2(ReferenceWidth, -(RailTop + RailHeight - 2));
 
-            // The bronze seam on the rail's top edge, broken round the face and each round (5 px clear of its rim).
-            var seam = NewRect("Seam", railBox);
-            seam.Inset(0);
-            var faceHalf = Clear(FaceRing / 2, FaceCentreY);
-            float Half(float d) => Clear(d / 2 + SeamClear, SkillCentreY);
-            float special = UltimateCentreFromRight + GapSpecialUltimate, basic = BasicFromRight;
-            SeamPiece(seam, -ReferenceWidth, false, FaceCentreX - faceHalf, false);
-            SeamPiece(seam, FaceCentreX + faceHalf, false, basic + Half(SkillD), true);
-            SeamPiece(seam, basic - Half(SkillD), true, special + Half(SkillD), true);
-            SeamPiece(seam, special - Half(SkillD), true, UltimateCentreFromRight + Half(UltimateD), true);
-            SeamPiece(seam, UltimateCentreFromRight - Half(UltimateD), true, -ReferenceWidth, true);
-
-            // The face: a round picture (120) in the kit's round frame tinted gold (F3: gold = the acting hero), half above the rail.
-            RailFace = NewRect("Rail face", railBox);
+            // The acting hero's face, half over the band, in a gold ring.
+            var face = Portrait(railBox, true, FaceSize, 52);
+            face.Ring.color = HeroFigure.ChargeGold;
+            RailFace = face.Rect;
             RailFace.anchorMin = RailFace.anchorMax = new Vector2(0, 1);
-            RailFace.sizeDelta = new Vector2(FaceRing, FaceRing);
             RailFace.anchoredPosition = new Vector2(FaceCentreX, -FaceCentreY);
-            var inside = Panel("Inside", RailFace, Body, FaceDisc);
-            inside.rectTransform.Inset((FaceRing - FacePicture) / 2);
-            inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            railInitials = Label("Initials", inside.rectTransform, "", 52, Color.white, TextAnchor.MiddleCenter);
-            RailFacePicture = Panel("Face picture", inside.rectTransform, Color.white);
-            var ring = Panel("Ring", RailFace, SkillGold, Ui("frame_round") ?? SoftRing(8f / 148f, 0));
-            ring.rectTransform.Inset(-(FaceRing * 156f / 144f - FaceRing) / 2);
+            RailFacePicture = face.Face;
+            railInitials = face.Initials;
 
-            // One line on the rail: TITLE (Bangers 48, white, dark stroke, slanted), the gold skill name (32), the hint (40).
-            TurnLine = Lettering(Label("Turn", railBox, "", 48, Color.white, TextAnchor.MiddleLeft));
+            // One line on the rail: TITLE (Bangers 48, bone, slanted), the gold skill name (32), the hint (40).
+            TurnLine = Lettering(Label("Turn", railBox, "", 48, InkBone, TextAnchor.MiddleLeft));
             TurnLine.fontStyle = FontStyle.Italic;   // slant only: Bangers has no bold (8.5)
-            var stroke = TurnLine.gameObject.AddComponent<Outline>();
-            stroke.effectColor = Body;
-            stroke.effectDistance = new Vector2(3, -3);
             SkillName = Label("Skill name", railBox, "", 32, SkillGold, TextAnchor.MiddleLeft);
-            InfoStrip = Label("Info strip", railBox, "", HintMax, RailWords, TextAnchor.MiddleLeft);
+            InfoStrip = Label("Info strip", railBox, "", HintMax, InkBone, TextAnchor.MiddleLeft);
             if (SentenceFont != null) InfoStrip.font = SentenceFont;   // B20: the plain sans, as the still
             InfoStrip.horizontalOverflow = HorizontalWrapMode.Wrap;   // HintSize picks the size; two lines only past 32 px
 
             // Right part, the three buttons. B4: centres on one line (y 952), the Ultimate nearest the right thumb, gaps 220 and 198; no names.
             buttons.Add(SkillButtonAt(HeroHQ.Rules.Button.Basic, SkillD, BasicFromRight));
-            buttons.Add(SkillButtonAt(HeroHQ.Rules.Button.Special, SkillD, special));
+            buttons.Add(SkillButtonAt(HeroHQ.Rules.Button.Special, SkillD, UltimateCentreFromRight + GapSpecialUltimate));
             buttons.Add(SkillButtonAt(HeroHQ.Rules.Button.Ultimate, UltimateD, UltimateCentreFromRight));
             foreach (var b in buttons) Draw(b, ButtonLook.Hidden, "", 0);
             HideButtons(slide: false);
-        }
-
-        // Half the width a circle of radius r, centred cy down from the band's top, cuts from the seam's middle line.
-        static float Clear(float r, float cy)
-        {
-            var dy = SeamTop + SeamHeight / 2 - cy;
-            return Mathf.Sqrt(Mathf.Max(0, r * r - dy * dy));
-        }
-
-        // One bronze piece of the seam from x0 to x1, each measured in from the band's left, or from its right when flagged.
-        static void SeamPiece(Transform parent, float x0, bool x0FromRight, float x1, bool x1FromRight)
-        {
-            var r = Panel("Seam", parent, Bronze).rectTransform;
-            r.anchorMin = new Vector2(x0FromRight ? 1 : 0, 1);
-            r.anchorMax = new Vector2(x1FromRight ? 1 : 0, 1);
-            r.offsetMin = new Vector2(x0FromRight ? -x0 : x0, -(SeamTop + SeamHeight));
-            r.offsetMax = new Vector2(x1FromRight ? -x1 : x1, -SeamTop);
         }
 
         // The rail's line, laid out from its words: the title from x 252, the gold name 26 px after it, the hint 12 px after
@@ -766,8 +727,6 @@ namespace HeroHQ.Screens
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(side, side);
             rect.anchoredPosition = new Vector2(-centreFromRight, -SkillCentreY);
-            var group = rect.gameObject.AddComponent<CanvasGroup>();
-
             // Everything sits in the lift, which rises 12 px when armed.
             var lift = NewRect("Lift", rect);
             lift.Inset(0);
@@ -781,61 +740,36 @@ namespace HeroHQ.Screens
                 return image;
             }
 
-            // 0 the Ultimate's smooth gold glow, behind everything (UI Kit 93.4).
-            var glow = Centred("Glow", UltGlowSize, UltGlowGold, UltGlow());
-            glow.gameObject.AddComponent<Pulse>();
-            glow.gameObject.SetActive(false);
-            // 1 the armed light: a soft white ring just outside the round.
-            var light = Centred("Armed light", d + 8, new Color(1, 1, 1, 0.9f), SoftRing(5 / (d + 8), 9 / (d + 8)));
-            light.gameObject.SetActive(false);
-            // 2 the round, its sprite set by state; Simple, never sliced. A plain circle without the kit (tests).
-            var round = Centred("Round", side, Blue, Rounded);
-            // 4 B4: the charging Ultimate's gold glass face (0.70 D), filled from the bottom, with a lighter surface line.
-            var fill = Centred("Gold fill", 0.70f * d, Ui("ult_fill") != null ? Color.white : SkillGold, Ui("ult_fill") ?? Rounded);
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Vertical;
-            fill.fillOrigin = (int)Image.OriginVertical.Bottom;
-            fill.gameObject.SetActive(false);
-            var surface = Centred("Gold surface", 0, new Color32(255, 246, 200, 235), null);
-            surface.preserveAspect = false;
-            surface.gameObject.SetActive(false);
-            // 5 the charge arc on the rim over a gold track at 45 %: outer edge = the round, line 11 / 176 of it.
-            var track = Centred("Charge track", d, new Color(SkillGold.r, SkillGold.g, SkillGold.b, 0.45f), SoftRing(11f / 176f, 0));
-            track.gameObject.SetActive(false);
-            var arc = Centred("Charge arc", d, SkillGold, SoftRing(11f / 176f, 0));
+            // From the back: the strokes round an armed button, the rim, the picture or the emblem on its disc, the brush ring, the
+            // Ultimate's charge on it, the big number (the Special's turns left).
+            var grow = d / SkillD;
+            var kit = Ui("ink_button_rim") != null;
+            var rays = Centred("Rays", 260 * grow, Color.white, Ui("ink_rays") ?? SoftRing(0.03f, 0));
+            rays.gameObject.SetActive(false);
+            Centred("Rim", kit ? 180 * grow : d + 2 * SkillRim, kit ? Color.white : HeroFigure.Ink, Ui("ink_button_rim") ?? Rounded);
+            var picture = Centred("Picture", d + 2, Color.white, FaceDisc);
+            var emblem = Centred("Emblem", 0.58f * d, InkBone, Ui("ink_" + EmblemFor(kind)));
+            var ring = Centred("Ring", kit ? 180 * grow : d + 7, InkBone, Ui("ink_button_ring") ?? SoftRing(0.03f, 0));
+            var arc = Centred("Charge arc", kit ? 180 * grow : d + 7, HeroFigure.ChargeGold, Ui("ink_charge") ?? SoftRing(0.05f, 0));
             arc.type = Image.Type.Filled;
             arc.fillMethod = Image.FillMethod.Radial360;
             arc.fillOrigin = (int)Image.Origin360.Top;
             arc.fillClockwise = true;
             arc.fillAmount = 0;
             arc.gameObject.SetActive(false);
-            // 6 the emblem, 0.58 D, centred, with a black copy 4 px lower at 55 % as its shadow (charging: 0.50 D, 10 px up, pale steel).
-            var emblemSprite = Ui(EmblemFor(kind));
-            var shadow = Centred("Emblem shadow", 0.58f * d, new Color(0, 0, 0, 0.55f), emblemSprite);
-            var emblem = Centred("Emblem", 0.58f * d, Color.white, emblemSprite);
-            shadow.gameObject.SetActive(emblemSprite != null);
-            emblem.gameObject.SetActive(emblemSprite != null);
-            // 7 the big number (the Special's turns left), centred 2 px low; no emblem while it shows.
-            var state = Label("State", lift, "", 88, SkillPale, TextAnchor.MiddleCenter);
+            var state = Label("State", lift, "", 88, InkBone, TextAnchor.MiddleCenter);
             state.rectTransform.anchorMin = state.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             state.rectTransform.sizeDelta = new Vector2(d, 100);
-            state.rectTransform.anchoredPosition = new Vector2(0, -2);
+            state.rectTransform.anchoredPosition = new Vector2(-2, -4);
             state.horizontalOverflow = HorizontalWrapMode.Overflow;
             state.verticalOverflow = VerticalWrapMode.Overflow;
-            // 10 17.15: the waiting pill under the round, over its foot: the charging ULTIMATE tag's steel edge (UI Kit 93.9:
-            // gold is kept for what you can use), dark inside, the words in the label font.
-            var pill = NewRect("Wait pill", lift);
-            pill.anchorMin = pill.anchorMax = new Vector2(0.5f, 0.5f);
-            pill.anchoredPosition = new Vector2(0, -(d / 2 + PillDrop));
-            pill.sizeDelta = new Vector2(PillMinWidth, PillHeight);
-            Kit("Back", pill, "tag_dark", 0, PillBack);
-            var waitText = Label("Words", pill, "", 32, Color.white, TextAnchor.MiddleCenter);
-            waitText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            pill.gameObject.AddComponent<CanvasGroup>();   // hidden while a hero card is open (B99)
+            InkEdge(state, 5);
+            // 17.15: the waiting tag over the round's foot. Like the Ultimate's, outside the lift.
+            var (pill, waitText) = FootTag("Wait pill", rect, false);
             pill.gameObject.SetActive(false);
 
-            // The tap target is the round (D); the badges are not targets.
-            var hit = Centred("Hit", d, Color.clear, Rounded);
+            // The tap target is the round with its rim; the tags are not targets.
+            var hit = Centred("Hit", d + 2 * SkillRim, Color.clear, Rounded);
             hit.raycastTarget = true;
             var ui = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
             ui.targetGraphic = hit;
@@ -846,44 +780,36 @@ namespace HeroHQ.Screens
             hold.Started = () => ButtonHeld?.Invoke(kind);
             hold.Ended = () => HoldEnded?.Invoke();
 
-            // 8 The Ultimate only: its fill burst and its tag.
+            // The Ultimate only: its fill burst and its tag.
             UltBurst burst = null;
-            Image tag = null;
+            RectTransform tag = null;
             Text tagText = null;
             if (kind == HeroHQ.Rules.Button.Ultimate)
             {
-                // The burst's flash over the glass and its ring (UI Kit 93.5), under the tag and the badges.
-                var flash = Centred("Burst flash", 0.86f * d, Color.white, FaceDisc);
-                var ring = Centred("Burst ring", UltBurst.RingFrom, Color.white, SoftRing(0.012f, 0.03f));
+                // The burst's flash over the picture and its ring (UI Kit 93.5), under the tags.
+                var flash = Centred("Burst flash", d, Color.white, FaceDisc);
+                var burstRing = Centred("Burst ring", UltBurst.RingFrom, Color.white, SoftRing(0.012f, 0.03f));
                 flash.gameObject.SetActive(false);
-                ring.gameObject.SetActive(false);
+                burstRing.gameObject.SetActive(false);
                 burst = rect.gameObject.AddComponent<UltBurst>();
                 burst.enabled = false;
                 burst.Flash = flash;
-                burst.Ring = ring;
+                burst.Ring = burstRing;
 
-                // The tag (UI Kit 93.4), level with the waiting pill, outside the lift so it stays put when armed.
-                tag = Panel("Ultimate tag", rect, Color.white, Rounded);
-                tag.type = Image.Type.Sliced;
-                tag.rectTransform.anchorMin = tag.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-                tag.rectTransform.anchoredPosition = new Vector2(0, -UltTagDrop);
-                tagText = Label("Words", tag.transform, "", 32, TagNavy, TextAnchor.MiddleCenter);
-                tag.gameObject.AddComponent<CanvasGroup>();   // hidden while a hero card is open (B99)
-                burst.Tag = tag.rectTransform;
+                (tag, tagText) = FootTag("Ultimate tag", rect, true);
+                burst.Tag = tag;
             }
 
-            // 9 B4: the symbol badges over the rim, centred on the round. Owner look note (2026-12-08, "not aligned"): all
-            // three rows at one height, the Ultimate's (its rim being the tallest), and they do not lift when armed.
+            // The symbols' tag over the rim, at one height on all three; it does not lift when armed (OWNER 2026-12-08).
             var symbolRow = NewRect("Symbols", rect);
             symbolRow.anchorMin = symbolRow.anchorMax = new Vector2(0.5f, 0.5f);
-            symbolRow.sizeDelta = Vector2.zero;
+            symbolRow.anchoredPosition = new Vector2(0, SymbolsUp);
 
             var made = new SkillButton
             {
-                Kind = kind, Ui = ui, Rect = lift, Frame = round, State = state, ChargeArc = arc, ChargeTrack = track, Emblem = emblem, EmblemShadow = shadow,
-                Glow = glow, Outline = light.gameObject, Group = group, RestY = 0, SymbolRow = symbolRow,
-                Hold = hold, Lift = lift, Fill = fill, Surface = surface, Tag = tag, TagText = tagText, Diameter = d,
-                WaitPill = pill.gameObject, WaitText = waitText, Burst = burst,
+                Kind = kind, Ui = ui, Rect = lift, Picture = picture, State = state, ChargeArc = arc, Emblem = emblem, Ring = ring,
+                Rays = rays.gameObject, SymbolRow = symbolRow, Hold = hold, Lift = lift, Tag = tag, TagText = tagText, Diameter = d,
+                WaitPill = pill, WaitText = waitText, Burst = burst,
             };
             if (burst != null)
             {
@@ -898,60 +824,34 @@ namespace HeroHQ.Screens
             return made;
         }
 
-        /// <summary>B4 badges (B1 in make_hud_b_iter.py): one 46 px badge per symbol, 48 apart, the middle one's centre 5 px
-        /// under the rim's top and each step out 10 px lower; sym_damage 34 px, a framed effect 42 px with a 28 px icon; the
-        /// target mark last on a chip 42 tall (46 / 62 / 80 wide for 1 / 3 / 5 dots), dots 10 px, 13 apart, or a 20 px self ring.</summary>
-        public const float BadgeSize = 46, BadgeStep = 48, BadgeBelowRim = 5, BadgeArc = 10, BadgeDamage = 34, BadgeFrame = 42, BadgeIcon = 28,
-                           MarkHeight = 42, DotSize = 10, DotStep = 13, SelfRing = 20;
+        /// <summary>The symbols' tag: its middle over the round's middle, its height, its least width, the empty space at each end, the
+        /// gap between symbols (wider when there are only two things), and the size of a symbol, a single dot, the dots of three or
+        /// five and their step, and the ring for "self".</summary>
+        public const float SymbolsUp = 78.5f, SymbolsHeight = 43, SymbolsMinWidth = 104, SymbolsPad = 16, SymbolGap = 12, SymbolGapTwo = 24,
+                           SymbolSize = 34, OneDot = 13, DotSize = 10, DotStep = 13, SelfRing = 20;
+
         public static readonly Color BuffTint = new Color32(90, 220, 120, 255), BadTint = new Color32(255, 84, 84, 255);
-        /// <summary>The badge's dark glass without the kit (tests).</summary>
-        static readonly Color BadgeGlass = new Color32(14, 18, 30, 255);
 
-        /// <summary>B21: the gap the still keeps between the target mark's chip and the badge before it.</summary>
-        public const float MarkGap = 6;
-        /// <summary>The target mark's centre, last of <paramref name="n"/> slots: a chip wider than a badge moves right so
-        /// its left edge keeps <see cref="MarkGap"/> from the badge before it (B21).</summary>
-        public static Vector2 MarkAt(int n, float width, float d)
-        {
-            var at = BadgeAt(n - 1, n, d);
-            if (n > 1 && width > BadgeSize) at.x = BadgeAt(n - 2, n, d).x + BadgeSize / 2 + MarkGap + width / 2;
-            return at;
-        }
-
-        /// <summary>UI Kit 93.11: how far the whole row moves left, so a wide chip doesn't hang out on the right: 10 px for three
-        /// dots, 19 for five.</summary>
-        public static float RowShift(int n, float width) =>
-            n > 1 && width > BadgeSize ? (width - BadgeSize + MarkGap - (BadgeStep - BadgeSize)) / 2 : 0;
-
-        /// <summary>The target mark's chip width for a number of dots (the self ring sits on the one-dot chip).</summary>
-        public static float MarkWidth(int dots) => dots <= 1 ? 46 : dots == 3 ? 62 : 80;
-
-        // The fx picture inside a framed symbol: the skill's first effect of that kind (INFERENCE: the spec says "the fx icon";
+        // The picture inside a symbol: the skill's first effect of that kind (INFERENCE: the spec says "the fx icon";
         // a heal shows plus, a meter push momentum, a cleanse check).
         static string SymbolIcon(EffectLook.Symbol symbol, SkillDef skill)
         {
             switch (symbol)
             {
-                case EffectLook.Symbol.Heal: return "plus";
-                case EffectLook.Symbol.Meter: return "fx_momentum";
+                case EffectLook.Symbol.Heal: return "ink_plus";
+                case EffectLook.Symbol.Meter: return "ink_fx_momentum";
             }
             var bad = symbol == EffectLook.Symbol.BadEffect;
             foreach (var piece in skill.Pieces)
-                if (piece.Do == "effect" && Effects.IsBad(piece.Effect) == bad) return "fx_" + piece.Effect;
-            return "check";   // a "clear" piece
-        }
-
-        /// <summary>Where badge <paramref name="i"/> of <paramref name="n"/> sits from the round's centre (up is +).</summary>
-        public static Vector2 BadgeAt(int i, int n, float d)
-        {
-            var off = i - (n - 1) / 2f;
-            return new Vector2(off * BadgeStep, d / 2 - BadgeBelowRim - Mathf.Abs(off) * BadgeArc);
+                if (piece.Do == "effect" && Effects.IsBad(piece.Effect) == bad) return "ink_fx_" + piece.Effect;
+            return "ink_check";   // a "clear" piece
         }
 
         /// <summary>
-        /// 17.5's small symbols and the target mark as B4 badges over the rim: the symbols, then the target mark (one dot,
-        /// three dots, all five dots, or a ring for self), centred on the button by its real width. Drawn again only when the button's skill changes. A null skill
-        /// (the buttons are locked) clears the row.
+        /// 17.5's small symbols and the target mark on one ink tag over the rim, centred on the button: a sword for damage, a green
+        /// round badge for good effects, a red jagged one for bad, then the mark (one dot, three dots, all five, or a ring for self).
+        /// UI Kit 93.11 (OWNER 2026-12-19): at most two symbols; with three or more kinds, the first, then "+N". Drawn again only
+        /// when the button's skill changes.
         /// </summary>
         void ShowSymbols(SkillButton b, SkillDef skill)
         {
@@ -960,73 +860,61 @@ namespace HeroHQ.Screens
             Clear(b.SymbolRow);
             b.Symbols.Clear();
             b.Dots.Clear();
-            b.Reach = null;
-            if (skill == null) return;
-
-            RectTransform At(string name, Transform parent, Vector2 centre, float w, float h)
-            {
-                var rect = NewRect(name, parent);
-                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = new Vector2(w, h);
-                rect.anchoredPosition = centre;
-                return rect;
-            }
-            Image Picture(string name, Transform parent, float size, Color colour, Sprite sprite)
-            {
-                var image = Panel(name, parent, colour, sprite);
-                image.rectTransform.Inset((BadgeSize - size) / 2);
-                image.preserveAspect = true;
-                return image;
-            }
-
             b.Symbols.AddRange(EffectLook.Symbols(skill));
             var reach = EffectLook.ReachOf(skill);
             b.Reach = reach;
-            var count = EffectLook.Dots(reach);
             var self = reach == EffectLook.Reach.Self;
-            var width = MarkWidth(self ? 1 : count);
-            // UI Kit 93.11 (OWNER 2026-12-19): at most two symbols and the dots. Three or more kinds: the first, then "+N".
+            var dots = EffectLook.Dots(reach);
             var more = b.Symbols.Count > 2 ? b.Symbols.Count - 1 : 0;
-            var badges = Mathf.Min(b.Symbols.Count, 2);
-            var n = badges + (count > 0 ? 1 : 0);
-            var shift = new Vector2(-RowShift(n, width), 0);
-            for (int i = 0; i < badges; i++)
+            var symbols = Mathf.Min(b.Symbols.Count, 2);
+
+            var dotSize = self ? SelfRing : dots == 1 ? OneDot : DotSize;
+            var markWidth = dots == 0 ? 0 : (dots - 1) * DotStep + dotSize;
+            var things = symbols + (dots > 0 ? 1 : 0);
+            var gap = things == 2 ? SymbolGapTwo : SymbolGap;
+            var inside = symbols * SymbolSize + markWidth + (things - 1) * gap;
+            b.SymbolRow.sizeDelta = new Vector2(Mathf.Max(SymbolsMinWidth, inside + 2 * SymbolsPad), SymbolsHeight);
+            Kit("Back", b.SymbolRow, "ink_chip", 6, HeroFigure.Ink);
+
+            var x = -inside / 2;
+            RectTransform Next(string name, float width, float height)
+            {
+                var rect = NewRect(name, b.SymbolRow);
+                rect.sizeDelta = new Vector2(width, height);
+                rect.anchoredPosition = new Vector2(x + width / 2, 0);
+                x += width + gap;
+                return rect;
+            }
+            for (int i = 0; i < symbols; i++)
             {
                 var symbol = b.Symbols[i];
-                var plus = more > 0 && i == 1;
-                var slot = At(plus ? "More" : symbol.ToString(), b.SymbolRow, BadgeAt(i, n, UltimateD) + shift, BadgeSize, BadgeSize);
-                var glass = Ui("badge");
-                Panel("Badge", slot, glass != null ? Color.white : BadgeGlass, glass ?? Rounded).preserveAspect = true;
-                if (plus)
+                if (more > 0 && i == 1)
                 {
-                    Label("Count", slot, $"+{more}", 32, Color.white, TextAnchor.MiddleCenter);
+                    var count = Label("Count", Next("More", SymbolSize, SymbolSize), $"+{more}", 32, InkBone, TextAnchor.MiddleCenter);
+                    count.horizontalOverflow = HorizontalWrapMode.Overflow;
                     continue;
                 }
+                var slot = Next(symbol.ToString(), SymbolSize, SymbolSize);
                 if (symbol == EffectLook.Symbol.Damage)
                 {
-                    Picture("Picture", slot, BadgeDamage, Color.white, Ui("sym_damage") ?? Spiked);
+                    Panel("Picture", slot, InkBone, Ui("ink_sym_damage") ?? Spiked);
                     continue;
                 }
                 var bad = symbol == EffectLook.Symbol.BadEffect;
-                Picture("Frame", slot, BadgeFrame, bad ? BadTint : BuffTint, Ui(bad ? "fx_frame_bad" : "fx_frame_buff") ?? (bad ? Spiked : Rounded));
+                if (Inked("Frame", slot, bad ? "ink_badge_bad_small" : "ink_badge_good_small", SymbolSize / HeroFigure.BadgeHeight) == null)
+                    Panel("Frame", slot, bad ? HeroFigure.BadgeBad : HeroFigure.BadgeGood, bad ? Spiked : Rounded);
                 var icon = Ui(SymbolIcon(symbol, skill));
-                if (icon != null) Picture("Picture", slot, BadgeIcon, Color.white, icon);
+                if (icon != null) Panel("Picture", slot, InkBone, icon).rectTransform.Inset(4);
                 else Label("Mark", slot, EffectLook.Mark(symbol), 24, Color.white, TextAnchor.MiddleCenter);
             }
-            if (count == 0) return;
-
-            // The target mark: its own chip, last.
-            var mark = At("Target mark", b.SymbolRow, MarkAt(n, width, UltimateD) + shift, width, MarkHeight);
-            Kit("Chip", mark, "chip", 4, BadgeGlass);
-            for (int i = 0; i < count; i++)
+            if (dots == 0) return;
+            var mark = Next("Target mark", markWidth, dotSize);
+            for (int i = 0; i < dots; i++)
             {
-                var size = self ? SelfRing : DotSize;
-                var x = self ? 0 : (i - (count - 1) / 2f) * DotStep;
-                var dot = At(self ? "Self ring" : "Dot", mark, new Vector2(x, 0), size, size).gameObject.AddComponent<Image>();
-                dot.sprite = self ? SoftRing(4 / SelfRing, 0) : Rounded;
-                dot.color = Color.white;
-                dot.raycastTarget = false;
+                var dot = Panel(self ? "Self ring" : "Dot", mark, InkBone, self ? SoftRing(4 / SelfRing, 0) : Rounded);
+                dot.rectTransform.anchorMin = dot.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                dot.rectTransform.sizeDelta = new Vector2(dotSize, dotSize);
+                dot.rectTransform.anchoredPosition = new Vector2((i - (dots - 1) / 2f) * DotStep, 0);
                 b.Dots.Add(dot);
             }
         }
@@ -1070,64 +958,31 @@ namespace HeroHQ.Screens
         /// <summary>17.15: the rail's hint after a tap on a waiting Special.</summary>
         public static string ReadyWhen(string skillName, int turnsLeft) =>
             $"{skillName}: ready {(turnsLeft <= 1 ? "next turn" : $"in {turnsLeft} turns")}.";
-        /// <summary>17.15: the pill's height, its sides past the words, its narrowest, its steel edge, and how far its centre sits under the round's foot.</summary>
-        public const float PillHeight = 44, PillPad = 36, PillMinWidth = 120, PillEdge = 2, PillDrop = -6;
-        static readonly Color PillBack = new Color32(0x10, 0x13, 0x1C, 0xFF);
-        /// <summary>UI Kit 93.4: the Ultimate's glow (its box), its tag's centre under the round's (the waiting pill's height), and the
-        /// flame on the gold glass: a share of D, up from the round's centre when ready and when armed.</summary>
-        public const float UltGlowSize = 240, UltTagDrop = SkillD / 2 + PillDrop, UltFlame = 0.52f, UltFlameUp = 6, UltFlameUpArmed = 1;
-        static readonly Color UltGlowGold = new Color32(0xFF, 0xBE, 0x28, 0xFF);
+        /// <summary>The tags at a round's foot (the waiting Special's, the Ultimate's): height, room past the words, and how far their
+        /// middle sits under the round's. The torn right end is longer, so the picture sits a little right of its words.</summary>
+        public const float TagHeight = 43, TagPad = 58, TagDrop = 72.5f, TagRight = 6, TagTorn = 8;
 
-        static Sprite ultGlow;
-        // Drawn by code, not a kit picture: the phone's texture compression left steps in so soft a fade. Solid under the
-        // round (to 86 px), gone about 26 px outside its rim.
-        static Sprite UltGlow()
+        static (RectTransform tag, Text words) FootTag(string name, Transform parent, bool gold)
         {
-            if (ultGlow != null) return ultGlow;
-            const int n = 240;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Ultimate glow (made by code)", hideFlags = HideFlags.DontSave };
-            var px = new Color32[n * n];
-            for (var y = 0; y < n; y++)
-                for (var x = 0; x < n; x++)
-                {
-                    var out1 = Mathf.Max(0, new Vector2(x + 0.5f - n / 2f, y + 0.5f - n / 2f).magnitude - 86) / (n / 2f - 86);
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(0.85f * 255 * Mathf.Pow(Mathf.Clamp01(1 - out1), 3)));
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            ultGlow = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect);
-            ultGlow.hideFlags = HideFlags.DontSave;
-            return ultGlow;
+            var tag = NewRect(name, parent);
+            tag.anchorMin = tag.anchorMax = new Vector2(0.5f, 0.5f);
+            tag.anchoredPosition = new Vector2(TagRight, -TagDrop);
+            tag.gameObject.AddComponent<CanvasGroup>();   // hidden while a hero card is open (B99)
+            if (gold) Kit("Gold", tag, "ink_tag_gold", TagTorn, HeroFigure.ChargeGold);
+            Kit("Slate", tag, "ink_tag_slate", TagTorn, HeroFigure.Slate);
+            var words = Label("Words", tag, "", 34, InkBone, TextAnchor.MiddleCenter);
+            words.rectTransform.anchoredPosition = new Vector2(-TagRight - 2, 0);
+            words.horizontalOverflow = HorizontalWrapMode.Overflow;
+            return (tag, words);
         }
 
-        /// <summary>The tag's word on gold.</summary>
-        public static readonly Color TagNavy = new Color32(0x10, 0x18, 0x30, 0xFF);
-
-        // UI Kit 93.4: the Ultimate's own looks. Ready and armed are gold, with a navy flame and the gold tag; charging is the
-        // live round with the number in a dark tag.
-        void DrawUltimate(SkillButton b, ButtonLook look, string charge)
+        static void SayOnTag(RectTransform tag, Text words, string text)
         {
-            var armed = look == ButtonLook.Armed;
-            var gold = armed || look == ButtonLook.UltimateReady;
-            b.Glow.gameObject.SetActive(gold);
-            b.Glow.GetComponent<Pulse>().enabled = !armed;
-            b.Glow.color = UltGlowGold;   // full where the pulse left it part-way
-            b.Emblem.sprite = (gold ? Ui("emblem_flame_navy") : null) ?? Ui("emblem_flame");
-            if (gold)
-            {
-                b.EmblemShadow.gameObject.SetActive(false);   // a navy flame needs none
-                b.Emblem.rectTransform.sizeDelta = Vector2.one * UltFlame * b.Diameter;
-                b.Emblem.rectTransform.anchoredPosition = new Vector2(0, armed ? UltFlameUpArmed : UltFlameUp);
-            }
-            b.Tag.sprite = Ui(gold ? "tag_ult_gold" : "tag_dark") ?? Rounded;
-            if (b.Tag.sprite == Rounded) b.Tag.color = gold ? SkillGold : PillBack;   // without the kit (tests)
-            b.TagText.color = gold ? TagNavy : SkillPale;
-            b.TagText.text = gold ? "ULTIMATE" : $"ULTIMATE <color=#{ColorUtility.ToHtmlStringRGB(SkillGold)}>{charge}</color>";
-            b.Tag.rectTransform.sizeDelta = new Vector2(b.TagText.preferredWidth + PillPad, PillHeight);
+            words.text = text;
+            tag.sizeDelta = new Vector2(words.preferredWidth + TagPad, TagHeight);
         }
 
-        /// <summary>17.15: a waiting Special's icon at about 40 % brightness.</summary>
-        public static readonly Color WaitingEmblem = new Color(0.4f, 0.4f, 0.4f, 1);
+        static readonly Color RingGrey = new Color32(110, 114, 128, 255), DiscGold = new Color32(236, 184, 92, 255), DiscDark = new Color32(44, 47, 58, 255);
 
         /// <summary>17.15: a tap on a waiting button shakes it (the figures' shake) and arms nothing.</summary>
         public void ShakeButton(HeroHQ.Rules.Button kind)
@@ -1201,87 +1056,40 @@ namespace HeroHQ.Screens
             if (actingNow != null && figures.TryGetValue(actingNow, out var figure)) figure.ShowPointer(choosing);   // 17.15
         }
 
-        // The rail's face: the hero's square face crop scaled to cover the circle, top kept (the head never cut); the
-        // initials without art.
         void ShowRailFace(HeroDef hero)
         {
-            var face = FaceOf(hero, HeroFace.Shape.Square);
+            var face = SmallFace(hero);
             RailFacePicture.sprite = face;
             RailFacePicture.enabled = face != null;
-            railInitials.text = face == null ? hero.Name.Substring(0, Math.Min(2, hero.Name.Length)) : "";
-            if (face == null) return;
-            var r = RailFacePicture.rectTransform;
-            var size = face.rect.size;
-            var scale = Mathf.Max(FacePicture / size.x, FacePicture / size.y);
-            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1);
-            r.sizeDelta = size * scale;
-            r.anchoredPosition = Vector2.zero;
+            railInitials.text = face == null ? Initials(hero.Name) : "";
         }
 
         void Draw(SkillButton b, ButtonLook look, string state, float charge, string pill = "")
         {
             b.Look = look;
             var charging = look == ButtonLook.Charging;
-            // B4: a charging Ultimate is the live round with gold rising inside; its number sits on its tag.
+            var off = charging || look == ButtonLook.Waiting;
+            var gold = b.Kind == HeroHQ.Rules.Button.Ultimate && !off;
+            // The Ultimate's number sits on its tag.
             b.State.text = charging ? "" : state;
             b.State.fontSize = state.Length >= 2 ? 72 : 88;
-            var number = b.State.text.Length > 0;
-            var hasEmblem = b.Emblem.sprite != null;
-            b.Emblem.gameObject.SetActive(!number && hasEmblem);
-            b.EmblemShadow.gameObject.SetActive(!number && hasEmblem);
-            b.Emblem.color = charging ? ChargingEmblem : look == ButtonLook.Waiting ? WaitingEmblem : Color.white;
-            b.WaitPill.SetActive(pill.Length > 0);
-            b.WaitText.text = pill;
-            ((RectTransform)b.WaitPill.transform).sizeDelta = new Vector2(Mathf.Max(b.WaitText.preferredWidth + PillPad, PillMinWidth), PillHeight);
-            var size = (charging ? 0.50f : 0.58f) * b.Diameter;
-            var lift = charging ? 10 : 0;
-            b.Emblem.rectTransform.sizeDelta = b.EmblemShadow.rectTransform.sizeDelta = new Vector2(size, size);
-            b.Emblem.rectTransform.anchoredPosition = new Vector2(0, lift);
-            b.EmblemShadow.rectTransform.anchoredPosition = new Vector2(0, lift - 4);
-            var grey = look == ButtonLook.Waiting || look == ButtonLook.Hidden;
-            // Without the kit (tests), the round's tint says the state.
-            b.Frame.color = look == ButtonLook.UltimateReady || (look == ButtonLook.Armed && b.Kind == HeroHQ.Rules.Button.Ultimate) ? Gold
-                          : grey ? Grey : Blue;
-            b.Group.alpha = 1;
-            b.Outline.SetActive(look == ButtonLook.Armed);
-            b.Lift.anchoredPosition = new Vector2(0, look == ButtonLook.Armed ? ArmedLift : 0);
+            var art = actingNow == null ? null : Ui($"ink_{actingNow.Hero.Id}_{b.Kind.ToString().ToLowerInvariant()}" + (off ? "_dim" : ""));
+            b.Picture.sprite = art ?? FaceDisc;
+            b.Picture.color = art != null ? Color.white : off ? DiscDark : gold ? DiscGold : HeroFigure.Slate;
+            b.Emblem.gameObject.SetActive(art == null && b.Emblem.sprite != null && b.State.text.Length == 0);
+            b.Emblem.color = off ? RingGrey : gold ? HeroFigure.Ink : InkBone;
+            b.Ring.color = off ? RingGrey : gold ? HeroFigure.ChargeGold : InkBone;
             b.ChargeArc.gameObject.SetActive(charging);
-            b.ChargeTrack.gameObject.SetActive(charging);
             b.ChargeArc.fillAmount = charge;
-            b.Fill.gameObject.SetActive(charging);
-            b.Fill.fillAmount = charge;
-            // The surface line where the gold stops: as wide as the glass is there.
-            var r = 0.35f * b.Diameter;
-            var level = -r + 2 * r * charge;
-            b.Surface.gameObject.SetActive(charging && charge > 0 && charge < 1);
-            b.Surface.rectTransform.sizeDelta = new Vector2(2 * Mathf.Sqrt(Mathf.Max(0, r * r - level * level)), 4);
-            b.Surface.rectTransform.anchoredPosition = new Vector2(0, level);
-            // The kit's round for this state (B11 mapping), Simple, never sliced.
-            var sprite = Ui(SkillSprite(look, b.Kind));
-            if (sprite != null)
-            {
-                b.Frame.sprite = sprite;
-                b.Frame.type = Image.Type.Simple;
-                b.Frame.color = Color.white;
-            }
-            if (b.Tag != null) DrawUltimate(b, look, state);
-        }
-
-        /// <summary>
-        /// The kit sprite for a skill button's state (03 Architecture 11.1 D1e): btn_skill at rest and while the Ultimate
-        /// charges, btn_skill_armed when tapped and waiting for a target, btn_skill_cool while the Special cools down,
-        /// and the Ultimate's own gold rounds when it is ready (btn_ult_ready) or armed (btn_ult_armed; UI Kit 93.4).
-        /// </summary>
-        public static string SkillSprite(ButtonLook look, HeroHQ.Rules.Button kind)
-        {
-            switch (look)
-            {
-                case ButtonLook.Armed: return kind == HeroHQ.Rules.Button.Ultimate ? "btn_ult_armed" : "btn_skill_armed";
-                case ButtonLook.Waiting: return "btn_skill_cool";
-                case ButtonLook.Charging: return "btn_skill";   // B4: the live round, gold rising inside
-                case ButtonLook.UltimateReady: return "btn_ult_ready";
-                default: return "btn_skill";   // Ready, Hidden
-            }
+            b.Rays.SetActive(look == ButtonLook.Armed);
+            b.Lift.anchoredPosition = new Vector2(0, look == ButtonLook.Armed ? ArmedLift : 0);
+            b.WaitPill.gameObject.SetActive(pill.Length > 0);
+            SayOnTag(b.WaitPill, b.WaitText, pill);
+            if (b.Tag == null) return;
+            b.Tag.Find("Gold").gameObject.SetActive(!off);
+            b.Tag.Find("Slate").gameObject.SetActive(off);
+            b.TagText.color = off ? InkBone : HeroFigure.Ink;
+            SayOnTag(b.Tag, b.TagText, off ? "ULTIMATE " + state : "ULTIMATE");
         }
 
         /// <summary>The emblem on a skill button: a fist for the Basic, a burst for the Special, a flame for the Ultimate.</summary>
@@ -1557,9 +1365,9 @@ namespace HeroHQ.Screens
         public void ShowBanner(string text)
         {
             Clear(Banner);
-            var box = Panel("Banner box", Banner, HeroFigure.Ink, Rounded);
-            box.type = Image.Type.Sliced;
-            BannerText = Label("Text", box.rectTransform, text, BannerSizes[0], Color.white, TextAnchor.MiddleCenter);
+            var rect = NewRect("Banner box", Banner);
+            Kit("Stroke", rect, "ink_strip", 4, HeroFigure.Ink).rectTransform.offsetMax = new Vector2(BannerTail, 4);
+            BannerText = Label("Text", rect, text, BannerSizes[0], InkBone, TextAnchor.MiddleCenter);
             var taken = figures.Values.Where(f => !f.KnockedOut).SelectMany(f => f.PlateBoxes()).ToList();
             var best = (cover: float.MaxValue, x: 0f, size: 0);
             foreach (var size in BannerSizes)
@@ -1575,17 +1383,16 @@ namespace HeroHQ.Screens
                     }
             }
             BannerText.fontSize = best.size;
-            var rect = box.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
             rect.sizeDelta = new Vector2(BannerText.preferredWidth + 2 * BannerPad, BannerHeight);
             rect.anchoredPosition = new Vector2(best.x, FieldTop - BannerTop - BannerHeight / 2);
-            var floater = box.gameObject.AddComponent<Floater>();
+            var floater = rect.gameObject.AddComponent<Floater>();
             floater.seconds = BannerSeconds;
             floater.fade = false;
         }
 
-        /// <summary>17.17's strip: its top and height on the screen, its reach past the words, how far it may slide, and its text sizes.</summary>
-        public const float BannerTop = 176, BannerHeight = 60, BannerPad = 36, BannerSlide = 200;
+        /// <summary>17.17's strip: its top and height on the screen, its reach past the words, how far it may slide, how far the torn right end of its stroke runs on, and its text sizes.</summary>
+        public const float BannerTop = 176, BannerHeight = 60, BannerPad = 36, BannerSlide = 200, BannerTail = 84;
         static readonly int[] BannerSizes = { 44, 40, 36 };
 
         /// <summary>
@@ -1642,11 +1449,11 @@ namespace HeroHQ.Screens
         /// <summary>How long the bar's entries take to slide to their new places (17.4).</summary>
         public const float BarSlideSeconds = 0.3f;
 
-        /// <summary>B19: the track's height and its reach past the first and last entry.</summary>
-        public const float TrackHeight = 56, TrackPad = 40;
+        /// <summary>The ink stroke behind the bar: its height and its torn ends' reach past the first and last entry.</summary>
+        public const float TrackHeight = 78, TrackPad = 133;
         /// <summary>The track's width under a bar of <paramref name="count"/> entries (none: no track).</summary>
         public static float TrackWidth(int count) => count == 0 ? 0 : NowSize + (count - 1) * (EntrySize + EntryGap) + 2 * TrackPad;
-        /// <summary>The dark track behind the turn bar (B19).</summary>
+        /// <summary>The ink stroke behind the turn bar (B19).</summary>
         public RectTransform BarTrack { get; private set; }
 
         /// <summary>The centre x of entry <paramref name="index"/> in a bar of <paramref name="count"/> entries: NOW larger, the bar centred.</summary>
@@ -1720,86 +1527,76 @@ namespace HeroHQ.Screens
             foreach (var mover in BarRow.GetComponentsInChildren<Mover>()) mover.Advance(BarSlideSeconds);
         }
 
-        /// <summary>B27, B101: how far in the face's mask starts (a share of the entry's size): the middle of the kit frame's
-        /// line, which covers 7.7–13.1 % of the round frame and 3.8–11.5 % of the diamond (measured on the art). A mask's edge
-        /// is always stepped, so it must lie under the line.</summary>
-        public const float FaceInset = 0.104f, DiamondFaceInset = 0.077f;
+        /// <summary>A face in its inked ring: round for yours, a diamond for the rival's (the shape and the colour say the side).</summary>
+        sealed class FaceInRing
+        {
+            public RectTransform Rect;
+            public Image Edge, Face, Ring;
+            public Text Initials;
+        }
+
+        /// <summary>The entry's box is its tap size; the face inside it is this much smaller (112 and 92 px).</summary>
+        const float EntryAir = 28;
+        static readonly Color FaceBack = new Color32(66, 72, 88, 255), RingYours = new Color32(0x4E, 0x82, 0xCD, 0xFF), RingTheirs = new Color32(0xC5, 0x3A, 0x3C, 0xFF);
+
+        // The face is cut to the ring's shape by a mask, whose edge is stepped, so it ends under the ring's line and inside the ink
+        // disc behind it (B101). The ring's picture was drawn round a face of 102 px and is scaled with the size.
+        static FaceInRing Portrait(Transform parent, bool mine, float size, int letters)
+        {
+            var shape = mine ? FaceDisc : Diamond;
+            var rect = NewRect("Portrait", parent);
+            rect.sizeDelta = new Vector2(size, size);
+            var edge = Panel("Edge", rect, HeroFigure.Ink, shape);
+            edge.rectTransform.Inset(mine ? -2 : -8);
+            var inside = Panel("Inside", rect, FaceBack, shape);
+            inside.rectTransform.Inset(mine ? 3 : -2);
+            inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            var face = Panel("Face picture", inside.rectTransform, Color.white);
+            var initials = Label("Initials", inside.rectTransform, "", letters, Color.white, TextAnchor.MiddleCenter);
+            var ring = Inked("Ring", rect, mine ? "ink_ring" : "ink_ring_diamond", size / 102) ?? Panel("Ring", rect, Color.white, SoftRing(0.05f, 0));
+            ring.color = mine ? RingYours : RingTheirs;
+            return new FaceInRing { Rect = rect, Edge = edge, Face = face, Ring = ring, Initials = initials };
+        }
+
+        // The small face of a hero: the inked one where there is one, else the portrait's square crop.
+        Sprite SmallFace(HeroDef hero) => Ui("ink_face_" + hero.Id) ?? FaceOf(hero, HeroFace.Shape.Square);
 
         BarEntry Entry(PredictedTurn turn, bool now, float size, float x)
         {
             var who = turn.Who;
             var mine = who.Side == Side.Player;
 
-            // D1e: the kit's frame on top, round for yours, a diamond for the rival's; without the kit, the side's box.
-            var kitFrame = Ui(mine ? "frame_round" : "frame_diamond");
-            var frame = Panel(who.Hero.Name, BarRow, kitFrame != null ? Color.clear : mine ? Blue : Red);
-            var rect = frame.rectTransform;
+            var touch = Panel(who.Hero.Name, BarRow, Color.clear);
+            var rect = touch.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(size, size);
             rect.anchoredPosition = new Vector2(x, 0);
             // A hold on an entry opens that hero's card (17.4); a plain tap on it does nothing, so there is no Button.
-            frame.raycastTarget = true;
-            var lit = frame.gameObject.AddComponent<Outline>();   // a thick white edge round the frame while lit
+            touch.raycastTarget = true;
+            var hold = touch.gameObject.AddComponent<Hold>();
+            hold.Started = () => HeroHeld?.Invoke(who, true);
+            hold.Ended = () => HoldEnded?.Invoke();
+
+            var portrait = Portrait(rect, mine, size - EntryAir, now ? 56 : 48);
+            portrait.Face.sprite = SmallFace(who.Hero);
+            var drawn = portrait.Face.sprite != null;
+            portrait.Face.enabled = drawn;
+            portrait.Initials.text = Initials(who.Hero.Name);
+            portrait.Initials.gameObject.SetActive(!drawn);
+            var lit = portrait.Edge.gameObject.AddComponent<Outline>();   // a thick white edge round the ring while lit
             lit.effectColor = Color.white;
             lit.effectDistance = new Vector2(8, -8);
             lit.enabled = false;
-            var hold = frame.gameObject.AddComponent<Hold>();
-            hold.Started = () => HeroHeld?.Invoke(who, true);
-            hold.Ended = () => HoldEnded?.Invoke();
-            var insideImage = Panel("Inside", rect, Body);
-            var inside = insideImage.rectTransform;
-            inside.Inset(kitFrame != null ? size * (mine ? FaceInset : DiamondFaceInset) : 6);
-            // B10 / B19: in the kit's frames the inside (and the face) is cut to the frame's shape, a diamond for the
-            // rival's and a circle for yours, so no square corner shows outside the ring.
-            var shaped = kitFrame != null;
-            if (shaped)
-            {
-                insideImage.sprite = mine ? FaceDisc : Diamond;
-                inside.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            }
-
-            // A hero with drawn art shows a face crop over the whole square instead of the letters (the NOW tag and the
-            // badge are drawn on top of it); every other hero keeps the two letters.
-            var faceSprite = FaceOf(who.Hero, HeroFace.Shape.Square);
-            Image face = null;
-            if (faceSprite != null)
-            {
-                if (!shaped) inside.gameObject.AddComponent<RectMask2D>(); // the inset rule (D1c); the shaped Mask clips it
-                face = Panel("Face picture", inside, Color.white, faceSprite);
-            }
-            var initials = Label("Initials", inside, Initials(who.Hero.Name),
-                                 now ? 56 : 48, Color.white, TextAnchor.MiddleCenter);
-            initials.gameObject.SetActive(face == null);
-            if (now)
-            {
-                initials.rectTransform.Band(0, 90, left: 0, right: 0);
-            }
-
-            // The side's badge in the top-left corner: a circle for yours, a square turned 45 degrees for the rival.
-            // B19: in the kit the frame's shape and colour say the side (blue ring yours, red diamond the rival's), as
-            // the HUD B still; the corner badge stays only on the plain boxes without the kit.
-            if (kitFrame != null)
-            {
-                var over = Panel("Kit frame", rect, mine ? Blue : Red, kitFrame);
-                over.preserveAspect = true;
-            }
-            else SideBadge(inside, mine, 24, new Vector2(18, -18));
             var nowParts = new List<GameObject>();
             if (now)
             {
-                // B9: NOW on the entry's bottom edge, over the frame (D1e had put it inside the inset, where the mask cut it).
-                var tag = Label("NOW", rect, "NOW", 32, Gold, TextAnchor.MiddleCenter);
-                tag.rectTransform.Band(size - 40, size, left: 16, right: 16);
-                if (Ui("tag_now") != null)   // the kit's NOW tag behind the word
-                {
-                    var back = Kit("NOW tag", rect, "tag_now", 0, Color.clear);
-                    back.rectTransform.Band(size - 40, size, left: 16, right: 16);
-                    tag.transform.SetAsLastSibling();
-                    tag.color = Color.white;
-                    nowParts.Add(back.gameObject);
-                }
-                nowParts.Add(tag.gameObject);
-                tag.gameObject.AddComponent<Outline>().effectColor = Color.black;   // readable over the picture
+                // B9: NOW over the ring's foot, outside the face's mask.
+                var back = NewRect("NOW tag", rect);
+                back.sizeDelta = new Vector2(112, 37);
+                back.anchoredPosition = new Vector2(0, -55.5f);
+                Kit("Stroke", back, "ink_tag_now", 8, HeroFigure.ChargeGold);
+                var tag = Label("NOW", back, "NOW", 34, HeroFigure.Ink, TextAnchor.MiddleCenter);
+                nowParts.Add(back.gameObject);
                 NowTag = tag;
             }
 
@@ -1808,12 +1605,12 @@ namespace HeroHQ.Screens
             strike.rectTransform.sizeDelta = new Vector2(size * 1.3f, 6);
             strike.rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
             strike.gameObject.SetActive(turn.Skipped);
-            if (turn.Skipped) frame.gameObject.AddComponent<CanvasGroup>().alpha = 0.4f;
+            if (turn.Skipped) touch.gameObject.AddComponent<CanvasGroup>().alpha = 0.4f;
 
             return new BarEntry
             {
                 Who = who, Skipped = turn.Skipped, Now = now, Diamond = !mine, Dimmed = turn.Skipped,
-                Rect = rect, Initials = initials, Face = face, Strike = strike.gameObject, LitOutline = lit, Hold = hold,
+                Rect = rect, Initials = portrait.Initials, Face = drawn ? portrait.Face : null, Strike = strike.gameObject, LitOutline = lit, Hold = hold,
                 NowParts = nowParts.ToArray(),
             };
         }
@@ -2099,6 +1896,18 @@ namespace HeroHQ.Screens
                 image.type = sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
                 image.rectTransform.Inset(-pad);
             }
+            return image;
+        }
+
+        /// <summary>An inked piece in the middle of its parent at its drawn size times <paramref name="grow"/> (its files are 1.5 times
+        /// their size on the 1080 px high screen); null without the kit.</summary>
+        internal static Image Inked(string name, Transform parent, string piece, float grow = 1)
+        {
+            var sprite = Ui(piece);
+            if (sprite == null) return null;
+            var image = Panel(name, parent, Color.white, sprite);
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            image.rectTransform.sizeDelta = sprite.rect.size / 1.5f * grow;
             return image;
         }
 

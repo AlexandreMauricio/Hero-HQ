@@ -10,7 +10,7 @@ namespace HeroHQ.Tests
 {
     // Look pass D1d (03 Architecture 11.1; Hero HQ — UI Kit v2): every row of the art source's kit_manifest.md is in its
     // folder with its 9-slice border, PPU 200 and import settings; nothing the manifest lacks; none of the 12 old kit
-    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (125).
+    // pieces a frames piece replaces; the builder's list holds exactly the manifest's count (111).
     public class KitArtTests
     {
         const string Manifest = "../HeroHQ-ArtSource/ui/kit_manifest.md";
@@ -40,12 +40,12 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheManifest_Has125Rows()
+        public void TheManifest_Has111Rows()
         {
             var rows = Rows();
-            Assert.AreEqual(58, rows.Count(r => r.Folder.EndsWith("Frames")));   // + the team-select fixes four (make_ts_fixes.py) + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py) + card 95's four, less btn_skill_ready (make_ult_button.py) + card 99's four slider pieces (make_sound_panel.py)
+            Assert.AreEqual(45, rows.Count(r => r.Folder.EndsWith("Frames")));   // + the team-select fixes four (make_ts_fixes.py) + B4's five (make_hud_b4_kit.py) + v3's eleven (make_v3_kit.py) + card 95's four, less btn_skill_ready (make_ult_button.py) + card 99's four slider pieces (make_sound_panel.py), less the thirteen the ink look replaced (card 119)
             Assert.AreEqual(23, rows.Count(r => r.Folder.EndsWith("Kit")));   // + B22's two discs + card 76's graded backing and ring
-            Assert.AreEqual(44, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols + card 76's three rewards + card 95's navy flame
+            Assert.AreEqual(43, rows.Count(r => r.Folder.EndsWith("Icons")));   // + B22's eleven white symbols + card 76's three rewards + card 95's navy flame, less that flame (card 119)
         }
 
         [Test]
@@ -82,31 +82,46 @@ namespace HeroHQ.Tests
         }
 
         [Test]
-        public void TheBuildersList_HoldsExactly125_FramesFirst()
+        public void TheBuildersList_HoldsExactly111_FramesFirst()
         {
-            var art = BattleSceneBuilder.UiArt();
-            Assert.AreEqual(125, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four + card 76's five + card 95's four more + card 99's four)");
-            Assert.AreEqual(125, art.Select(s => s.name).Distinct().Count());
-            Assert.AreEqual("btn_main", art.Take(58).Single(s => s.name == "btn_main").name);
+            var art = BattleSceneBuilder.UiArt().Where(s => !s.name.StartsWith("ink_")).ToArray();
+            Assert.AreEqual(111, art.Length, "the manifest's rows (72 + the team-select square's 5 + B11's sym_damage + B14's cover_shield + B4's five + v3's eleven + B22's thirteen + the team-select fixes four + card 76's five + card 95's four more + card 99's four, less card 119's fourteen)");
+            Assert.AreEqual(111, art.Select(s => s.name).Distinct().Count());
+            Assert.AreEqual("btn_main", art.Take(45).Single(s => s.name == "btn_main").name);
         }
 
-        // D1e (03 Architecture 11.1): each skill-button state shows its kit sprite, and every sprite it names is in the kit.
-        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Ready, HeroHQ.Rules.Button.Basic, "btn_skill")]
-        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Charging, HeroHQ.Rules.Button.Ultimate, "btn_skill")]   // B4: the live round
-        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Armed, HeroHQ.Rules.Button.Special, "btn_skill_armed")]
-        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Waiting, HeroHQ.Rules.Button.Special, "btn_skill_cool")]
-        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.UltimateReady, HeroHQ.Rules.Button.Ultimate, "btn_ult_ready")]
-        [TestCase(HeroHQ.Screens.BattleView.ButtonLook.Armed, HeroHQ.Rules.Button.Ultimate, "btn_ult_armed")]
-        public void EachSkillState_ShowsItsKitSprite(HeroHQ.Screens.BattleView.ButtonLook look, HeroHQ.Rules.Button kind, string sprite)
+        // Card 119 (01 Vision *Ink look*): the inked battle pieces, saved by the art source's ink_look_v2/export_game.py.
+        [Test]
+        public void TheInkPieces_ImportAt150PxPerUnit_AndEachHasItsOwnName()
         {
-            Assert.AreEqual(sprite, HeroHQ.Screens.BattleView.SkillSprite(look, kind));
+            var paths = Directory.GetFiles("Assets/Art/UI/Ink", "*.png");
+            Assert.IsNotEmpty(paths);
+            foreach (var path in paths)
+            {
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                StringAssert.StartsWith("ink_", Path.GetFileName(path));
+                Assert.AreEqual(150, importer.spritePixelsPerUnit, path + ": files are 1.5 times their size on screen");
+                Assert.IsFalse(importer.mipmapEnabled, path);
+                Assert.AreEqual(path.Contains("ink_band") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, importer.wrapModeU, path);
+                Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapModeV, path);
+                Assert.IsTrue(importer.GetPlatformTextureSettings("Android").overridden, path);
+            }
             var names = BattleSceneBuilder.UiArt().Select(x => x.name).ToList();
-            CollectionAssert.Contains(names, sprite);
-            CollectionAssert.Contains(names, HeroHQ.Screens.BattleView.EmblemFor(kind));
+            CollectionAssert.AllItemsAreUnique(names);
+            foreach (HeroHQ.Rules.Button kind in System.Enum.GetValues(typeof(HeroHQ.Rules.Button)))
+                CollectionAssert.Contains(names, "ink_" + HeroHQ.Screens.BattleView.EmblemFor(kind));
+        }
+
+        // Every effect in the game has its inked badge symbol.
+        [Test]
+        public void EveryEffect_HasItsInkSymbol()
+        {
+            foreach (var path in Directory.GetFiles("Assets/Art/UI/Icons", "fx_*_w.png"))
+                Assert.IsTrue(File.Exists($"Assets/Art/UI/Ink/ink_{Path.GetFileName(path).Replace("_w.png", ".png")}"), path);
         }
 
         [Test]
-        public void TheBattleButtons_WearTheStateSprite_WhenTheKitIsLoaded()
+        public void TheBattleButtons_WearTheInkEmblems_WhenTheKitIsLoaded()
         {
             HeroHQ.Screens.BattleView.SetUiArt(BattleSceneBuilder.UiArt());
             var root = new GameObject("Kit battle test");
@@ -115,9 +130,8 @@ namespace HeroHQ.Tests
                 var view = new HeroHQ.Screens.BattleView();
                 view.Build(root.transform);
                 var ultimate = view.Buttons[2];
-                Assert.AreEqual("btn_skill", ultimate.Frame.sprite.name, "hidden / rest");
-                Assert.AreEqual("emblem_flame", ultimate.Emblem.sprite.name);
-                Assert.AreEqual("emblem_fist", view.Buttons[0].Emblem.sprite.name);
+                Assert.AreEqual("ink_emblem_flame", ultimate.Emblem.sprite.name);
+                Assert.AreEqual("ink_emblem_fist", view.Buttons[0].Emblem.sprite.name);
             }
             finally
             {
