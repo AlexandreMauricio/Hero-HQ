@@ -240,7 +240,7 @@ namespace HeroHQ.Screens
         static string AOrAn(string word) => ("AEIOU".IndexOf(char.ToUpperInvariant(word[0])) >= 0 ? "an " : "a ") + word;
 
         /// <summary>The effect's name in words; a Barrier also says its size (a piece's percent is % of the holder's max Health).</summary>
-        static string EffectName(PieceDef piece) =>
+        public static string EffectName(PieceDef piece) =>
             piece.Effect == "barrier" ? $"Barrier ({Num(piece.Percent)} % of max Health)" : Words(piece.Effect);
 
         /// <summary>A data name in words: "offense_up" is "Offense Up" (the same as the fight log's). The effect chips use it too.</summary>

@@ -60,7 +60,7 @@ namespace HeroHQ.Screens
             var gets = bonuses.Where(b => b.FromLeader).Select(b => b.Hero.Id).ToList();
             rows.Add(new SynergyRow
             {
-                Title = $"Leader · {leader.Name}",
+                Title = $"Leader · {leader.ShortName}",
                 Words = TeamSelectView.LeaderPanelSentence(leader),   // the leader panel's sentence (the passed stills: one wording, the short one)
                 State = gets.Count > 0 ? SynergyState.Active : SynergyState.Inactive,
                 Heroes = placed.Where(h => h.Id == leader.Id || gets.Contains(h.Id)).Select(h => h.Id).ToList(),
@@ -73,13 +73,24 @@ namespace HeroHQ.Screens
                 foreach (var trigger in b.Triggers.Where(t => t.Source == BonusSource.Passive && t.Named != null))
                     rows.Add(new SynergyRow
                     {
-                        Title = b.Hero.Name,
-                        Words = SkillText.LineText(trigger, b.Hero.Name),
+                        Title = b.Hero.ShortName,
+                        Words = Starting(trigger, b.Hero),
                         State = SynergyState.None,
                         Heroes = placed.Where(h => h.Id == b.Hero.Id || h.Id == trigger.Named.Id).Select(h => h.Id).ToList(),
                     });
             }
             return rows;
+        }
+
+        // The same effect on the hero and the named ally as the fight starts (Ibis's Ward), in two short lines (PROPOSAL, card
+        // 137): "2-turn Ward on Ibis and Hori at the start". Anything else in the character sheet's words.
+        static string Starting(TriggerLine line, HeroDef hero)
+        {
+            var pieces = line.Trigger.Pieces;
+            var first = pieces[0];
+            return line.When == "fight_start" && pieces.Count == 2 && pieces.All(p => p.Do == "effect" && p.Effect == first.Effect && p.Turns == first.Turns)
+                ? $"{first.Turns}-turn {SkillText.EffectName(first)} on {hero.ShortName} and {line.Named.ShortName} at the start"
+                : SkillText.LineText(line, hero.Name);
         }
 
         // A counted passive: "Greek · Skipjack", "Dodge Chance +10 % for 2 other Greek allies" (ON) or
@@ -92,7 +103,7 @@ namespace HeroHQ.Screens
             if (condition == null)
                 return new SynergyRow
                 {
-                    Title = hero.Name, Words = $"{stat} +{written} %", State = SynergyState.Active, Heroes = new[] { hero.Id },
+                    Title = hero.ShortName, Words = $"{stat} +{written} %", State = SynergyState.Active, Heroes = new[] { hero.Id },
                 };
 
             var tag = condition.Trait ?? condition.Class;
@@ -107,7 +118,7 @@ namespace HeroHQ.Screens
             return new SynergyRow
             {
                 Tag = tag,
-                Title = $"{tagName} · {hero.Name}",
+                Title = $"{tagName} · {hero.ShortName}",
                 Words = words,
                 State = line.On ? SynergyState.Active : SynergyState.Inactive,
                 Heroes = placed.Where(h => h.Id == hero.Id || Bonuses.Has(h, condition.Trait, condition.Class)).Select(h => h.Id).ToList(),

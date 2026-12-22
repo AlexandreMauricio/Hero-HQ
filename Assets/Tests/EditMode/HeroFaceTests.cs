@@ -56,7 +56,7 @@ namespace HeroHQ.Tests
                 Assert.LessOrEqual(HeroFace.PictureHeight, picture.rect.height, picture.name);
             }
             var whole = new RectInt(0, 0, HeroFace.PictureWidth, HeroFace.PictureHeight);
-            foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Roster })
+            foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Card })
             {
                 var box = HeroFace.Boxes.Of(shape);
                 Assert.IsTrue(whole.Contains(box.min) && box.xMax <= whole.xMax && box.yMax <= whole.yMax, $"{shape} inside the picture");
@@ -71,7 +71,7 @@ namespace HeroHQ.Tests
             foreach (var hero in Real().Heroes.Values)
             {
                 var picture = screen.portraitArt.Single(p => p.name == hero.Id);
-                foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Roster })
+                foreach (var shape in new[] { HeroFace.Shape.Square, HeroFace.Shape.Card })
                 {
                     var face = screen.FaceOf(hero, shape);
                     Assert.IsNotNull(face, $"{hero.Id} {shape}");

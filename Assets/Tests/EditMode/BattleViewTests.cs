@@ -849,19 +849,6 @@ namespace HeroHQ.Tests
             finally { BattleView.SetUiArt(null); }
         }
 
-        // Card 119: only the fight has the ink look, so team select keeps the kit's gear.
-        [Test]
-        public void TheGear_IsInkInAFight_AndTheKitsOnTeamSelect() => WithKit(() =>
-        {
-            var gear = view.Settings.Gear;
-            foreach (var inFight in new[] { false, true })
-            {
-                view.Settings.ShowGearLook(inFight);
-                Assert.AreEqual(inFight, gear.Find("Ink look").gameObject.activeSelf);
-                Assert.AreEqual(!inFight, gear.Find("Kit look").gameObject.activeSelf);
-            }
-        });
-
         [Test]
         public void B8_TheKitHitChip_HasWhiteWords_AtLeast4Point5To1OnItsNavyFace() => WithKit(() =>
         {
@@ -1195,35 +1182,6 @@ namespace HeroHQ.Tests
             Assert.AreEqual(60, box.height, 0.01f);
             Assert.LessOrEqual(Mathf.Abs(box.center.x), BattleView.BannerSlide + 0.01f);
             CollectionAssert.Contains(new[] { 44, 40, 36 }, view.BannerText.fontSize);
-        }
-
-        // B101: a Mask shows every pixel its picture touches at all, so each face's mask, even its faintest pixel, must end
-        // under the frame's solid line: inside its outer edge, outside its inner one. Measured on the real frame pictures.
-        [TestCase("frame_round")]
-        [TestCase("ring_graded")]
-        public void AFacesMask_EndsUnderItsFramesLine_AllTheWayRound(string frame)
-        {
-            var art = new Texture2D(2, 2);
-            art.LoadImage(System.IO.File.ReadAllBytes($"{Application.dataPath}/Art/UI/Kit/{frame}.png"));
-            var mask = BattleView.FaceDisc.texture;
-            // Each place's inset from the frame picture's edge, as a share of that picture's width.
-            float ringGrow = 156f / 144f, grown = (ringGrow - 1) / 2;
-            var insets = frame == "ring_graded" ? new[] { ("team select", TeamSelectView.RingRim / TeamSelectView.Ring) } : new[]
-            {
-                ("team select, held", (TeamSelectView.RingRim + TeamSelectView.HeldRingGrow) / (TeamSelectView.Ring + 2 * TeamSelectView.HeldRingGrow)),
-                ("result", (9f / 150f + grown) / ringGrow),
-            };
-            float Along(Texture2D t, Vector2 dir, float r) => t.GetPixelBilinear(0.5f + dir.x * r, 0.5f + dir.y * r).a;
-            foreach (var (place, inset) in insets)
-                for (var degrees = 0; degrees < 360; degrees += 5)
-                {
-                    var dir = new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
-                    var edge = 0f;   // how far out the mask still shows anything
-                    for (var r = 0f; r < 0.5f; r += 0.001f)
-                        if (Mathf.Max(Mathf.Abs(dir.x), Mathf.Abs(dir.y)) * r < 0.5f && Along(mask, dir, r) > 0.001f) edge = r;
-                    Assert.Greater(Along(art, dir, edge * (1 - 2 * inset)), 0.9f, $"{place}, {degrees} degrees: the mask's edge shows");
-                }
-            UnityEngine.Object.DestroyImmediate(art);
         }
 
         // B102: the floor discs fade out inside their picture, so no side is cut flat.

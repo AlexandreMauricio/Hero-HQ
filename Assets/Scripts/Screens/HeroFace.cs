@@ -11,21 +11,21 @@ namespace HeroHQ.Screens
     /// </summary>
     public static class HeroFace
     {
-        /// <summary>The two shapes: <see cref="Square"/> for the bar, the corner and the roster ring, <see cref="Roster"/> for the roster cards and team select squares (B66).</summary>
-        public enum Shape { Square, Roster }
+        /// <summary>The two shapes: <see cref="Square"/> for the bar, the corner and the roster ring, <see cref="Card"/> for a hero's card on team select's squares and under the finger.</summary>
+        public enum Shape { Square, Card }
 
         /// <summary>A hero's two crop boxes, in pixels of the picture, counted from its top-left corner.</summary>
         public readonly struct CropBoxes
         {
-            public CropBoxes(RectInt square, RectInt roster)
+            public CropBoxes(RectInt square, RectInt card)
             {
-                Roster = roster;
+                Card = card;
                 Square = square;
             }
 
             public RectInt Square { get; }
-            public RectInt Roster { get; }
-            public RectInt Of(Shape shape) => shape == Shape.Square ? Square : Roster;
+            public RectInt Card { get; }
+            public RectInt Of(Shape shape) => shape == Shape.Square ? Square : Card;
         }
 
         /// <summary>The size of every portrait, from its file's top-left corner (D1c); the boxes below were measured on it (tested).</summary>
@@ -35,9 +35,9 @@ namespace HeroHQ.Screens
         /// The crop boxes, the same for all eight portraits: every portrait has its eyes at (320, 300) (the art source's
         /// <c>portrait_report.txt</c>). <b>Square</b> is the face box of <c>make_portrait.py</c> (120, 100)–(520, 500), the
         /// crop sheet's 160 and 120 squares.
-        /// <b>Roster</b> is the crop sheet's 144 x 176 card: the whole width, 782 tall.
+        /// <b>Card</b> has the shape of team select's 158 x 256 card, the head in its upper part.
         /// </summary>
-        public static readonly CropBoxes Boxes = new CropBoxes(new RectInt(120, 100, 400, 400), new RectInt(0, 0, 640, 782));
+        public static readonly CropBoxes Boxes = new CropBoxes(new RectInt(120, 100, 400, 400), new RectInt(112, 47, 416, 674));
 
         static readonly Dictionary<(Sprite, Shape), Sprite> cache = new Dictionary<(Sprite, Shape), Sprite>();
 

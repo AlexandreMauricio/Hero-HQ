@@ -200,6 +200,10 @@ namespace HeroHQ.Screens
             return Put(hero, square);
         }
 
+        /// <summary>Whether a drop of <paramref name="hero"/> on <paramref name="square"/> would change the team: not their own square, never a sixth hero.</summary>
+        public bool MayDrop(string hero, string square) =>
+            SquareOf(hero) != square && (HeroAt(square) != null || IsPlaced(hero) || Count < TeamSize);
+
         /// <summary>The small x on a placed hero: back to the roster.</summary>
         public bool Remove(string square)
         {
@@ -215,12 +219,9 @@ namespace HeroHQ.Screens
         /// </summary>
         bool Put(string hero, string square)
         {
+            if (!MayDrop(hero, square)) return false;
             var from = SquareOf(hero);
-            if (from == square) return false;
-
             var there = HeroAt(square);
-            if (there == null && from == null && placed.Count >= TeamSize) return false;   // never a sixth hero
-
             if (from != null) placed.Remove(from);
             if (there != null)
             {

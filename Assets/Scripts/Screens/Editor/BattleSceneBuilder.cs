@@ -107,8 +107,8 @@ namespace HeroHQ.Screens.Editor
         // The portraits (D1c), loaded the same way: the scene refers to them so a build carries them.
         public static Sprite[] PortraitArt() => SpritesIn(PortraitArtFolder);
 
-        /// <summary>UI kit v2 (D1d): the kit's folders, frames first (a frames piece wins over a kit piece of the same name); Ink holds the inked battle pieces (card 119).</summary>
-        public static readonly string[] UiArtFolders = { "Assets/Art/UI/Frames", "Assets/Art/UI/Kit", "Assets/Art/UI/Icons", "Assets/Art/UI/Ink" };
+        /// <summary>The inked pieces, and the one piece of the old steel kit still in use (card 137).</summary>
+        public static readonly string[] UiArtFolders = { "Assets/Art/UI/Frames", "Assets/Art/UI/Ink" };
         public static Sprite[] UiArt() => UiArtFolders.SelectMany(SpritesIn).ToArray();
 
         static Sprite[] SpritesIn(string folder)

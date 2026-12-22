@@ -177,7 +177,7 @@ namespace HeroHQ.Screens
             if (sound != null) BuildSound();
             View.UltimateFills = () => SoundEffects?.Play(SoundData.UltimateFills);
 
-            TeamSelect = new TeamSelectView { FaceFor = FaceOf };
+            TeamSelect = new TeamSelectView { FaceFor = FaceOf, FigureFor = id => FigureLook(id)?.Sprite };
             TeamSelect.Build(View.SafeArea, View.Card.Root.transform);
             TeamSelect.StartTapped = StartFight;
             TeamSelect.HeroHeld = HoldTeamHero;
@@ -322,7 +322,6 @@ namespace HeroHQ.Screens
                 TeamSelect.Hide();
                 PlayMusic(SoundData.BattleMusic, "music_change_fade");
                 View.BottomBand.gameObject.SetActive(true);
-                View.Settings.ShowGearLook(inFight: true);
 
                 var enemies = CrewFor(Data, seed);
                 Debug.Log($"Battle: {Describe(players)} against {enemies.Id}, seed {seed}");
@@ -430,7 +429,6 @@ namespace HeroHQ.Screens
             View.ShowActing(null);
             TeamSelect.Show(Picker, Data);
             View.BottomBand.gameObject.SetActive(false);   // B40: the fight's rail is not drawn under team select's hint band
-            View.Settings.ShowGearLook(inFight: false);
             View.ShowBackground(Background(TeamBackground));
         }
 

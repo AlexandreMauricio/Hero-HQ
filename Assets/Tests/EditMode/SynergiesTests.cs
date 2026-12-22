@@ -51,7 +51,7 @@ namespace HeroHQ.Tests
                         // The leader's row lights the leader too, so ask the list itself whether they get anything.
                         var led = rows.Any(r => r.Title.StartsWith("Leader ·") && r.Heroes.Contains(b.Hero.Id))
                                   && (b.Lines.Any(l => l.On && l.Source == BonusSource.Leader) || b.Triggers.Any(t => t.Source == BonusSource.Leader));
-                        var own = rows.Count(r => !r.Title.StartsWith("Leader ·") && (r.Title == b.Hero.Name || r.Title.EndsWith("· " + b.Hero.Name)));
+                        var own = rows.Count(r => !r.Title.StartsWith("Leader ·") && (r.Title == b.Hero.ShortName || r.Title.EndsWith("· " + b.Hero.ShortName)));
                         Assert.AreEqual((led ? 1 : 0) + own, b.Badge, $"{team.Id} led by {leader}: {b.Hero.Id}");
                     }
                 }
@@ -96,7 +96,7 @@ namespace HeroHQ.Tests
             Assert.AreEqual("Crit Chance +5 % for 1 other Outlaw ally", rows[3].Words);
             CollectionAssert.AreEqual(new[] { "strix", "kal" }, rows[3].Heroes);
 
-            Assert.AreEqual("Tech · Kal & Talos", rows[4].Title);
+            Assert.AreEqual("Tech · Kal", rows[4].Title);
             Assert.AreEqual(SynergyState.Inactive, rows[4].State);
             Assert.AreEqual("Damage +20 % per Tech ally · none yet", rows[4].Words);
             CollectionAssert.AreEqual(new[] { "kal" }, rows[4].Heroes, "nobody else counts yet");
