@@ -452,6 +452,26 @@ namespace HeroHQ.Tests
             Assert.IsFalse(Part(rival, "Hurt mark").gameObject.activeSelf);
         }
 
+        [Test]
+        public void B132_ALivingHero_AlwaysShowsFivePixelsOfHealth_BeforeTheMark_AndAKnockedOutOneNone(
+            [Values(1, 30, 90, 120, 240)] int health, [Values(0, 1, 30, 900)] int barrier)
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var (hero, point) in new[] { (fight.Players[0], 0f), (fight.Enemies[0], 5f) })
+            {
+                var figure = view.Figures[hero];
+                figure.ShowHealth(health, 3000, barrier);
+                float bar = InField(figure.HealthRow).x + point, ends = InField(figure.HealthRow).x + Fill(figure, "Health") * 96;
+                var ink = InField(Part(figure, "Hurt mark ink"));
+                Assert.GreaterOrEqual(Mathf.Min(ends, ink.xMin) - bar, 5 - 1e-2f, $"{hero.Side}: Health colour left of the mark's ink");
+                if (barrier > 0) Assert.LessOrEqual(ends, ink.center.x, $"{hero.Side}: the mark ends the Barrier");
+                else Assert.AreEqual(ends, ink.center.x, 1e-2, $"{hero.Side}: the mark is where the colour ends");
+                figure.ShowHealth(0, 3000, 0);
+                Assert.AreEqual(0, Fill(figure, "Health"), $"{hero.Side}: empty only when knocked out");
+            }
+        }
+
         static RectTransform Part(HeroFigure figure, string part) => (RectTransform)figure.Plate.transform.Find(part);
 
         [Test]

@@ -32,6 +32,8 @@ namespace HeroHQ.Screens
         /// <summary>The Health bar's four parts, and the bone mark where Health ends, on a wider ink one.</summary>
         public const int HealthParts = 4;
         public const float HurtMark = 3, HurtMarkInk = 6;
+        /// <summary>A living hero's bar always shows this much Health colour before the mark's ink (B132).</summary>
+        public const float LeastHealth = 5;
         /// <summary>The rival's bars end in points; the fills run between them, so they show the true share.</summary>
         public const float HealthPoint = 5, ChargePoint = 8;
         /// <summary>The "+N" on the third icon: white, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
@@ -511,7 +513,8 @@ namespace HeroHQ.Screens
 
         /// <summary>
         /// The Health bar: a Barrier is a light-blue stretch right after the Health. When Health and Barrier together are more
-        /// than max Health, the bar stands for both, so the stretch always shows. A bone mark stands where they end.
+        /// than max Health, the bar stands for both, so the stretch always shows. A bone mark stands where they end. However
+        /// little Health is left, <see cref="LeastHealth"/> of its colour shows until the hero is knocked out.
         /// </summary>
         public void ShowHealth(int health, int maxHealth, int barrier)
         {
@@ -520,6 +523,12 @@ namespace HeroHQ.Screens
             HealthShown = whole > 0 ? health / whole : 0;
             BarrierShown = whole > 0 ? (health + barrier) / whole : 0;
             float healthEnd = End(HealthPoint, HealthShown), end = End(HealthPoint, BarrierShown);
+            if (health > 0)
+            {
+                var least = ((Who.Side == Side.Player ? 0 : HealthPoint) + LeastHealth) / PlateWidth;
+                end = Mathf.Max(end, least + HurtMarkInk / 2 / PlateWidth);
+                healthEnd = barrier > 0 ? Mathf.Max(healthEnd, least) : end;
+            }
             healthFill.fillAmount = healthEnd;
             ShowPart(barrierFill, healthEnd, end);
             var hurt = end > 0 && end < 1 ? 0.5f / PlateWidth : 0;   // no mark on a full or an empty bar
