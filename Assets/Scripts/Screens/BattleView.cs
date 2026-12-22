@@ -288,15 +288,33 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>
-        /// Figures far to near (higher feet first), the acting hero's figure last (B29 option 2, OWNER 2026-12-10): its body
-        /// stands in front of its neighbours. A drawing away from its square goes by where its feet are, in front of the hero it
-        /// strikes and behind anyone nearer (B125). Plates stay on a layer above every figure, so no Health bar is ever covered.
+        /// Figures far to near (higher feet first), the acting hero in front of its teammates (B29 option 2, OWNER 2026-12-10) but
+        /// behind every nearer hero of the other side its body meets (B127). A drawing away from its square goes by where its feet
+        /// are, in front of the hero it strikes and behind anyone nearer (B125). Plates stay on a layer above every figure, so no
+        /// Health bar is ever covered.
         /// </summary>
         void OrderFigures(Fighter acting)
         {
-            var order = figures.OrderBy(p => p.Key == acting && p.Value.AwayAt == null).ThenByDescending(p => p.Value.AwayAt ?? p.Value.Rest.y)
-                               .ThenBy(p => p.Value.AwayAt != null).ToList();
-            for (int i = 0; i < order.Count; i++) order[i].Value.Root.SetSiblingIndex(i);
+            var order = figures.Values.OrderByDescending(f => f.AwayAt ?? f.Rest.y).ThenBy(f => f.AwayAt != null).ToList();
+            if (acting != null && figures.TryGetValue(acting, out var actor) && actor.AwayAt == null)
+            {
+                var own = order.IndexOf(actor);
+                order.RemoveAt(own);
+                var nearer = order.FindIndex(own, f => f.Who.Side != acting.Side && !f.KnockedOut && BodyRoom(actor, true).Overlaps(BodyRoom(f, false)));
+                order.Insert(nearer < 0 ? order.Count : nearer, actor);
+            }
+            for (int i = 0; i < order.Count; i++) order[i].Root.SetSiblingIndex(i);
+        }
+
+        /// <summary>Half the width of a hero's drawing, arms and coat included, in shares of its height.</summary>
+        const float BodyReach = 0.3f;
+
+        // Where a figure's drawing is on the field; an acting one also needs its lunge toward the middle.
+        static Rect BodyRoom(HeroFigure f, bool lunges)
+        {
+            float half = BodyReach * f.Height, lunge = lunges ? FigureMotion.Tune.LungePixels : 0;
+            var mine = f.Who.Side == Side.Player;
+            return Rect.MinMaxRect(f.Stands.x - half - (mine ? 0 : lunge), f.Stands.y, f.Stands.x + half + (mine ? lunge : 0), f.Stands.y + f.Height);
         }
 
         /// <summary>
@@ -1308,12 +1326,38 @@ namespace HeroHQ.Screens
             var foot = figure.Stands + new Vector2(0, NumberUp * figure.Height - LineMiddle * label.fontSize);
             var taken = figures.Values.Where(f => f != figure && !f.KnockedOut).SelectMany(f => f.PlateBoxes())
                                .Concat(floats.Where(f => f.Key != figure && f.Value.label != null).Select(f => f.Value.box)).ToList();
+            return foot + new Vector2(0, SlideDown(LettersOf(label, foot), taken));
+        }
+
+        // How far a box moves straight down (0 or less) until it is clear of every taken place.
+        static float SlideDown(Rect box, List<Rect> taken)
+        {
+            var from = box.y;
             while (true)   // every slide goes down, so it ends
             {
-                var text = LettersOf(label, foot);
-                var under = taken.FindIndex(text.Overlaps);
-                if (under < 0) return foot;
-                foot.y -= text.yMax - taken[under].yMin + 0.5f;
+                var under = taken.FindIndex(box.Overlaps);
+                if (under < 0) return box.y - from;
+                box.y = taken[under].yMin - box.height - 0.5f;
+            }
+        }
+
+        /// <summary>
+        /// Every hit chip on show stands on its hero's legs, or straight down from there until it is clear of the other heroes' bars
+        /// and icons and of the farther heroes' chips (B128; the damage numbers' rule, 02 GDD 17.17).
+        /// </summary>
+        public void PlaceHitChips()
+        {
+            var chips = new List<Rect>();
+            foreach (var figure in figures.Values.Where(f => f.HitChip.activeSelf).OrderByDescending(f => f.Rest.y))
+            {
+                var taken = figures.Values.Where(f => f != figure && !f.KnockedOut).SelectMany(f => f.PlateBoxes()).Concat(chips).ToList();
+                var chip = (RectTransform)figure.HitChip.transform;
+                var box = new Rect(figure.Stands + figure.HitChipPlace - chip.sizeDelta / 2, chip.sizeDelta);
+                // Taller at its top by the gold frame's reach, which hangs under a bar.
+                var down = SlideDown(new Rect(box.position, box.size + new Vector2(0, HeroFigure.FrameReach)), taken);
+                chip.anchoredPosition = figure.HitChipPlace + new Vector2(0, down);
+                box.y += down;
+                chips.Add(box);
             }
         }
 

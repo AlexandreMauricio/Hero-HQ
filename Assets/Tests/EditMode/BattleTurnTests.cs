@@ -836,8 +836,9 @@ namespace HeroHQ.Tests
             {
                 View.ShowActing(acting);
                 var bodies = View.Figures.Values.OrderBy(f => f.Root.GetSiblingIndex()).ToList();
-                Assert.AreSame(View.Figures[acting], bodies.Last(), "the acting hero last");
-                for (int i = 1; i < bodies.Count - 1; i++)
+                Assert.IsTrue(bodies.SkipWhile(f => f.Who != acting).Skip(1).All(f => f.Who.Side != acting.Side), "no teammate over the acting hero");
+                bodies.Remove(View.Figures[acting]);
+                for (int i = 1; i < bodies.Count; i++)
                     Assert.GreaterOrEqual(bodies[i - 1].Rest.y, bodies[i].Rest.y, "the others far to near");
                 Assert.AreSame(View.Figures[acting].Root.parent, bodies[0].Root.parent);
                 Assert.Greater(View.Figures[acting].PlateRoot.parent.GetSiblingIndex(), View.Figures[acting].Root.parent.GetSiblingIndex(), "plates above figures");

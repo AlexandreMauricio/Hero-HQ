@@ -29,9 +29,9 @@ namespace HeroHQ.Screens
         public const float PlateWidth = 96, PlateHeight = 31, PlateGap = 20, HealthHeight = 20, ChargeTop = 23, ChargeHeight = 7;
         /// <summary>How far the plate's ink edge and the acting hero's gold frame reach past it.</summary>
         public const float EdgeReach = 6.5f, FrameReach = 8;
-        /// <summary>The Health bar's four parts, and the bone mark where Health ends.</summary>
+        /// <summary>The Health bar's four parts, and the bone mark where Health ends, on a wider ink one.</summary>
         public const int HealthParts = 4;
-        public const float HurtMark = 3;
+        public const float HurtMark = 3, HurtMarkInk = 6;
         /// <summary>The rival's bars end in points; the fills run between them, so they show the true share.</summary>
         public const float HealthPoint = 5, ChargePoint = 8;
         /// <summary>The "+N" on the third icon: white, 24 px (OWNER 2026-12-04, Q1). The text floor elsewhere is 32 (17.1).</summary>
@@ -113,7 +113,8 @@ namespace HeroHQ.Screens
                                      Slate = new Color32(0x52, 0x58, 0x66, 0xFF), Bone = new Color32(0xE2, 0xD8, 0xC4, 0xFF), Ink = new Color32(0x18, 0x19, 0x21, 0xFF),
                                      BadgeGood = new Color32(0x18, 0x70, 0x38, 0xFF), BadgeBad = new Color32(0xB0, 0x1C, 0x22, 0xFF), BadgeCover = new Color32(0x34, 0x42, 0x68, 0xFF);
         readonly List<(Image image, Color colour)> painted = new List<(Image, Color)>();   // the figure's pieces, for dimming
-        readonly Image healthFill, barrierFill, hurtMark, chargeFill;
+        readonly Image healthFill;
+        readonly RawImage barrierFill, markInk, hurtMark, chargeFill;
         readonly GameObject frame;
         readonly ArtLook art;
         readonly List<(Image image, Vector2 at)> pictures = new List<(Image, Vector2)>();   // the figure and its lights: every copy of the picture
@@ -211,7 +212,7 @@ namespace HeroHQ.Screens
             var chip = BattleView.Panel("Hit chip", Marks, BattleView.Amber, BattleView.Rounded);
             chip.type = Image.Type.Sliced;
             BattleView.SetKit(chip, "chip_gold_graphite");   // D1e: the kit's gold chip over the aimed enemy (B4 C2: its glass graphite)
-            At(chip.rectTransform, new Vector2(0, LegsShare * Height), new Vector2(HitChipWidth, HitChipHeight), new Vector2(0.5f, 0.5f));
+            At(chip.rectTransform, HitChipPlace, new Vector2(HitChipWidth, HitChipHeight), new Vector2(0.5f, 0.5f));
             // B8: the kit chip has a navy face, so its words are white (the v2 still); the no-kit amber chip keeps navy words.
             var kitChip = BattleView.Ui("chip_gold_graphite") != null;
             HitText = BattleView.Label("Text", chip.rectTransform, "", 32, kitChip ? Color.white : BattleView.Body, TextAnchor.MiddleCenter);
@@ -238,22 +239,26 @@ namespace HeroHQ.Screens
                 Shape("Inside", Ink, 1.5f);
             }
             HealthRow = Shape("Health bar", inkBar != null ? Color.clear : Slate, 0, 0, HealthHeight).rectTransform;   // the ink bar draws its own empty part
-            // One shape under another: the mark shows only where it runs past the colour above it, so it keeps the bar's ends.
-            hurtMark = Fill(Shape("Hurt mark", Color.white, 0, 0, HealthHeight));
-            barrierFill = Fill(Shape("Barrier", BattleView.LightBlue, 0, 0, HealthHeight));
-            healthFill = Fill(Shape("Health", mine ? HealthYours : HealthTheirs, 0, 0, HealthHeight));
+            healthFill = Shape("Health", mine ? HealthYours : HealthTheirs, 0, 0, HealthHeight);
             BattleView.SetKit(healthFill, mine ? "ink_health_you" : "ink_health_them");
-            Fill(healthFill);
+            healthFill.type = Image.Type.Filled;
+            healthFill.fillMethod = Image.FillMethod.Horizontal;
+            var inside = BarShape(mine, HealthHeight, 0.6f);
+            barrierFill = Slice("Barrier", plate, BattleView.LightBlue, inside, 0, HealthHeight);
+            markInk = Slice("Hurt mark ink", plate, Ink, inside, 0, HealthHeight);
+            hurtMark = Slice("Hurt mark", plate, Color.white, inside, 0, HealthHeight);
             for (var i = 1; i < HealthParts; i++)
             {
                 var line = BattleView.Panel("Part line", plate, Ink).rectTransform;
-                line.anchorMin = line.anchorMax = new Vector2(0, 1);
+                line.anchorMin = line.anchorMax = new Vector2((float)i / HealthParts, 1);   // where the ink pictures draw theirs
                 line.sizeDelta = new Vector2(1.6f, HealthHeight);
-                line.anchoredPosition = new Vector2(Along(HealthPoint, (float)i / HealthParts) * PlateWidth, -HealthHeight / 2);
+                line.anchoredPosition = new Vector2(0, -HealthHeight / 2);
             }
-            chargeFill = Fill(Shape("Charge", ChargePale, 0, ChargeTop, ChargeHeight));
+            // The charge line is a row of the whole plate's shape, so its ends follow the frame's slope.
+            var whole = BarShape(mine, PlateHeight, 1.4f);
+            chargeFill = Slice("Charge", plate, ChargePale, whole, ChargeTop, ChargeHeight);
             // B108: a full charge pulses, inside the plate: a pale light over the gold.
-            ReadyGlow = Shape("Ready glow", ReadyPale, 0, ChargeTop, ChargeHeight).gameObject;
+            ReadyGlow = Slice("Ready glow", plate, ReadyPale, whole, ChargeTop, ChargeHeight).gameObject;
             ReadyGlow.AddComponent<Pulse>().Low = 0;
             ReadyGlow.SetActive(false);
             var gold = Shape("Acting frame", Color.white, FrameReach);
@@ -471,16 +476,35 @@ namespace HeroHQ.Screens
         /// <summary>The gold frame round your acting hero's plate (17.17).</summary>
         public GameObject ActingFrame => frame;
 
-        static Image Fill(Image image)
+        // A row of a bar's shape, `top` px down and `height` high, as wide as the plate until ShowPart cuts it.
+        static RawImage Slice(string name, RectTransform plate, Color colour, Sprite shape, float top, float height)
         {
-            image.type = Image.Type.Filled;
-            image.fillMethod = Image.FillMethod.Horizontal;
+            var rect = BattleView.NewRect(name, plate);
+            rect.Band(top, top + height, 0, 0);
+            var image = rect.gameObject.AddComponent<RawImage>();
+            image.texture = shape.texture;
+            image.color = colour;
+            image.raycastTarget = false;
+            var tall = shape.rect.height / BarDetail;
+            image.uvRect = new Rect(0, 1 - (top + height) / tall, 1, height / tall);
             return image;
         }
 
-        // A share of a bar as a share of the plate's width: the rival's bars count between their points.
-        float Along(float point, float share)
+        // Shows the slice from one share of the plate's width to another, keeping the shape's slope or round end there.
+        static void ShowPart(RawImage slice, float from, float to)
         {
+            from = Mathf.Clamp01(from);
+            to = Mathf.Clamp01(to);
+            slice.gameObject.SetActive(to > from);
+            slice.rectTransform.anchorMin = new Vector2(from, 1);
+            slice.rectTransform.anchorMax = new Vector2(to, 1);
+            slice.uvRect = new Rect(from, slice.uvRect.y, to - from, slice.uvRect.height);
+        }
+
+        // A share of a bar as a share of the plate's width: the rival's bars count between their points.
+        float End(float point, float share)
+        {
+            if (share <= 0 || share >= 1) return Mathf.Clamp01(share);
             if (Who.Side == Side.Player) point = 0;
             return (point + (PlateWidth - 2 * point) * share) / PlateWidth;
         }
@@ -495,18 +519,19 @@ namespace HeroHQ.Screens
             float whole = Mathf.Max(maxHealth, health + barrier);
             HealthShown = whole > 0 ? health / whole : 0;
             BarrierShown = whole > 0 ? (health + barrier) / whole : 0;
-            float End(float share) => share <= 0 ? 0 : share >= 1 ? 1 : Along(HealthPoint, share);
-            healthFill.fillAmount = End(HealthShown);
-            barrierFill.gameObject.SetActive(barrier > 0);
-            barrierFill.fillAmount = End(BarrierShown);
-            hurtMark.fillAmount = BarrierShown <= 0 ? 0 : End(BarrierShown) + HurtMark / PlateWidth;
+            float healthEnd = End(HealthPoint, HealthShown), end = End(HealthPoint, BarrierShown);
+            healthFill.fillAmount = healthEnd;
+            ShowPart(barrierFill, healthEnd, end);
+            var hurt = end > 0 && end < 1 ? 0.5f / PlateWidth : 0;   // no mark on a full or an empty bar
+            ShowPart(markInk, end - HurtMarkInk * hurt, end + HurtMarkInk * hurt);
+            ShowPart(hurtMark, end - HurtMark * hurt, end + HurtMark * hurt);
         }
 
         /// <summary>The charge line, 0–100; at 100 gold with a pulsing light (both sides, 17.3.1).</summary>
         public void ShowCharge(double charge)
         {
             ChargeShown = Mathf.Clamp01((float)(charge / 100));
-            chargeFill.fillAmount = ChargeShown <= 0 ? 0 : Along(ChargePoint, ChargeShown);
+            ShowPart(chargeFill, 0, End(ChargePoint, ChargeShown));
             var ready = charge >= 100;
             chargeFill.color = ready ? ChargeGold : ChargePale;
             ReadyGlow.SetActive(ready);
@@ -626,19 +651,20 @@ namespace HeroHQ.Screens
                 yield return new Rect(row + part.anchoredPosition, part.sizeDelta);
         }
 
-        static readonly Dictionary<(bool, float), Sprite> barShapes = new Dictionary<(bool, float), Sprite>();
-        // A white bar as wide as the plate, drawn by code at four times its size: round ends for yours, points for the rival's.
-        static Sprite BarShape(bool mine, float height)
+        const int BarDetail = 4;
+        static readonly Dictionary<(bool, float, float), Sprite> barShapes = new Dictionary<(bool, float, float), Sprite>();
+        // A white bar as wide as the plate, drawn by code at BarDetail times its size: round ends for yours, points for the rival's; `inset` px smaller all round.
+        static Sprite BarShape(bool mine, float height, float inset = 0)
         {
-            if (barShapes.TryGetValue((mine, height), out var made) && made != null) return made;
-            const int k = 4;
+            if (barShapes.TryGetValue((mine, height, inset), out var made) && made != null) return made;
+            const int k = BarDetail;
             float half = height / 2, round = Mathf.Min(half, 7);
-            return barShapes[(mine, height)] = BattleView.DrawnShape(mine ? "Bar, round ends" : "Bar, pointed ends", (int)PlateWidth * k, (int)height * k, (px, py) =>
+            return barShapes[(mine, height, inset)] = BattleView.DrawnShape(mine ? "Bar, round ends" : "Bar, pointed ends", (int)PlateWidth * k, (int)height * k, (px, py) =>
             {
                 float x = PlateWidth / 2 - Mathf.Abs(px / k - PlateWidth / 2), v = Mathf.Abs(py / k - half);   // in from the nearer end; off the middle line
                 var inside = mine ? round - new Vector2(Mathf.Max(round - x, 0), Mathf.Max(v - (half - round), 0)).magnitude
-                                  : Mathf.Min(half - v, (x - v * 0.85f) * 0.762f);
-                return inside * k;
+                                  : Mathf.Min(half - v, (x - 1.2f - v * 0.85f) * 0.762f);   // the ink pictures' slope
+                return (inside - inset) * k;
             });
         }
 
@@ -766,13 +792,15 @@ namespace HeroHQ.Screens
         /// <summary>The middle of the empty strip between the two teams, from its far end to its near one: a dodged anchor drops there.</summary>
         public (Vector2 far, Vector2 near) Gap;
 
+        /// <summary>The thrown anchor, a part of its own over every body; null for a hero who throws none.</summary>
+        public RectTransform Anchor => anchor != null ? anchor.rectTransform : null;
         /// <summary>Where the drawing's feet are while it is away from its square, as a height on the field; null at home. Beside the target it is the target's own.</summary>
         public float? AwayAt { get; private set; }
         /// <summary>The drawing left its square, moved on or came home: the figures' drawing order changes (B125).</summary>
         public System.Action Travelled;
 
-        // The faint copy behind the drawing, the chain and the flying anchor, off until a step asks for them. They lie under the
-        // drawing: a chain comes out from behind the fist.
+        // The faint copy behind the drawing, the chain and the flying anchor, off until a step asks for them. The copy and
+        // the chain lie under the drawing: a chain comes out from behind the fist.
         void BuildMoves(Color tint)
         {
             Image Part(string name, Sprite sprite)
@@ -791,7 +819,11 @@ namespace HeroHQ.Screens
                 sag = chain.gameObject.AddComponent<ChainSag>();
                 anchor = Part("Anchor", head);
                 anchor.rectTransform.pivot = head.pivot / head.rect.size;
-                foreach (var image in new[] { chain, anchor }) image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0);
+                chain.rectTransform.anchorMin = chain.rectTransform.anchorMax = new Vector2(0.5f, 0);
+                // Over every body (BattleView.OrderFigures leaves it last): it bites in front of a target who stands nearer than the thrower.
+                anchor.rectTransform.SetParent(Root.parent, false);
+                anchor.rectTransform.anchorMin = anchor.rectTransform.anchorMax = new Vector2(0.5f, 1);
+                anchor.gameObject.AddComponent<Canvas>();
             }
             Moves = Root.gameObject.AddComponent<FigureMoves>();
             Moves.Setup(this);
@@ -905,7 +937,7 @@ namespace HeroHQ.Screens
             chain.rectTransform.localScale = new Vector3(facing * px, px, 1);
             chain.rectTransform.localRotation = turn;
             sag.Hang(step.Loose * SagShare * chain.rectTransform.sizeDelta.x);
-            anchor.rectTransform.anchoredPosition = ring;
+            anchor.rectTransform.anchoredPosition = Root.anchoredPosition + ring;
             anchor.rectTransform.sizeDelta = anchor.sprite.rect.size;
             var far = px * Mathf.Lerp(1, target.Scale / Scale, step.Hook);
             anchor.rectTransform.localScale = new Vector3(facing * far, far, 1);
@@ -953,13 +985,13 @@ namespace HeroHQ.Screens
         }
 
         // 17.15: the acting outline as a soft glow, not a stepped edge: the silhouette drawn in rings of copies, faint and
-        // far to strong and near, so the colour fades out about 3 px past a 6 px line.
+        // far to strong and near.
         GameObject SoftRim(string name, Color colour)
         {
             var root = BattleView.NewRect(name, Root);
             root.Inset(0);
-            // B94: a thin rim light (about 5 px, brightest at the edge), not the old 12 px flat band.
-            var steps = new[] { (6f, 0.04f), (4.5f, 0.08f), (3f, 0.16f), (2f, 0.3f), (1f, 0.5f) };
+            // B131: a thin gold line, about 3 px, brightest at the edge (B94's was 6).
+            var steps = new[] { (SoftRimReach, 0.08f), (2f, 0.25f), (1f, 0.5f) };
             foreach (var (r, alpha) in steps)
                 for (var k = 0; k < SoftRimCopies; k++)
                 {
@@ -974,6 +1006,8 @@ namespace HeroHQ.Screens
 
         /// <summary>How many silhouette copies make each ring of the soft acting glow.</summary>
         public const int SoftRimCopies = 12;
+        /// <summary>How far the acting glow reaches past the figure.</summary>
+        public const float SoftRimReach = 3;
 
         /// <summary>This hero is acting now (the gold outline is on).</summary>
         public bool Acting { get; private set; }
@@ -1002,6 +1036,8 @@ namespace HeroHQ.Screens
         public GameObject AimEdge { get; }
         /// <summary>A back hero still covered (02 GDD 2): a navy badge with a shield, both sides, all fight long.</summary>
         public GameObject Shield { get; }
+        /// <summary>The middle of the hit chip, from the feet, where nothing is in its way (BattleView.PlaceHitChips).</summary>
+        public Vector2 HitChipPlace => new Vector2(0, LegsShare * Height);
         /// <summary>The amber "Hit N %" chip on the legs (17.5).</summary>
         public GameObject HitChip { get; }
         public Text HitText { get; }

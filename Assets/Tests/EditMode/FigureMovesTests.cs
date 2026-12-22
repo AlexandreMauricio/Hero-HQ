@@ -193,7 +193,7 @@ namespace HeroHQ.Tests
         {
             var f = Of(side);
             var toward = side == Side.Player ? 1 : -1;
-            var chain = (RectTransform)f.Root.Find("Chain"); var anchor = (RectTransform)f.Root.Find("Anchor");
+            var chain = (RectTransform)f.Root.Find("Chain"); var anchor = f.Anchor;
             foreach (var foe in screen.View.Figures.Values.Where(x => x.Who.Side != side))
             {
                 var name = foe.Who.Square;
@@ -202,12 +202,13 @@ namespace HeroHQ.Tests
                 Pass(reach + 0.02f, f, foe);
                 Assert.AreEqual("thordis_throw", Drawing(f));
                 Assert.IsTrue(chain.gameObject.activeSelf && anchor.gameObject.activeSelf);
-                var ring = f.Root.anchoredPosition + anchor.anchoredPosition;
+                Assert.Greater(anchor.GetSiblingIndex(), screen.View.Figures.Values.Max(x => x.Root.GetSiblingIndex()), name + ": the anchor over every body");
+                var ring = anchor.anchoredPosition;
                 Assert.Less(Mathf.Abs(ring.x - foe.Rest.x), 0.2f * foe.Height, name + ": the anchor is on the target");
                 Assert.Less(Mathf.Abs(ring.y - foe.Rest.y - HeroFigure.BiteUp * foe.Height), 1, name);
                 // The chain's far end is the anchor's ring.
                 var end = (Vector2)(chain.localRotation * new Vector3(chain.sizeDelta.x * chain.localScale.x, 0));
-                Assert.Less((chain.anchoredPosition + end - anchor.anchoredPosition).magnitude, 0.5f, name + ": no gap between chain and anchor");
+                Assert.Less((f.Root.anchoredPosition + chain.anchoredPosition + end - ring).magnitude, 0.5f, name + ": no gap between chain and anchor");
                 var plate = foe.PlateRoot.anchoredPosition;
                 Pass(0.33f, f, foe);
                 Assert.AreEqual("thordis_pull", Drawing(f));
@@ -226,7 +227,7 @@ namespace HeroHQ.Tests
         {
             var f = Of(side);
             var toward = side == Side.Player ? 1 : -1;
-            var anchor = (RectTransform)f.Root.Find("Anchor");
+            var anchor = f.Anchor;
             foreach (var foe in screen.View.Figures.Values.Where(x => x.Who.Side != side))
             {
                 var reach = f.Attack(foe, true, lands: false, Vector2.zero);
@@ -235,7 +236,7 @@ namespace HeroHQ.Tests
                     Pass(0.01f, f, foe);
                     Assert.AreEqual(foe.Rest, foe.Root.anchoredPosition, foe.Who.Square + ": nobody is dragged");
                     if (!anchor.gameObject.activeSelf) continue;
-                    var at = f.Root.anchoredPosition + anchor.anchoredPosition;
+                    var at = anchor.anchoredPosition;
                     if (Mathf.Abs(t - reach - 0.05f) > 0.005f) continue;
                     Assert.Less(at.y, Mathf.Max(f.Rest.y, foe.Rest.y) + 0.07f * f.Height, foe.Who.Square + ": on the floor as MISS shows");
                     foreach (var rival in screen.View.Figures.Values.Where(x => x.Who.Side != side))

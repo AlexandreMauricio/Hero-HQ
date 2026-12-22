@@ -299,6 +299,7 @@ namespace HeroHQ.Tests
             foreach (var hero in new[] { fight.Players[0], fight.Enemies[0] })
             {
                 var figure = view.Figures[hero];
+                figure.ShowCharge(100);   // the line at its full width
                 var plate = InField((RectTransform)figure.Plate.transform);
                 Assert.AreEqual(new Vector2(96, 31), plate.size, "17.17: one size near and far");
                 Near(new Rect(plate.x, plate.yMax - 20, 96, 20), InField(figure.HealthRow), "Health: the top 20 px");
@@ -429,13 +430,16 @@ namespace HeroHQ.Tests
             Assert.AreEqual("600", figure.ShownHealth.ToString());
             Assert.AreEqual(0.6f, figure.HealthShown, 1e-4);
             Assert.AreEqual(0.6f, Fill(figure, "Health"), 1e-4);
-            Assert.AreEqual(0.6f + 3 / 96f, Fill(figure, "Hurt mark"), 1e-4, "a 3 px bone mark where Health ends");
+            var mark = InField(Part(figure, "Hurt mark"));
+            Assert.AreEqual(3, mark.width, 1e-2, "a 3 px bone mark");
+            Assert.AreEqual(InField(figure.HealthRow).x + 0.6f * 96, mark.center.x, 1e-2, "where Health ends");
             Assert.IsFalse(figure.Plate.transform.Find("Barrier").gameObject.activeSelf, "no Barrier, no stretch");
 
             figure.ShowHealth(1000, 1000, 250);   // full Health plus a Barrier: the bar counts both, 1250
             Assert.AreEqual(0.8f, figure.HealthShown, 1e-4);
             Assert.IsTrue(figure.Plate.transform.Find("Barrier").gameObject.activeSelf);
-            Assert.AreEqual(1f, Fill(figure, "Barrier"), 1e-4, "the stretch runs on from where Health ends");
+            Assert.AreEqual(0.8f, Part(figure, "Barrier").anchorMin.x, 1e-4, "the stretch runs on from where Health ends");
+            Assert.AreEqual(1f, Part(figure, "Barrier").anchorMax.x, 1e-4);
 
             // The rival's bar counts between its two points: 5 px in from each end.
             var rival = view.Figures[fight.Enemies[0]];
@@ -444,7 +448,119 @@ namespace HeroHQ.Tests
             rival.ShowHealth(100, 1000, 0);
             Assert.AreEqual((5 + 8.6f) / 96, Fill(rival, "Health"), 1e-4);
             rival.ShowHealth(0, 1000, 0);
-            Assert.AreEqual(0, Fill(rival, "Health") + Fill(rival, "Hurt mark"), "empty is empty");
+            Assert.AreEqual(0, Fill(rival, "Health"), "empty is empty");
+            Assert.IsFalse(Part(rival, "Hurt mark").gameObject.activeSelf);
+        }
+
+        static RectTransform Part(HeroFigure figure, string part) => (RectTransform)figure.Plate.transform.Find(part);
+
+        [Test]
+        public void B129_ThePointedBars_KeepTheirPartsInsideTheFrame_WithThreeDividers_AndAMarkOnlyWhereHealthEnds()
+        {
+            var fight = TestFight();
+            Show(fight);
+            foreach (var hero in new[] { fight.Players[0], fight.Enemies[0] })
+            {
+                var figure = view.Figures[hero];
+                figure.ShowHealth(1000, 1000, 0);
+                Assert.IsFalse(Part(figure, "Hurt mark").gameObject.activeSelf || Part(figure, "Hurt mark ink").gameObject.activeSelf, "no line on a full bar");
+                var plate = InField((RectTransform)figure.Plate.transform);
+                CollectionAssert.AreEqual(new[] { 24f, 48f, 72f }, figure.Plate.transform.Cast<RectTransform>().Where(t => t.name == "Part line")
+                    .Select(t => Mathf.Round((InField(t).center.x - plate.x) * 100) / 100), "on the ink pictures' own dividers");
+                figure.ShowCharge(100);
+                foreach (var name in new[] { "Charge", "Ready glow" })
+                {
+                    var image = Part(figure, name).GetComponent<UnityEngine.UI.RawImage>();
+                    var shape = (Texture2D)image.texture;
+                    // The first px of the line that shows, along its top and its bottom: the pointed frame slopes in as it goes down.
+                    float First(float v) => Enumerable.Range(0, shape.width).First(x => shape.GetPixel(x, Mathf.RoundToInt(v * shape.height)).a > 0.5f) * 96f / shape.width;
+                    float top = First(image.uvRect.yMax - 0.02f), bottom = First(image.uvRect.yMin + 0.02f);
+                    if (hero.Side == Side.Enemy)
+                    {
+                        Assert.Greater(top, 8, name + ": clear of the point");
+                        Assert.Greater(bottom, top + 4, name + ": along the frame's slope");
+                    }
+                    else Assert.Less(top, 3, name + ": your bar's line runs its whole width");
+                }
+            }
+        }
+
+        // Two full teams on the real board at a phone width; the tallest and the shortest stand among them.
+        Fight Crowd(int width, string front, string back)
+        {
+            var data = Real();
+            var ids = new[] { "halvard", "skipjack", "thordis", "doc_nefer", "ibis" };
+            Dictionary<string, string> On(string squares) => squares.Split(' ').Select((square, i) => (square, i)).ToDictionary(p => p.square, p => ids[p.i]);
+            ((RectTransform)view.Canvas.transform).sizeDelta = new Vector2(width, 1080);
+            var fight = Fight.Create(data, new TeamDef("a", "test", "halvard", On(front)), new TeamDef("b", "test", "halvard", On(back)), 1);
+            Show(fight);
+            return fight;
+        }
+
+        const string Front = "F1 F2 F3 F4 F5", FrontTurned = "F5 F4 F3 F2 F1", Back = "B5 B4 B3 B2 B1", Mixed = "F2 B2 F4 B4 F5";
+
+        [Test]
+        public void B127_AnActingHero_IsOverTheirTeammates_ButNeverOverANearerHeroOfTheOtherSide([Values(1920, 2340)] int width,
+            [Values(Front, FrontTurned, Back, Mixed)] string yours, [Values(Front, FrontTurned, Back, Mixed)] string theirs)
+        {
+            var fight = Crowd(width, yours, theirs);
+            foreach (var acting in view.Figures.Keys)
+            {
+                view.ShowActing(acting);
+                var actor = view.Figures[acting];
+                int At(HeroFigure f) => f.Root.GetSiblingIndex();
+                foreach (var other in view.Figures.Values.Where(f => f != actor))
+                {
+                    var what = $"{acting.Side} {acting.Square} acting, {other.Who.Side} {other.Who.Square}";
+                    var nearer = other.Rest.y < actor.Rest.y;
+                    if (!nearer) Assert.Greater(At(actor), At(other), what + ": over everyone farther");
+                    else if (other.Who.Side == acting.Side)
+                    {
+                        // The next square of the line is where a teammate's body really crosses the actor's.
+                        if (acting.Square[0] == other.Who.Square[0] && Mathf.Abs(acting.Square[1] - other.Who.Square[1]) == 1)
+                            Assert.Greater(At(actor), At(other), what + ": over the next teammate (B29)");
+                    }
+                    else if (Mathf.Abs(other.Rest.x - actor.Stands.x) < HeroFigure.BodyShare / 2 * (actor.Height + other.Height))
+                        Assert.Less(At(actor), At(other), what + ": under the nearer hero");
+                }
+            }
+        }
+
+        [Test]
+        public void B128_EveryHitChip_IsClearOfBarsIconsAndOtherChips_OnlyEverLower_AndOverTheBand([Values(1920, 2340)] int width,
+            [Values(Front, FrontTurned, Back, Mixed)] string yours, [Values(Front, FrontTurned, Back, Mixed)] string theirs)
+        {
+            var fight = Crowd(width, yours, theirs);
+            foreach (var hero in view.Figures.Keys)
+            {
+                foreach (var kind in new[] { "offense_up", "defense_down", "ward" }) Effects.Apply(hero, kind, 2);
+                view.Figures[hero].ShowEffects(hero.Effects, 0);
+                view.Figures[hero].ShowCrown(true);
+            }
+            foreach (var acting in fight.Players)
+            {
+                view.ShowActing(acting);
+                view.Figures[acting].ShowPointer(true);
+                foreach (var enemy in fight.Enemies) view.Figures[enemy].ShowChoosing(true, false, false, 95);
+                view.PlaceHitChips();
+                Rect Chip(Fighter who)
+                {
+                    var chip = (RectTransform)view.Figures[who].HitChip.transform;
+                    return new Rect(view.Figures[who].Stands + chip.anchoredPosition - chip.sizeDelta / 2, chip.sizeDelta);
+                }
+                foreach (var enemy in fight.Enemies)
+                {
+                    var figure = view.Figures[enemy];
+                    var chip = Chip(enemy);
+                    var what = $"{acting.Square} acting, chip of {enemy.Square}";
+                    Assert.AreEqual(figure.Stands.x, chip.center.x, 0.01f, what + ": never sideways");
+                    Assert.LessOrEqual(chip.center.y, figure.Stands.y + HeroFigure.LegsShare * figure.Height + 0.01f, what + ": never up");
+                    Assert.Greater(chip.yMin, FieldTop - 960, what + ": over the bottom band");
+                    foreach (var other in view.Figures.Values.Where(f => f != figure))
+                        foreach (var box in other.PlateBoxes()) Assert.IsFalse(chip.Overlaps(box), $"{what}: under {other.Who.Side} {other.Who.Square}'s bar or icon");
+                    foreach (var other in fight.Enemies.Where(e => e != enemy)) Assert.IsFalse(chip.Overlaps(Chip(other)), $"{what}: on {other.Square}'s chip");
+                }
+            }
         }
 
         static float Fill(HeroFigure figure, string part) => figure.Plate.transform.Find(part).GetComponent<UnityEngine.UI.Image>().fillAmount;

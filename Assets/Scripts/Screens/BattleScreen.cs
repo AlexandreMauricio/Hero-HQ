@@ -978,6 +978,7 @@ namespace HeroHQ.Screens
                 pair.Value.ShowChoosing(glow, pickSide == hero.Side && !glow, aimed, hit);
             }
             View.OrderPlates();   // plates stay far to near: an aimed hero's plate doesn't come to the front (17.3.1)
+            View.PlaceHitChips();
         }
     }
 }
