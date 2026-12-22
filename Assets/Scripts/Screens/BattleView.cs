@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HeroHQ.Rules;
@@ -1581,7 +1581,7 @@ namespace HeroHQ.Screens
         }
 
         /// <summary>A face in its inked ring: round for yours, a diamond for the rival's (the shape and the colour say the side).</summary>
-        sealed class FaceInRing
+        internal sealed class FaceInRing
         {
             public RectTransform Rect;
             public Image Edge, Face, Ring;
@@ -1594,7 +1594,7 @@ namespace HeroHQ.Screens
 
         // The face is cut to the ring's shape by a mask, whose edge is stepped, so it ends under the ring's line and inside the ink
         // disc behind it (B101). The ring's picture was drawn round a face of 102 px and is scaled with the size.
-        static FaceInRing Portrait(Transform parent, bool mine, float size, int letters)
+        internal static FaceInRing Portrait(Transform parent, bool mine, float size, int letters)
         {
             var shape = mine ? FaceDisc : Diamond;
             var rect = NewRect("Portrait", parent);
@@ -1742,9 +1742,10 @@ namespace HeroHQ.Screens
         /// and the buttons are away, then <see cref="ResultPanel"/> slams VICTORY or DEFEAT in and, after about 1.5 s,
         /// shows "Fight took N turns · M of 5 heroes standing" with one Play again button that calls
         /// <paramref name="onPlayAgain"/>. <paramref name="standing"/> counts your heroes on their feet. No tap anywhere else does anything.
+        /// <paramref name="leader"/> is the winning team's: they stand big beside the panel if they have the inked drawing.
         /// </summary>
         public void ShowEnd(Outcome outcome, int turns, int standing, int of, Action onPlayAgain,
-                            IReadOnlyList<(string icon, int amount)> rewards = null)
+                            IReadOnlyList<(string icon, int amount)> rewards = null, string leader = null)
         {
             if (outcome == Outcome.Going) throw new ArgumentException("The fight is still going.", nameof(outcome));
             bar.Clear();   // first: a box destroyed while held calls HoldEnded, which walks the list (see ShowFight)
@@ -1755,9 +1756,11 @@ namespace HeroHQ.Screens
             // B39: plates, effect icons and the strip go with the field, none over the letters.
             if (Layers != null) foreach (var layer in new[] { Banner, Layers.Icons, Layers.Plates }) layer.gameObject.SetActive(false);
             BottomBand.gameObject.SetActive(false);   // B34: the rail hides, the field runs the full height (no black strip)
-            GroupForResult();
-            var faces = Fight?.Players.Select(h => (FaceOf(h.Hero, HeroFace.Shape.Square), !h.KnockedOut)).ToList();
-            Result.Show(outcome, turns, standing, of, onPlayAgain, faces, rewards);
+            var hero = ResultPanel.HeroPicture(outcome == Outcome.Won, leader);
+            if (hero == null) GroupForResult();
+            else foreach (var f in figures.Values) { f.Root.gameObject.SetActive(false); f.Ground.gameObject.SetActive(false); }   // the big hero stands for the team
+            var faces = Fight?.Players.Select(h => (SmallFace(h.Hero), !h.KnockedOut)).ToList();
+            Result.Show(outcome, turns, standing, of, onPlayAgain, hero, faces, rewards);
             Result.transform.SetAsLastSibling();
         }
 

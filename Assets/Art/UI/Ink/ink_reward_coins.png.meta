@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 69aac45a18e043e0a8dc61f14b448dc8
+guid: 30672970df32442fa08aa5b3c95bcf81
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,8 +48,8 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 200
-  spriteBorder: {x: 84, y: 84, z: 84, w: 84}
+  spritePixelsToUnits: 150
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
   alphaIsTransparency: 1
@@ -97,7 +97,7 @@ TextureImporter:
     buildTarget: Android
     maxTextureSize: 2048
     resizeAlgorithm: 0
-    textureFormat: 50
+    textureFormat: 48
     textureCompression: 1
     compressionQuality: 50
     crunchedCompression: 0
@@ -139,7 +139,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: b55d7abec2804afcae0470dd0656240f
+    spriteID: 4423d4be6fa04f61af1b3a0e3f61f92f
     internalID: 0
     vertices: []
     indices: 

@@ -250,8 +250,7 @@ namespace HeroHQ.Tests
             screen.letteringFont = bangers;
             screen.BuildView();
 
-            Assert.AreEqual(bangers, screen.View.Result.Title.font, "VICTORY / DEFEAT is made in the lettering font");
-            Assert.AreEqual(FontStyle.Italic, screen.View.Result.Title.fontStyle, "slant only: fake bold smears Bangers (8.5)");
+            Assert.AreEqual(bangers, screen.View.Result.PlayAgainText.font, "a button's words are in the lettering font");
             Assert.AreEqual(bangers, screen.View.TurnLine.font, "B4: the rail's title is a title");
             Assert.AreNotEqual(bangers, screen.View.InfoStrip.font, "every other label keeps the built-in font");
             Assert.AreNotEqual(bangers, screen.View.Seed.font);

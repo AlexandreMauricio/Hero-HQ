@@ -471,12 +471,12 @@ namespace HeroHQ.Screens
             PlayMusic(null, "music_end_fade");
             Music?.PlayOnce(fight.Outcome == Outcome.Won ? SoundData.WinMusic : SoundData.LoseMusic);   // S8: over the fade, as the word lands
             var standing = fight.Players.Count(h => !h.KnockedOut);
-            View.ShowEnd(fight.Outcome, turns, standing, fight.Players.Count, PlayAgain, Rewards(Data));
+            View.ShowEnd(fight.Outcome, turns, standing, fight.Players.Count, PlayAgain, Rewards(Data), fight.Outcome == Outcome.Won ? PlayerLeaderId : EnemyLeaderId);
         }
 
         /// <summary>The kit icons of the placeholder rewards (card 70) and their tuning names; which rewards exist is a /designer task.</summary>
         public static readonly (string icon, string tuning)[] RewardKinds =
-            { ("reward_coins", "reward_coins"), ("reward_crystal", "reward_crystals"), ("reward_shard", "reward_shards") };
+            { ("ink_reward_coins", "reward_coins"), ("ink_reward_crystal", "reward_crystals"), ("ink_reward_shard", "reward_shards") };
 
         /// <summary>The Victory rewards from tuning.json (placeholders, card 70); a missing or zero amount is left out.</summary>
         public static List<(string icon, int amount)> Rewards(GameData data) =>

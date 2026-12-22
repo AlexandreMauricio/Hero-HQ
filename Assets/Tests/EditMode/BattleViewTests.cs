@@ -1008,9 +1008,9 @@ namespace HeroHQ.Tests
         // P2b-06 changes this test on purpose (03 8.10 names P2a-07's end-text tests): ShowEnd now also takes how many of
         // your heroes stand, the line says so, and the whole-screen "tap anywhere" box is gone: only the Play again button
         // starts a new fight (ResultTests holds the rest of the result's checks).
-        [TestCase(Outcome.Won, "VICTORY")]
-        [TestCase(Outcome.Lost, "DEFEAT")]
-        public void TheEnd_SaysWhoWon_TheTurnsAndWhoStands_AndPlayAgainStartsANewFightInPlace(Outcome outcome, string title)
+        [TestCase(Outcome.Won)]
+        [TestCase(Outcome.Lost)]
+        public void TheEnd_SaysWhoWon_TheTurnsAndWhoStands_AndPlayAgainStartsANewFightInPlace(Outcome outcome)
         {
             var fight = TestFight();
             Show(fight);
@@ -1019,7 +1019,7 @@ namespace HeroHQ.Tests
             var tapped = false;
             view.ShowEnd(outcome, 57, 3, 5, () => tapped = true);
             Assert.IsTrue(view.End.activeSelf);
-            Assert.AreEqual(title, view.Result.Title.text);
+            Assert.AreEqual(outcome == Outcome.Won, view.Result.Won);
             Assert.AreEqual("57", view.Result.Numbers[0].text, "fight length");
             Assert.AreEqual("3", view.Result.Numbers[1].text, "heroes standing");
             Assert.AreEqual("OF 5", view.Result.Units[1].text);
